@@ -23,21 +23,21 @@ I = lambda n, **k: c(n, "int", **k)
 FL = lambda n, **k: c(n, "float", **k)
 B = lambda n, **k: c(n, "bool", **k)
 tables = {
- "C01": ("images", "A", True, ["dicom_id"], [
+ "C01": ("images", "A", False, ["dicom_id"], [
    S("dicom_id", desc="source-prefixed image id, e.g. mimic:abc"), S("subject_id"), S("study_id"),
    S("source", desc="dataset prefix without colon"), S("view", allowed=VIEWS), S("posture", allowed=POST),
    c("study_date", "date", nullable=True, desc="null where the dataset has no dates (NIH)"),
    S("study_time", nullable=True, desc="HH:MM:SS local time, null if unknown"),
    I("rows"), I("cols"), S("path", desc="path relative to data/raw"), B("is_frontal")], False),
- "C02": ("studies", "A", True, ["study_id"], [
+ "C02": ("studies", "A", False, ["study_id"], [
    S("study_id"), S("subject_id"), c("study_datetime", "datetime", nullable=True),
    I("order_in_patient", desc="1-based order of the study within the patient"), I("n_frontal"),
    S("report_path", nullable=True)], False),
- "C03": ("pairs", "A", True, ["pair_id"], [
+ "C03": ("pairs", "A", False, ["pair_id"], [
    S("pair_id"), S("subject_id"), S("prior_study"), S("current_study"), S("prior_dicom"), S("current_dicom"),
    FL("dt_days", nullable=True, desc="days between studies; null without dates (NIH)"),
    S("v0", allowed=VIEWS), S("v1", allowed=VIEWS), S("o0", allowed=POST), S("o1", allowed=POST)], True),
- "C04": ("retakes", "A", True, ["retake_id"], [
+ "C04": ("retakes", "A", False, ["retake_id"], [
    S("retake_id"), S("study_id"), S("dicom_a"), S("dicom_b"), FL("dt_minutes", nullable=True), B("accepted_c1")], True),
  "C05": ("split", "A", False, ["subject_id"], [
    S("subject_id"), S("split", allowed=SPLITS), B("held_out_benchmark")], False),

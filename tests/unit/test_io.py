@@ -16,27 +16,27 @@ def test_split_hash_changes_when_a_patient_moves(split_df):
 
 
 def test_roundtrip_keeps_metadata(tmp_path, fixtures_dir, current_hash):
-    df = pd.read_parquet(fixtures_dir / "C03_pairs.parquet")
-    p = write_table("pairs", df, tmp_path / "pairs.parquet", split_hash=current_hash)
+    df = pd.read_parquet(fixtures_dir / "C11_stable_pairs.parquet")
+    p = write_table("stable_pairs", df, tmp_path / "s.parquet", split_hash=current_hash)
     meta = read_metadata(p)
-    assert meta["cxr.contract"] == "C03" and meta["cxr.split_hash"] == current_hash
-    assert len(read_table("pairs", p, current_split_hash=current_hash)) == len(df)
+    assert meta["cxr.contract"] == "C11" and meta["cxr.split_hash"] == current_hash
+    assert len(read_table("stable_pairs", p, current_split_hash=current_hash)) == len(df)
 
 
 def test_wrong_split_hash_rejected(fixtures_dir):
     with pytest.raises(SchemaError, match="does not match"):
-        read_table("pairs", fixtures_dir / "C03_pairs.parquet", current_split_hash="0" * 64)
+        read_table("labels_n1", fixtures_dir / "C06_labels_n1.parquet", current_split_hash="0" * 64)
 
 
 def test_split_dependent_write_needs_hash(tmp_path, fixtures_dir):
-    df = pd.read_parquet(fixtures_dir / "C03_pairs.parquet")
+    df = pd.read_parquet(fixtures_dir / "C06_labels_n1.parquet")
     with pytest.raises(SchemaError, match="split_hash"):
-        write_table("pairs", df, tmp_path / "x.parquet")
+        write_table("labels_n1", df, tmp_path / "x.parquet")
 
 
 def test_wrong_contract_file_rejected(fixtures_dir, current_hash):
     with pytest.raises(SchemaError):
-        read_table("studies", fixtures_dir / "C03_pairs.parquet", current_split_hash=current_hash)
+        read_table("studies", fixtures_dir / "C03_pairs.parquet")
 
 
 def test_test_lock_raises_on_test_read(split_df):

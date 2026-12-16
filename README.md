@@ -14,8 +14,14 @@ document, `research-plan-2026-12/03-implementation-plan`.
 
 ## Status
 
-Phase P0. Repository, contracts, I/O and run registry are in place and tested on
-synthetic fixtures. No real data has been used.
+Phase P0/P1. Done on synthetic data: T0.A2 (repository, contracts, I/O, run registry) and the code for
+T1.A1 (manifest: images, studies, pairs, retakes) and T1.A2 (master split, benchmark moves, leakage
+checks). T1.A1/T1.A2 still have to be run on MIMIC-CXR-JPG once access arrives:
+
+```bash
+python scripts/t1a1_build_manifest.py   # configs/shared/manifest.yaml
+python scripts/t1a2_build_split.py      # configs/shared/split_build.yaml; then record the hash in DECISIONS.md
+```
 
 ## Quick start
 

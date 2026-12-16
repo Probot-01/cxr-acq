@@ -4,7 +4,7 @@
   "version": "1.0",
   "owner": "A",
   "format": "parquet",
-  "split_dependent": true,
+  "split_dependent": false,
   "primary_key": [
     "pair_id"
   ],

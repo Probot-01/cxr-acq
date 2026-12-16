@@ -17,6 +17,8 @@ Schemas C01 to C14 written from the implementation plan, Section 4. Additions be
 - C13 `decision` is one of stable / worse / new / improved / resolved / indeterminate, and
   `reason` is required when the decision is indeterminate.
 - C14 run registry columns fixed (see `contracts/C14_run_registry.schema.json`).
+- C01-C04 (images, studies, pairs, retakes) are not split-dependent: the split (C05) is built
+  from them, so they cannot carry its hash. Tables derived after the split carry the hash.
 - Extra rule checks: no pair with prior == current study; UNM rows cite no sentences.
 Sign-off: Saad, KVS (pending).
 

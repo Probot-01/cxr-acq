@@ -7,10 +7,10 @@ metadata) and is refused if the hash differs from the current split.
 
 | ID | Table | Owner | Split-dependent |
 |---|---|---|---|
-| C01 | images | A (Saad) | yes |
-| C02 | studies | A | yes |
-| C03 | pairs | A | yes |
-| C04 | retakes | A | yes |
+| C01 | images | A (Saad) | no (built before the split) |
+| C02 | studies | A | no (built before the split) |
+| C03 | pairs | A | no (built before the split) |
+| C04 | retakes | A | no (built before the split) |
 | C05 | split | A | defines the hash |
 | C06 | labels_n1 | B (KVS) | yes |
 | C07 | zones | B | no |
