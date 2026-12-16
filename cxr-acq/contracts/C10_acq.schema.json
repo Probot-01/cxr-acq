@@ -1,0 +1,80 @@
+{
+  "contract": "C10",
+  "name": "acq",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": false,
+  "primary_key": [
+    "dicom_id"
+  ],
+  "columns": [
+    {
+      "name": "dicom_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "view",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "PA",
+        "AP",
+        "LATERAL",
+        "LL",
+        "OTHER",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "posture",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "erect",
+        "recumbent",
+        "unknown"
+      ]
+    },
+    {
+      "name": "g_insp",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "g_rot",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "lung_ratio",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "lung_area",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "rca",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "ood_flag",
+      "dtype": "bool",
+      "nullable": false,
+      "description": ""
+    }
+  ]
+}

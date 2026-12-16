@@ -1,0 +1,32 @@
+# Conda environment for the approved machine. Exact versions are pinned with conda-lock
+# (conda-lock -f environment.yml -p linux-64) and recorded in every run record.
+name: cxr-acq
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - numpy
+  - pandas
+  - pyarrow
+  - pydantic>=2
+  - pyyaml
+  - scikit-learn
+  - scipy
+  - statsmodels
+  - lightgbm
+  - faiss-cpu
+  - pydicom
+  - pillow
+  - matplotlib
+  - pytest
+  - ruff
+  - pre-commit
+  - pytorch>=2.3
+  - torchvision
+  - pip:
+      - transformers
+      - opencv-python-headless
+      - -e .

@@ -1,0 +1,38 @@
+{
+  "contract": "C05",
+  "name": "split",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": false,
+  "primary_key": [
+    "subject_id"
+  ],
+  "columns": [
+    {
+      "name": "subject_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "split",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "fit",
+        "val",
+        "cal_p1",
+        "cal_p2",
+        "test"
+      ]
+    },
+    {
+      "name": "held_out_benchmark",
+      "dtype": "bool",
+      "nullable": false,
+      "description": ""
+    }
+  ]
+}

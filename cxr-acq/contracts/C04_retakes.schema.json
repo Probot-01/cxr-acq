@@ -1,0 +1,49 @@
+{
+  "contract": "C04",
+  "name": "retakes",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "retake_id"
+  ],
+  "columns": [
+    {
+      "name": "retake_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "study_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "dicom_a",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "dicom_b",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "dt_minutes",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "accepted_c1",
+      "dtype": "bool",
+      "nullable": false,
+      "description": ""
+    }
+  ]
+}

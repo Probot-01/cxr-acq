@@ -1,0 +1,67 @@
+{
+  "contract": "C07",
+  "name": "zones",
+  "version": "1.0",
+  "owner": "B",
+  "format": "parquet",
+  "split_dependent": false,
+  "primary_key": [
+    "dicom_id",
+    "zone"
+  ],
+  "columns": [
+    {
+      "name": "dicom_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "zone",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "RUZ",
+        "RMZ",
+        "RLZ",
+        "RCP",
+        "LUZ",
+        "LMZ",
+        "LLZ",
+        "LCP",
+        "CS"
+      ]
+    },
+    {
+      "name": "area_px",
+      "dtype": "int",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "bbox",
+      "dtype": "list[int]",
+      "nullable": false,
+      "description": "x0,y0,x1,y1 in pixels"
+    },
+    {
+      "name": "rca_dice",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "quality_ok",
+      "dtype": "bool",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "mask_rle",
+      "dtype": "string",
+      "nullable": false,
+      "description": "CheXmask-style RLE"
+    }
+  ]
+}

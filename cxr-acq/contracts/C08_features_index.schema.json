@@ -1,0 +1,58 @@
+{
+  "contract": "C08",
+  "name": "features_index",
+  "version": "1.0",
+  "owner": "B",
+  "format": "parquet",
+  "split_dependent": false,
+  "primary_key": [
+    "dicom_id",
+    "zone"
+  ],
+  "columns": [
+    {
+      "name": "dicom_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "zone",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "RUZ",
+        "RMZ",
+        "RLZ",
+        "RCP",
+        "LUZ",
+        "LMZ",
+        "LLZ",
+        "LCP",
+        "CS"
+      ]
+    },
+    {
+      "name": "shard",
+      "dtype": "string",
+      "nullable": false,
+      "description": "shard file name (.npy, float16[n,1536])"
+    },
+    {
+      "name": "row",
+      "dtype": "int",
+      "nullable": false,
+      "description": ""
+    }
+  ],
+  "header": {
+    "dim": 1536,
+    "dtype": "float16",
+    "required_fields": [
+      "encoder_id",
+      "checkpoint_hash",
+      "preprocessing_config"
+    ]
+  }
+}

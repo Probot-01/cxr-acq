@@ -1,0 +1,9 @@
+# Master split (implementation plan T1.A2). The salt is fixed once and never changed;
+# changing it needs a DECISIONS.md entry and re-running everything downstream.
+salt: "cxr-acq-split-v1"
+buckets:
+  fit: [0, 59]
+  val: [60, 69]
+  cal_p1: [70, 74]
+  cal_p2: [75, 79]
+  test: [80, 99]

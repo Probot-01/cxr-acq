@@ -1,0 +1,98 @@
+{
+  "contract": "C01",
+  "name": "images",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "dicom_id"
+  ],
+  "columns": [
+    {
+      "name": "dicom_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": "source-prefixed image id, e.g. mimic:abc"
+    },
+    {
+      "name": "subject_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "study_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "source",
+      "dtype": "string",
+      "nullable": false,
+      "description": "dataset prefix without colon"
+    },
+    {
+      "name": "view",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "PA",
+        "AP",
+        "LATERAL",
+        "LL",
+        "OTHER",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "posture",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "erect",
+        "recumbent",
+        "unknown"
+      ]
+    },
+    {
+      "name": "study_date",
+      "dtype": "date",
+      "nullable": true,
+      "description": "null where the dataset has no dates (NIH)"
+    },
+    {
+      "name": "study_time",
+      "dtype": "string",
+      "nullable": true,
+      "description": "HH:MM:SS local time, null if unknown"
+    },
+    {
+      "name": "rows",
+      "dtype": "int",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "cols",
+      "dtype": "int",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "path",
+      "dtype": "string",
+      "nullable": false,
+      "description": "path relative to data/raw"
+    },
+    {
+      "name": "is_frontal",
+      "dtype": "bool",
+      "nullable": false,
+      "description": ""
+    }
+  ]
+}

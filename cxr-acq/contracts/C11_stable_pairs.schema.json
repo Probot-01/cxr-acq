@@ -1,0 +1,70 @@
+{
+  "contract": "C11",
+  "name": "stable_pairs",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "pair_id",
+    "finding",
+    "zone"
+  ],
+  "columns": [
+    {
+      "name": "pair_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "finding",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "pleural_effusion",
+        "consolidation",
+        "atelectasis",
+        "lung_opacity",
+        "pulmonary_oedema",
+        "pneumothorax",
+        "nodule_mass",
+        "enlarged_cardiac_silhouette"
+      ]
+    },
+    {
+      "name": "zone",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "RUZ",
+        "RMZ",
+        "RLZ",
+        "RCP",
+        "LUZ",
+        "LMZ",
+        "LLZ",
+        "LCP",
+        "CS"
+      ]
+    },
+    {
+      "name": "population",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "C1",
+        "C2"
+      ]
+    },
+    {
+      "name": "evidence_text_ids",
+      "dtype": "list[string]",
+      "nullable": false,
+      "description": ""
+    }
+  ]
+}

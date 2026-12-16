@@ -1,0 +1,105 @@
+{
+  "contract": "C03",
+  "name": "pairs",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "pair_id"
+  ],
+  "columns": [
+    {
+      "name": "pair_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "subject_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "prior_study",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "current_study",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "prior_dicom",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "current_dicom",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "dt_days",
+      "dtype": "float",
+      "nullable": true,
+      "description": "days between studies; null without dates (NIH)"
+    },
+    {
+      "name": "v0",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "PA",
+        "AP",
+        "LATERAL",
+        "LL",
+        "OTHER",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "v1",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "PA",
+        "AP",
+        "LATERAL",
+        "LL",
+        "OTHER",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "o0",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "erect",
+        "recumbent",
+        "unknown"
+      ]
+    },
+    {
+      "name": "o1",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "erect",
+        "recumbent",
+        "unknown"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "contract": "C02",
+  "name": "studies",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "study_id"
+  ],
+  "columns": [
+    {
+      "name": "study_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "subject_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "study_datetime",
+      "dtype": "datetime",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "order_in_patient",
+      "dtype": "int",
+      "nullable": false,
+      "description": "1-based order of the study within the patient"
+    },
+    {
+      "name": "n_frontal",
+      "dtype": "int",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "report_path",
+      "dtype": "string",
+      "nullable": true,
+      "description": ""
+    }
+  ]
+}

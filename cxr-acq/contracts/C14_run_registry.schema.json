@@ -1,0 +1,107 @@
+{
+  "contract": "C14",
+  "name": "run_registry",
+  "version": "1.0",
+  "owner": "both",
+  "format": "csv",
+  "split_dependent": false,
+  "primary_key": [
+    "run_id"
+  ],
+  "columns": [
+    {
+      "name": "run_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "paper",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "p1",
+        "p2",
+        "shared"
+      ]
+    },
+    {
+      "name": "experiment",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "started_utc",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "ended_utc",
+      "dtype": "string",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "wall_seconds",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "git_commit",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "seed",
+      "dtype": "int",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "split_hash",
+      "dtype": "string",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "scorer_version",
+      "dtype": "string",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "feature_cache_hash",
+      "dtype": "string",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "status",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "running",
+        "ok",
+        "failed"
+      ]
+    },
+    {
+      "name": "config_path",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "metrics_path",
+      "dtype": "string",
+      "nullable": true,
+      "description": ""
+    }
+  ]
+}

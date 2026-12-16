@@ -1,0 +1,123 @@
+{
+  "contract": "C13",
+  "name": "p2_decisions",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "pair_id",
+    "finding",
+    "zone",
+    "run_id"
+  ],
+  "columns": [
+    {
+      "name": "pair_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "finding",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "pleural_effusion",
+        "consolidation",
+        "atelectasis",
+        "lung_opacity",
+        "pulmonary_oedema",
+        "pneumothorax",
+        "nodule_mass",
+        "enlarged_cardiac_silhouette"
+      ]
+    },
+    {
+      "name": "zone",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "RUZ",
+        "RMZ",
+        "RLZ",
+        "RCP",
+        "LUZ",
+        "LMZ",
+        "LLZ",
+        "LCP",
+        "CS"
+      ]
+    },
+    {
+      "name": "delta_s",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "q_lo",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "q_hi",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "Q_k",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "p_plus",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "p_minus",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "decision",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "stable",
+        "worse",
+        "new",
+        "improved",
+        "resolved",
+        "indeterminate"
+      ]
+    },
+    {
+      "name": "reason",
+      "dtype": "string",
+      "nullable": true,
+      "description": "required when decision is indeterminate"
+    },
+    {
+      "name": "stratum",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "run_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    }
+  ]
+}

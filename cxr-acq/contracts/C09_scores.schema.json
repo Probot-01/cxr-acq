@@ -1,0 +1,72 @@
+{
+  "contract": "C09",
+  "name": "scores",
+  "version": "1.0",
+  "owner": "B",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "dicom_id",
+    "finding",
+    "zone"
+  ],
+  "columns": [
+    {
+      "name": "dicom_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "finding",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "pleural_effusion",
+        "consolidation",
+        "atelectasis",
+        "lung_opacity",
+        "pulmonary_oedema",
+        "pneumothorax",
+        "nodule_mass",
+        "enlarged_cardiac_silhouette"
+      ]
+    },
+    {
+      "name": "zone",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "RUZ",
+        "RMZ",
+        "RLZ",
+        "RCP",
+        "LUZ",
+        "LMZ",
+        "LLZ",
+        "LCP",
+        "CS"
+      ]
+    },
+    {
+      "name": "logit",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "prob",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "scorer_version",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    }
+  ]
+}

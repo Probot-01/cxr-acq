@@ -1,0 +1,88 @@
+{
+  "contract": "C06",
+  "name": "labels_n1",
+  "version": "1.0",
+  "owner": "B",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "study_id",
+    "finding",
+    "zone"
+  ],
+  "columns": [
+    {
+      "name": "study_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "finding",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "pleural_effusion",
+        "consolidation",
+        "atelectasis",
+        "lung_opacity",
+        "pulmonary_oedema",
+        "pneumothorax",
+        "nodule_mass",
+        "enlarged_cardiac_silhouette"
+      ]
+    },
+    {
+      "name": "zone",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "RUZ",
+        "RMZ",
+        "RLZ",
+        "RCP",
+        "LUZ",
+        "LMZ",
+        "LLZ",
+        "LCP",
+        "CS"
+      ]
+    },
+    {
+      "name": "state",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "POS",
+        "NEG",
+        "UNC",
+        "UNM"
+      ]
+    },
+    {
+      "name": "zone_inferred",
+      "dtype": "bool",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "source",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "imagenome",
+        "text"
+      ]
+    },
+    {
+      "name": "sentence_ids",
+      "dtype": "list[int]",
+      "nullable": false,
+      "description": "sentence indices in the report; empty for UNM"
+    }
+  ]
+}

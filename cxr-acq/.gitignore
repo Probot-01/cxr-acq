@@ -1,0 +1,21 @@
+# Data never goes into git (raw data is read-only and lives outside the repository)
+data/raw/*
+data/interim/*
+data/processed/*
+!data/*/.gitkeep
+models/**/*.pt
+models/**/*.npy
+runs/*/
+!runs/registry.csv
+*.npy
+*.dcm
+*.jpg
+*.png
+!reports/figures/*.png
+.env
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/

@@ -1,0 +1,114 @@
+{
+  "contract": "C12",
+  "name": "p1_predictions",
+  "version": "1.0",
+  "owner": "B",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "dicom_id",
+    "finding",
+    "zone",
+    "run_id"
+  ],
+  "columns": [
+    {
+      "name": "dicom_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "finding",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "pleural_effusion",
+        "consolidation",
+        "atelectasis",
+        "lung_opacity",
+        "pulmonary_oedema",
+        "pneumothorax",
+        "nodule_mass",
+        "enlarged_cardiac_silhouette"
+      ]
+    },
+    {
+      "name": "zone",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "RUZ",
+        "RMZ",
+        "RLZ",
+        "RCP",
+        "LUZ",
+        "LMZ",
+        "LLZ",
+        "LCP",
+        "CS"
+      ]
+    },
+    {
+      "name": "p0",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "p_nn",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "gamma",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "p_star",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "state",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "present",
+        "absent",
+        "uncertain"
+      ]
+    },
+    {
+      "name": "n_eff",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "coverage",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "top5_neighbours",
+      "dtype": "list[string]",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "run_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    }
+  ]
+}
