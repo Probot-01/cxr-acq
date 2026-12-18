@@ -12,10 +12,10 @@ downloaded in the last two columns.
 | MS-CXR-T v1.0.0 | Credentialed | - | main test | PhysioNet | | |
 | Lunguage v1.0.0 | Credentialed | N1 validation | N1 validation | PhysioNet | | |
 | VinDr-CXR v1.0.0 | Credentialed | external test | - | PhysioNet | | |
-| CheXmask v1.0.0 | Open CC BY 4.0 | zones | zones, descriptors | PhysioNet (open) | | |
+| CheXmask v1.0.0 | Open CC BY 4.0 | zones | zones, descriptors | PhysioNet (open) | v1.0.0 (`ChestX-Ray8.csv`) | 2026-12-18 |
 | CheXpert test + CheXlocalize | Registration | external test | - | Stanford AIMI | | |
 | CheXpert Plus | Registration | - | order-only external check | Stanford AIMI | | |
 | PadChest | Registration | secondary external | external stable pairs | BIMCV | | |
-| NIH ChestX-ray14 | Open | dev kit | dev kit (pairs by follow-up index) | NIH | | |
-| TAIX-Ray | Open CC BY 4.0 | - | E2.0b; dev kit | Hugging Face | | |
+| NIH ChestX-ray14 | Open | dev kit | dev kit (pairs by follow-up index) | NIH | `Data_Entry_2017_v2020.csv` | 2026-12-18 |
+| TAIX-Ray | Open CC BY 4.0 | - | E2.0b; dev kit | Hugging Face | `train-00000-of-00037.parquet` (metadata) | 2026-12-18 |
 | CheXTemporal gold | CC BY-NC (check) | - | external test if released | not released | | |

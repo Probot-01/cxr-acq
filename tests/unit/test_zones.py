@@ -15,7 +15,7 @@ from cxr.shared.zones import (
 
 def test_rle_roundtrip_nonsquare() -> None:
     """Hand-made RLE on a non-square (12x8) image decodes to the exact array."""
-    # 12 rows x 8 cols, column-major (Fortran order, CheXmask/Kaggle style)
+    # 12 rows x 8 cols, row-major (C order, CheXmask style)
     # 1-indexed pixel positions: col 0 has rows 1..3 (indices 2,3,4), col 2 has rows 0..1 (indices 25,26)
     shape = (12, 8)
     expected = np.zeros(shape, dtype=np.uint8)

@@ -1,0 +1,9 @@
+{
+  "images_total": 115839,
+  "studies_total": 115839,
+  "patients_total": 34524,
+  "pairs_total": 81315,
+  "zones_rows_total": 1009080,
+  "nih_subset_images": 2000,
+  "taix_subset_images": 2000
+}

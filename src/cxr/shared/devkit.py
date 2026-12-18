@@ -12,11 +12,11 @@ from cxr.utils import set_seed
 
 def _norm_view(val: Any) -> str:
     if val is None or (isinstance(val, float) and np.isnan(val)):
-        return "unknown"
+        return "UNKNOWN"
     s = str(val).strip().upper()
     if s in ("PA", "AP", "LATERAL", "LL"):
         return "LATERAL" if s == "LL" else s
-    return "unknown"
+    return "UNKNOWN"
 
 
 def build_nih_tables(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:

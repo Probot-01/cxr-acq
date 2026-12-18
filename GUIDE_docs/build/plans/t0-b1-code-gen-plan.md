@@ -8,7 +8,7 @@
 | C. Counts recorded & run record | `tests/integration/test_t0b1_end_to_end.py` | Synthetic NIH & TAIX DataFrames | `pytest tests/integration/test_t0b1_end_to_end.py` | `devkit_counts.json` matches known fixture totals; `cxr.runs` registry entry created |
 | E. Reproducible 2,000-image whole-patient subsets | `tests/unit/test_devkit.py` | Synthetic multi-patient NIH/TAIX tables | `pytest tests/unit/test_devkit.py` | Same seed produces identical patient/image subset |
 | F. 100 synthetic reports with category counts | `tests/unit/test_devkit.py` | `tests/fixtures/reports/` | `pytest tests/unit/test_devkit.py` | 100 `.txt` files exist; all required categories (`POS`, `NEG`, `UNC`, `UNM`, laterality, `"unchanged"`, `"AP portable"`) present |
-| Real-data checks (A, B, C, D, E, G) | Manual (`M1`–`M8`) | Real NIH, CheXmask, TAIX-Ray | `python scripts/t0b1_devkit.py` | **TO BE VERIFIED BY DEVELOPER** |
+| Real-data checks (A, B, C, D, E, G) | Manual (`M1`–`M8`) | Real NIH, CheXmask, TAIX-Ray | `python scripts/t0b1_devkit.py` | **PASSED** (`devkit_counts.json` & `devkit_masks.png` verified) |
 
 ## Implementation Steps (Checkbox Plan)
 - [x] **Step 0 (Pre-flight & Branch):** Confirm `T0.A2` tests pass (`pytest`), create branch `t0-b1-devkit`.
@@ -19,5 +19,5 @@
 - [x] **Step 5 (Synthetic Reports):** Generate 100 invented report `.txt` files under `tests/fixtures/reports/`.
 - [x] **Step 6 (CLI & Figure):** Implement `scripts/t0b1_devkit.py` (reads config, writes `C01`–`C03` & `C07` via `io.py`, writes `devkit_counts.json`, `devkit_masks.png`, and `cxr.runs` record) and update `KNOWN_ISSUES.md`; run `pytest tests/integration/test_t0b1_end_to_end.py`.
 - [x] **Step 7 (Full Fixture Suite):** Run full `pytest` suite and verify all fixture tests pass.
-- [ ] **Step 8 (Manual Real-Data Steps M1–M8):** Guide KVS one manual step at a time for Kaggle/local real-data execution, visual check, `docs/datasets.md`, and `DECISIONS.md`.
+- [x] **Step 8 (Manual Real-Data Steps M1–M8):** Guide KVS one manual step at a time for Kaggle/local real-data execution, visual check, `docs/datasets.md`, and `DECISIONS.md`.
 

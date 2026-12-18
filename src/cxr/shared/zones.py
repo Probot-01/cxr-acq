@@ -10,12 +10,12 @@ ALL_ZONES = (*RIGHT_ZONES, *LEFT_ZONES, "CS")
 
 
 def encode_rle(mask: np.ndarray) -> str:
-    """Encode a 2D binary mask into CheXmask-style column-major 1-indexed RLE.
+    """Encode a 2D binary mask into CheXmask-style row-major 1-indexed RLE.
 
     Inputs: mask (2D uint8/bool array, shape (H, W)).
     Output: space-separated 'start length ...' string.
     """
-    pixels = (mask > 0).astype(np.uint8).flatten(order="F")
+    pixels = (mask > 0).astype(np.uint8).flatten(order="C")
     padded = np.concatenate(([0], pixels, [0]))
     runs = np.where(padded[1:] != padded[:-1])[0] + 1
     runs[1::2] -= runs[::2]
@@ -23,7 +23,7 @@ def encode_rle(mask: np.ndarray) -> str:
 
 
 def decode_rle(rle: str, shape: tuple[int, int]) -> np.ndarray:
-    """Decode a CheXmask-style column-major 1-indexed RLE string into a 2D binary mask.
+    """Decode a CheXmask-style row-major 1-indexed RLE string into a 2D binary mask.
 
     Inputs: rle (str), shape ((H, W) in pixels).
     Output: 2D uint8 array of shape (H, W) with values in {0, 1}.
@@ -31,13 +31,13 @@ def decode_rle(rle: str, shape: tuple[int, int]) -> np.ndarray:
     h, w = shape
     flat = np.zeros(h * w, dtype=np.uint8)
     if not rle or not isinstance(rle, str) or not rle.strip():
-        return flat.reshape(shape, order="F")
+        return flat.reshape(shape, order="C")
     parts = [int(x) for x in rle.strip().split()]
     starts = np.asarray(parts[0::2], dtype=np.int64) - 1
     lengths = np.asarray(parts[1::2], dtype=np.int64)
     for start, length in zip(starts, lengths):
         flat[start : start + length] = 1
-    return flat.reshape(shape, order="F")
+    return flat.reshape(shape, order="C")
 
 
 def _bbox_from_mask(mask: np.ndarray) -> list[int]:

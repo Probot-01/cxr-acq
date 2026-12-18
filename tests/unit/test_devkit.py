@@ -46,7 +46,7 @@ def test_build_taix_tables_prefixes_and_unknown_view() -> None:
     images, studies, pairs = build_taix_tables(_sample_taix_df())
     assert all(images["dicom_id"].str.startswith("taix:"))
     assert all(images["subject_id"].str.startswith("taix:"))
-    assert images.loc[images["dicom_id"] == "taix:img_b", "view"].iloc[0] == "unknown"
+    assert images.loc[images["dicom_id"] == "taix:img_b", "view"].iloc[0] == "UNKNOWN"
     assert len(pairs) == 0
 
 
