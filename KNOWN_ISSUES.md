@@ -9,3 +9,4 @@
 - T1.A1 acceptance on real data (377,110 images, 227,827 studies; 60-minute cut checked on the histogram)
   is to be verified by the developer.
 - T1.A2 needs the four benchmark patient lists in data/interim/benchmarks/ (one raw subject_id per line).
+- T0.B1 `C07` zones: CheXmask v1.0.0 covers NIH ChestX-ray14 only, not TAIX-Ray; `C07` in `data/processed/devkit/` is therefore NIH-only.

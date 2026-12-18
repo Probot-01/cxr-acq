@@ -1,0 +1,14 @@
+# Configuration for T0.B1 Open-Data Development Kit
+seed: 0
+nih_metadata_csv: data/raw/nih/Data_Entry_2017_v2020.csv
+taix_metadata_csv: data/raw/taix/taix_metadata.csv
+chexmask_csv: data/raw/chexmask/ChestX-Ray8.csv
+nih_images_dir: data/raw/nih/images
+output_dir: data/processed/devkit
+counts_path: reports/tables/devkit_counts.json
+figure_path: reports/figures/devkit_masks.png
+runs_dir: runs
+subset_size: 2000
+rca_dice_threshold: 0.7
+figure_n_images: 20
+
