@@ -17,7 +17,7 @@ downloaded in the last two columns.
 | CheXpert Plus | Registration | - | order-only external check | Stanford AIMI | | |
 | PadChest | Registration | secondary external | external stable pairs | BIMCV | | |
 | NIH ChestX-ray14 | Open | dev kit | dev kit (pairs by follow-up index) | NIH | `Data_Entry_2017_v2020.csv` | 2026-12-18 |
-| TAIX-Ray | Open CC BY 4.0 | - | E2.0b; dev kit | Hugging Face | `train-00000-of-00037.parquet` (metadata) | 2026-12-18 |
+| TAIX-Ray | Open CC BY 4.0 | - | E2.0b; dev kit | Hugging Face | `taix_metadata.csv` = shard 1 of 37 only (`train-00000-of-00037.parquet`, fold 0, 3,719 images) | 2026-12-18 |
 | CheXTemporal gold | CC BY-NC (check) | - | external test if released | not released | | |
 
 ## Notes from T0.B1 (open-data dev kit)
@@ -31,4 +31,21 @@ downloaded in the last two columns.
   (`src/cxr/shared/devkit.py`) returns uppercase `UNKNOWN`, as C01 requires.
 - **Manual M7 check.** The zone masks were checked by eye on `devkit_masks.png` after the
   `order="C"` fix; the zone bounding boxes in `zones.parquet` were re-checked too.
+- **TAIX-Ray scope (verified 2026-12-19).** The dev kit uses `data/raw/taix/taix_metadata.csv`
+  (3,719 rows, 841 patients, `Split=train`, `Fold=0`). All 3,719 UIDs are exactly the UIDs in
+  `train-00000-of-00037.parquet`, so the entry covers **one shard of 37, not the whole dataset**.
+  Whether the CSV was meant to cover more is not verified.
+- **TAIX-Ray ids (fixed 2026-12-19).** The CSV columns are `UID` and `PatientID`. An earlier version
+  read non-existent `image_id`/`patient_id` columns and fell back to row numbers (3,719 "patients").
+  Now `dicom_id = taix:<UID>`, `subject_id = taix:<PatientID>` (841 patients), one study per image
+  (`taix:<UID>`), view `UNKNOWN` (no view column), no pairs and no study dates.
+- **NIH filename suffix is not always chronological (verified).** In 24,106 of 112,120 images
+  (3,154 patients) the `Image Index` suffix differs from `Follow-up #`. Pairs follow `Follow-up #`.
+  See DECISIONS D-T0B1-2.
+- Synthetic reports: `tests/fixtures/reports/` has 100 invented reports (25 each of POS, NEG, UNC,
+  UNM) and `categories.csv` mapping each report to its state; regenerate with
+  `scripts/t0b1_make_reports.py`. They are invented templates. UNM reports do not mention the target
+  finding at all (one UNM report never mentions the heart: target `cardiac silhouette`).
+  "Effusions have resolved." is NEG with `phrase_type=resolved`: current absence with a historical
+  resolution qualifier. C06 is unchanged and has no separate state for it.
 - Raw data stays under `data/raw/` and is never committed.

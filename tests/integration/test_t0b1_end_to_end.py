@@ -14,7 +14,7 @@ from cxr.shared.zones import encode_rle
 from scripts.t0b1_devkit import run_devkit
 
 
-def test_t0b1_end_to_end_synthetic(tmp_path: Path) -> None:
+def _write_inputs(tmp_path: Path, taix_rows: list[dict]) -> Path:
     nih_csv = tmp_path / "Data_Entry_2017.csv"
     pd.DataFrame(
         [
@@ -24,9 +24,7 @@ def test_t0b1_end_to_end_synthetic(tmp_path: Path) -> None:
     ).to_csv(nih_csv, index=False)
 
     taix_csv = tmp_path / "taix_meta.csv"
-    pd.DataFrame(
-        [{"image_id": "tx1", "patient_id": "p1", "study_id": "s1", "view": "PA"}]
-    ).to_csv(taix_csv, index=False)
+    pd.DataFrame(taix_rows).to_csv(taix_csv, index=False)
 
     shape = (40, 40)
     rl = np.zeros(shape, dtype=np.uint8)
@@ -76,6 +74,15 @@ def test_t0b1_end_to_end_synthetic(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
+    return cfg_path
+
+
+def test_t0b1_end_to_end_synthetic(tmp_path: Path) -> None:
+    cfg_path = _write_inputs(tmp_path, [{"UID": "tx1", "PatientID": "p1", "StudyDate": "2013-05-25"}])
+    out_dir = tmp_path / "processed" / "devkit"
+    counts_path = tmp_path / "reports" / "tables" / "devkit_counts.json"
+    fig_path = tmp_path / "reports" / "figures" / "devkit_masks.png"
+    runs_dir = tmp_path / "runs"
     run_devkit(cfg_path)
 
     images = read_table("images", out_dir / "images.parquet")
@@ -93,3 +100,40 @@ def test_t0b1_end_to_end_synthetic(tmp_path: Path) -> None:
     assert fig_path.exists()
     assert (runs_dir / "registry.csv").exists()
 
+
+def test_t0b1_taix_only_refresh_leaves_nih_and_zones_untouched(tmp_path: Path) -> None:
+    cfg_path = _write_inputs(tmp_path, [{"UID": "tx1", "PatientID": "p1", "StudyDate": "2013-05-25"}])
+    out_dir = tmp_path / "processed" / "devkit"
+    counts_path = tmp_path / "reports" / "tables" / "devkit_counts.json"
+    fig_path = tmp_path / "reports" / "figures" / "devkit_masks.png"
+    run_devkit(cfg_path)
+
+    nih_before = read_table("images", out_dir / "images.parquet")
+    nih_before = nih_before[nih_before["dicom_id"].str.startswith("nih:")].reset_index(drop=True)
+    zones_bytes = (out_dir / "zones.parquet").read_bytes()
+    fig_bytes = fig_path.read_bytes()
+
+    # the TAIX CSV now has three images of two patients
+    pd.DataFrame(
+        [
+            {"UID": "tx1", "PatientID": "p1", "StudyDate": "2013-05-25"},
+            {"UID": "tx2", "PatientID": "p1", "StudyDate": "2013-06-01"},
+            {"UID": "tx3", "PatientID": "p2", "StudyDate": "2014-01-02"},
+        ]
+    ).to_csv(tmp_path / "taix_meta.csv", index=False)
+    counts = run_devkit(cfg_path, taix_only=True)
+
+    images = read_table("images", out_dir / "images.parquet")
+    studies = read_table("studies", out_dir / "studies.parquet")
+    taix = images[images["dicom_id"].str.startswith("taix:")]
+    assert len(taix) == 3 and taix["subject_id"].nunique() == 2
+    assert studies["study_id"].str.startswith("taix:").sum() == 3
+    nih_after = images[images["dicom_id"].str.startswith("nih:")].reset_index(drop=True)
+    assert nih_after.equals(nih_before)
+    assert (out_dir / "zones.parquet").read_bytes() == zones_bytes
+    assert fig_path.read_bytes() == fig_bytes
+    assert counts["images_total"] == 5 and counts["patients_total"] == 3  # 1 NIH + 2 TAIX
+    assert counts["zones_rows_total"] == 9
+    assert json.loads(counts_path.read_text(encoding="utf-8")) == counts
+    sub = read_table("images", out_dir / "taix_subset_images.parquet")
+    assert counts["taix_subset_images"] == len(sub)

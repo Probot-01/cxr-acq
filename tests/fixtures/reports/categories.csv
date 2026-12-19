@@ -1,0 +1,101 @@
+report_id,file,state,finding,laterality,has_unchanged,view_phrase,phrase_type
+report_000,report_000.txt,POS,pleural effusion,right,True,AP portable chest radiograph,standard
+report_001,report_001.txt,NEG,pleural effusion,right,True,AP portable chest radiograph,standard
+report_002,report_002.txt,UNC,pleural effusion,right,True,PA and lateral chest,standard
+report_003,report_003.txt,UNM,pleural effusion,right,False,PA and lateral chest,standard
+report_004,report_004.txt,POS,consolidation,right,False,AP portable chest radiograph,standard
+report_005,report_005.txt,NEG,consolidation,right,False,AP portable chest radiograph,standard
+report_006,report_006.txt,UNC,consolidation,right,True,PA and lateral chest,standard
+report_007,report_007.txt,UNM,consolidation,right,True,PA and lateral chest,standard
+report_008,report_008.txt,POS,pneumothorax,right,True,AP portable chest radiograph,standard
+report_009,report_009.txt,NEG,pneumothorax,right,False,AP portable chest radiograph,standard
+report_010,report_010.txt,UNC,pneumothorax,right,False,PA and lateral chest,standard
+report_011,report_011.txt,UNM,pneumothorax,right,False,PA and lateral chest,standard
+report_012,report_012.txt,POS,opacity,right,True,AP portable chest radiograph,standard
+report_013,report_013.txt,NEG,opacity,right,True,AP portable chest radiograph,standard
+report_014,report_014.txt,UNC,opacity,right,True,PA and lateral chest,standard
+report_015,report_015.txt,UNM,opacity,right,False,PA and lateral chest,standard
+report_016,report_016.txt,POS,pleural effusion,left,False,AP portable chest radiograph,standard
+report_017,report_017.txt,NEG,pleural effusion,left,False,AP portable chest radiograph,standard
+report_018,report_018.txt,UNC,pleural effusion,left,True,PA and lateral chest,standard
+report_019,report_019.txt,UNM,pleural effusion,left,True,PA and lateral chest,standard
+report_020,report_020.txt,POS,consolidation,left,True,AP portable chest radiograph,standard
+report_021,report_021.txt,NEG,consolidation,left,False,AP portable chest radiograph,standard
+report_022,report_022.txt,UNC,consolidation,left,False,PA and lateral chest,standard
+report_023,report_023.txt,UNM,consolidation,left,False,PA and lateral chest,standard
+report_024,report_024.txt,POS,pneumothorax,left,True,AP portable chest radiograph,standard
+report_025,report_025.txt,NEG,pneumothorax,left,True,AP portable chest radiograph,standard
+report_026,report_026.txt,UNC,pneumothorax,left,True,PA and lateral chest,standard
+report_027,report_027.txt,UNM,pneumothorax,left,False,PA and lateral chest,standard
+report_028,report_028.txt,POS,opacity,left,False,AP portable chest radiograph,standard
+report_029,report_029.txt,NEG,opacity,left,False,AP portable chest radiograph,standard
+report_030,report_030.txt,UNC,opacity,left,True,PA and lateral chest,standard
+report_031,report_031.txt,UNM,opacity,left,True,PA and lateral chest,standard
+report_032,report_032.txt,POS,pleural effusion,bilateral,True,AP portable chest radiograph,standard
+report_033,report_033.txt,NEG,pleural effusion,bilateral,False,AP portable chest radiograph,standard
+report_034,report_034.txt,UNC,pleural effusion,bilateral,False,PA and lateral chest,standard
+report_035,report_035.txt,UNM,pleural effusion,bilateral,False,PA and lateral chest,standard
+report_036,report_036.txt,POS,consolidation,bilateral,True,AP portable chest radiograph,standard
+report_037,report_037.txt,NEG,consolidation,bilateral,True,AP portable chest radiograph,standard
+report_038,report_038.txt,UNC,consolidation,bilateral,True,PA and lateral chest,standard
+report_039,report_039.txt,UNM,consolidation,bilateral,False,PA and lateral chest,standard
+report_040,report_040.txt,POS,pneumothorax,bilateral,False,AP portable chest radiograph,standard
+report_041,report_041.txt,NEG,pneumothorax,bilateral,False,AP portable chest radiograph,standard
+report_042,report_042.txt,UNC,pneumothorax,bilateral,True,PA and lateral chest,standard
+report_043,report_043.txt,UNM,pneumothorax,bilateral,True,PA and lateral chest,standard
+report_044,report_044.txt,POS,opacity,bilateral,True,AP portable chest radiograph,standard
+report_045,report_045.txt,NEG,opacity,bilateral,False,AP portable chest radiograph,standard
+report_046,report_046.txt,UNC,opacity,bilateral,False,PA and lateral chest,standard
+report_047,report_047.txt,UNM,opacity,bilateral,False,PA and lateral chest,standard
+report_048,report_048.txt,POS,pleural effusion,right,True,AP portable chest radiograph,standard
+report_049,report_049.txt,NEG,pleural effusion,right,True,AP portable chest radiograph,standard
+report_050,report_050.txt,UNC,pleural effusion,right,True,PA and lateral chest,standard
+report_051,report_051.txt,UNM,pleural effusion,right,False,PA and lateral chest,standard
+report_052,report_052.txt,POS,consolidation,right,False,AP portable chest radiograph,standard
+report_053,report_053.txt,NEG,consolidation,right,False,AP portable chest radiograph,standard
+report_054,report_054.txt,UNC,consolidation,right,True,PA and lateral chest,standard
+report_055,report_055.txt,UNM,consolidation,right,True,PA and lateral chest,standard
+report_056,report_056.txt,POS,pneumothorax,right,True,AP portable chest radiograph,standard
+report_057,report_057.txt,NEG,pneumothorax,right,False,AP portable chest radiograph,standard
+report_058,report_058.txt,UNC,pneumothorax,right,False,PA and lateral chest,standard
+report_059,report_059.txt,UNM,pneumothorax,right,False,PA and lateral chest,standard
+report_060,report_060.txt,POS,opacity,right,True,AP portable chest radiograph,standard
+report_061,report_061.txt,NEG,opacity,right,True,AP portable chest radiograph,standard
+report_062,report_062.txt,UNC,opacity,right,True,PA and lateral chest,standard
+report_063,report_063.txt,UNM,opacity,right,False,PA and lateral chest,standard
+report_064,report_064.txt,POS,pleural effusion,left,False,AP portable chest radiograph,standard
+report_065,report_065.txt,NEG,pleural effusion,left,False,AP portable chest radiograph,standard
+report_066,report_066.txt,UNC,pleural effusion,left,True,PA and lateral chest,standard
+report_067,report_067.txt,UNM,pleural effusion,left,True,PA and lateral chest,standard
+report_068,report_068.txt,POS,consolidation,left,True,AP portable chest radiograph,standard
+report_069,report_069.txt,NEG,consolidation,left,False,AP portable chest radiograph,standard
+report_070,report_070.txt,UNC,consolidation,left,False,PA and lateral chest,standard
+report_071,report_071.txt,UNM,consolidation,left,False,PA and lateral chest,standard
+report_072,report_072.txt,POS,pneumothorax,left,True,AP portable chest radiograph,standard
+report_073,report_073.txt,NEG,pneumothorax,left,True,AP portable chest radiograph,standard
+report_074,report_074.txt,UNC,pneumothorax,left,True,PA and lateral chest,standard
+report_075,report_075.txt,UNM,pneumothorax,left,False,PA and lateral chest,standard
+report_076,report_076.txt,POS,opacity,left,False,AP portable chest radiograph,standard
+report_077,report_077.txt,NEG,opacity,left,False,AP portable chest radiograph,standard
+report_078,report_078.txt,UNC,opacity,left,True,PA and lateral chest,standard
+report_079,report_079.txt,UNM,opacity,left,True,PA and lateral chest,standard
+report_080,report_080.txt,POS,pleural effusion,bilateral,True,AP portable chest radiograph,standard
+report_081,report_081.txt,NEG,pleural effusion,bilateral,False,AP portable chest radiograph,standard
+report_082,report_082.txt,UNC,pleural effusion,bilateral,False,PA and lateral chest,standard
+report_083,report_083.txt,UNM,pleural effusion,bilateral,False,PA and lateral chest,standard
+report_084,report_084.txt,POS,consolidation,bilateral,True,AP portable chest radiograph,standard
+report_085,report_085.txt,NEG,consolidation,bilateral,True,AP portable chest radiograph,standard
+report_086,report_086.txt,UNC,consolidation,bilateral,True,PA and lateral chest,standard
+report_087,report_087.txt,UNM,consolidation,bilateral,False,PA and lateral chest,standard
+report_088,report_088.txt,POS,pneumothorax,bilateral,False,AP portable chest radiograph,standard
+report_089,report_089.txt,NEG,pneumothorax,bilateral,False,AP portable chest radiograph,standard
+report_090,report_090.txt,UNC,pneumothorax,bilateral,True,PA and lateral chest,standard
+report_091,report_091.txt,UNM,pneumothorax,bilateral,True,PA and lateral chest,standard
+report_092,report_092.txt,POS,opacity,bilateral,True,AP portable chest radiograph,standard
+report_093,report_093.txt,NEG,pleural effusion,none,False,AP portable chest radiograph,resolved
+report_094,report_094.txt,UNC,opacity,bilateral,False,PA and lateral chest,standard
+report_095,report_095.txt,UNM,opacity,bilateral,False,PA and lateral chest,standard
+report_096,report_096.txt,POS,pleural effusion,right,True,AP portable chest radiograph,standard
+report_097,report_097.txt,NEG,pleural effusion,none,False,AP portable chest radiograph,standard
+report_098,report_098.txt,UNC,pleural effusion,left,False,PA and lateral chest,standard
+report_099,report_099.txt,UNM,cardiac silhouette,none,False,PA and lateral chest,standard

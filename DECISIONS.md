@@ -32,3 +32,16 @@ Not set yet (T1.A2).
 - **Manual M7 visual verification:** KVS inspected `reports/figures/devkit_masks.png` by eye after the `order="C"` fix and confirmed the mask **orientation** is correct (no 90° transpose). This was an orientation check only; anatomical alignment of the masks against the original X-rays was **not** verified.
 - **T0.B1 real-data counts:** `115,839` images/studies (`112,120` NIH + `3,719` TAIX-Ray), `34,524` patients, `81,315` pairs, `1,009,080` zone rows, `2,000` NIH & `2,000` TAIX-Ray subset images (`reports/tables/devkit_counts.json`).
 Sign-off: KVS (2026-12-19).
+
+## D-T0B1-2 (2026-12-19) NIH pair ordering, TAIX ids, synthetic reports, zones validation
+Verified on `Data_Entry_2017_v2020.csv` (112,120 rows, 30,805 patients):
+- `Follow-up #` is unique per patient, contiguous 0..n-1 and matches CSV row order for every patient; no duplicate (patient, follow-up) pairs.
+- The filename suffix (`00000003_007.png`) equals `Follow-up #` for 88,014 images and differs for 24,106 images across 3,154 patients. Typical pattern: patient 3 has `_001`..`_007` at follow-up 0..6 and `_000` at follow-up 7.
+- 4,479 of 81,315 pairs have a prior filename suffix greater than the current one; all 81,315 increase in `Follow-up #`.
+- **Decision (KVS): keep ordering by `Follow-up #`.** Chronology is an assumption: NIH metadata has no acquisition dates and NIH's official README could not be read, so the true order is unverified. Pairing logic unchanged.
+- **TAIX-Ray ids corrected.** `build_taix_tables` now uses `UID` and `PatientID` (it previously read missing columns and used row numbers). View stays `UNKNOWN` (no view column; C01 allows it), one study per image, no pairs or study dates. Only TAIX outputs were regenerated (`run_devkit(..., taix_only=True)`, `--taix-only`); NIH and CheXmask were not re-run. Before -> after: TAIX images 3,719 -> 3,719; studies 3,719 -> 3,719; subjects 3,719 -> 841; `patients_total` 34,524 -> 31,646; TAIX subset 2,000 images / 2,000 patients -> 2,000 images / 462 whole patients.
+- **TAIX limits (verified on `taix_metadata.csv`):** no view column, so view is `UNKNOWN`; each image is its own study (`taix:<UID>`); `StudyDate` exists and is never null but is not populated; no TAIX pairs; shard 1 of 37 only.
+- **TAIX scope accepted: shard 1 of 37** (fold 0, 3,719 images). The full dataset is needed later for E2.0b.
+- **Synthetic reports:** 100 reports, 25 per state POS/NEG/UNC/UNM, with `categories.csv`. UNM is distinct from NEG (UNM never mentions the finding). "Effusions have resolved." is NEG with `phrase_type=resolved`; C06 is unchanged.
+- **`zones.parquet` fully validated** (C07 contract per 50,000-row batch, 1,009,080 rows, 112,120 images x 9 zones, no duplicate keys); file not rewritten.
+Sign-off: decisions above given by KVS (2026-12-19); implementation awaiting KVS review.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -108,15 +109,19 @@ def build_nih_tables(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
 
 
 def build_taix_tables(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Convert TAIX-Ray metadata into C01 (images), C02 (studies), and empty C03 (pairs)."""
+    """Convert TAIX-Ray metadata into C01 (images), C02 (studies), and empty C03 (pairs).
+
+    Inputs: DataFrame with the real TAIX columns `UID` (unique per image) and `PatientID`.
+    There is no view column, so view is UNKNOWN (C01 allows it), and no study id, so each image
+    is its own study (`taix:<UID>`). No study dates and no pairs yet.
+    """
     img_rows, study_rows = [], []
-    for idx, row in df.iterrows():
-        img_id = str(row.get("image_id", idx))
-        pid = str(row.get("patient_id", img_id))
-        sid = str(row.get("study_id", img_id))
+    for _, row in df.iterrows():
+        img_id = str(row["UID"])
+        pid = str(row["PatientID"])
         dicom_id = f"taix:{img_id}"
         subject_id = f"taix:{pid}"
-        study_id = f"taix:{sid}"
+        study_id = f"taix:{img_id}"
         view = _norm_view(row.get("view"))
         img_rows.append(
             {
@@ -194,3 +199,93 @@ def compute_counts(
         "taix_subset_images": int(len(taix_subset)),
     }
 
+
+
+REPORT_STATES = ("POS", "NEG", "UNC", "UNM")  # same vocabulary as C06 `state`
+_REPORT_FINDINGS = ("pleural effusion", "consolidation", "pneumothorax", "opacity")
+_REPORT_SIDES = ("right", "left", "bilateral")
+_REPORT_VIEWS = ("AP portable chest radiograph.", "PA and lateral chest.")
+# UNM reports say nothing about the target finding: no finding word, no negation.
+_UNM_BODY = (
+    "Heart size is normal. Mediastinal contours are unremarkable.",
+    "The visualized bones are intact. Cardiac silhouette is within normal limits.",
+)
+
+
+# Fixed reports that replace the last standard ones (same state, so the 25-per-state balance holds).
+# phrase_type "resolved" is state NEG (current absence with a historical-resolution qualifier);
+# C06 has no separate state for it.
+_SPECIAL_REPORTS = {
+    97: ("NEG", "pleural effusion", "none", "No pleural effusion.", "standard"),
+    93: ("NEG", "pleural effusion", "none", "Effusions have resolved.", "resolved"),
+    98: ("UNC", "pleural effusion", "left", "Possible small left effusion.", "standard"),
+    # UNM for the cardiac silhouette: the text never mentions the heart.
+    99: ("UNM", "cardiac silhouette", "none", "The lungs are clear. The visualized bones are intact.", "standard"),
+}
+
+
+def build_synthetic_reports(n: int = 100) -> list[dict[str, Any]]:
+    """Build n invented reports (no real patient data), balanced over C06 states.
+
+    Inputs: n (total reports, a multiple of 4 for an even split).
+    Output: list of dicts with report_id, file, text, state (POS/NEG/UNC/UNM), finding,
+    laterality (right/left/bilateral/none), has_unchanged (bool), view_phrase, phrase_type
+    ("standard" or "resolved"; "resolved" is NEG, see _SPECIAL_REPORTS).
+    Deterministic: no randomness. `state` is the state of `finding` in that report; for UNM
+    the finding is not mentioned at all, which is different from NEG ("No ...").
+    """
+    rows: list[dict[str, Any]] = []
+    for i in range(n):
+        state = REPORT_STATES[i % 4]
+        finding = _REPORT_FINDINGS[(i // 4) % 4]
+        side = _REPORT_SIDES[(i // 16) % 3]
+        view = _REPORT_VIEWS[(i // 2) % 2]
+        unchanged = (i // 3) % 2 == 0
+        phrase = f"{side.capitalize()} {finding}"
+        if state == "POS":
+            body = f"{phrase} is present."
+        elif state == "NEG":
+            body = f"No {side} {finding}."
+        elif state == "UNC":
+            body = f"Uncertain {side} {finding}."
+        else:
+            body = _UNM_BODY[(i // 4) % 2]
+        tail = " Appearance is unchanged compared with prior." if unchanged else ""
+        report_id = f"report_{i:03d}"
+        phrase_type = "standard"
+        if n == 100 and i in _SPECIAL_REPORTS:
+            state, finding, side, body, phrase_type = _SPECIAL_REPORTS[i]
+            tail = ""
+            unchanged = False
+        rows.append(
+            {
+                "report_id": report_id,
+                "file": f"{report_id}.txt",
+                "text": f"{view} {body}{tail} [synthetic #{i}]",
+                "state": state,
+                "finding": finding,
+                "laterality": side,
+                "has_unchanged": unchanged,
+                "view_phrase": view.rstrip("."),
+                "phrase_type": phrase_type,
+            }
+        )
+    return rows
+
+
+def write_synthetic_reports(out_dir: str | Path, n: int = 100) -> pd.DataFrame:
+    """Write n report .txt files plus categories.csv (report-to-category mapping).
+
+    Inputs: out_dir (created if missing), n (report count).
+    Output: the mapping DataFrame (all columns except `text`), also saved as categories.csv.
+    """
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("report_*.txt"):
+        old.unlink()
+    rows = build_synthetic_reports(n)
+    for r in rows:
+        (out / r["file"]).write_text(r["text"] + "\n", encoding="utf-8")
+    mapping = pd.DataFrame(rows).drop(columns=["text"])
+    mapping.to_csv(out / "categories.csv", index=False, lineterminator="\n")
+    return mapping

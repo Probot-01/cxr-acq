@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import yaml
 
 from cxr.runs import end_run, start_run
@@ -19,7 +20,7 @@ from cxr.shared.devkit import (
     compute_counts,
     sample_patient_subset,
 )
-from cxr.shared.io import write_table
+from cxr.shared.io import read_table, write_table
 from cxr.shared.zones import decode_rle, structures_to_zones
 from cxr.utils import set_seed
 
@@ -253,8 +254,41 @@ def _process_chexmask(
     return zone_rows
 
 
-def run_devkit(config_path: str | Path) -> dict[str, int]:
-    """Run the T0.B1 devkit pipeline with resumable mask decoding."""
+def _refresh_taix(cfg: dict) -> dict[str, int]:
+    """Rebuild only the TAIX rows/subset/counts; NIH rows, zones and the figure stay untouched."""
+    out_dir = Path(cfg["output_dir"])
+    old = {n: read_table(n, out_dir / f"{n}.parquet") for n in ("images", "studies", "pairs")}
+    keep_images = old["images"][~old["images"]["dicom_id"].str.startswith("taix:")]
+    keep_studies = old["studies"][~old["studies"]["study_id"].str.startswith("taix:")]
+    keep_pairs = old["pairs"][~old["pairs"]["subject_id"].str.startswith("taix:")]
+
+    taix_img, taix_stu, taix_pairs = build_taix_tables(pd.read_csv(cfg["taix_metadata_csv"]))
+    images = pd.concat([keep_images, taix_img], ignore_index=True)
+    studies = pd.concat([keep_studies, taix_stu], ignore_index=True)
+    pairs = pd.concat([keep_pairs, taix_pairs], ignore_index=True)
+    pairs["dt_days"] = pairs["dt_days"].astype("float64")
+    taix_subset = sample_patient_subset(taix_img, int(cfg["subset_size"]), int(cfg["seed"]))
+    nih_subset = read_table("images", out_dir / "nih_subset_images.parquet")
+
+    write_table("images", images, out_dir / "images.parquet")
+    write_table("studies", studies, out_dir / "studies.parquet")
+    write_table("pairs", pairs, out_dir / "pairs.parquet")
+    write_table("images", taix_subset, out_dir / "taix_subset_images.parquet")
+
+    counts = compute_counts(images, studies, pairs, pd.DataFrame(), nih_subset, taix_subset)
+    # zones.parquet is not loaded: the row count comes from the file footer
+    counts["zones_rows_total"] = pq.ParquetFile(out_dir / "zones.parquet").metadata.num_rows
+    counts_path = Path(cfg["counts_path"])
+    counts_path.write_text(json.dumps(counts, indent=2), encoding="utf-8")
+    return counts
+
+
+def run_devkit(config_path: str | Path, taix_only: bool = False) -> dict[str, int]:
+    """Run the T0.B1 devkit pipeline with resumable mask decoding.
+
+    With taix_only=True only the TAIX tables, TAIX subset and counts are rebuilt from the
+    existing outputs (no NIH or CheXmask processing).
+    """
     config_path = Path(config_path)
     cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
 
@@ -268,6 +302,12 @@ def run_devkit(config_path: str | Path) -> dict[str, int]:
         seed=seed,
         runs_dir=cfg.get("runs_dir", "runs"),
     )
+
+    if taix_only:
+        counts = _refresh_taix(cfg)
+        end_run(run, counts)
+        print("T0.B1 TAIX-only refresh completed.", flush=True)
+        return counts
 
     nih_df = pd.read_csv(cfg["nih_metadata_csv"])
     taix_df = pd.read_csv(cfg["taix_metadata_csv"])
@@ -347,8 +387,13 @@ def main() -> None:
         default="configs/shared/devkit.yaml",
         help="Path to devkit YAML config",
     )
+    parser.add_argument(
+        "--taix-only",
+        action="store_true",
+        help="Rebuild only TAIX tables, subset and counts from existing outputs",
+    )
     args = parser.parse_args()
-    run_devkit(args.config)
+    run_devkit(args.config, taix_only=args.taix_only)
 
 
 if __name__ == "__main__":
