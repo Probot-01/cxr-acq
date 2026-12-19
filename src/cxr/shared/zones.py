@@ -35,7 +35,7 @@ def decode_rle(rle: str, shape: tuple[int, int]) -> np.ndarray:
     parts = [int(x) for x in rle.strip().split()]
     starts = np.asarray(parts[0::2], dtype=np.int64) - 1
     lengths = np.asarray(parts[1::2], dtype=np.int64)
-    for start, length in zip(starts, lengths):
+    for start, length in zip(starts, lengths, strict=True):
         flat[start : start + length] = 1
     return flat.reshape(shape, order="C")
 

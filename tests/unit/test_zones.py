@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from cxr.shared.zones import (
     ALL_ZONES,
@@ -26,6 +27,12 @@ def test_rle_roundtrip_nonsquare() -> None:
     decoded = decode_rle(rle, shape)
     assert decoded.shape == shape
     assert np.array_equal(decoded, expected)
+
+
+def test_decode_rle_odd_length_raises_value_error() -> None:
+    """An RLE with an unpaired trailing value is malformed and must not be truncated."""
+    with pytest.raises(ValueError):
+        decode_rle("1 3 10", (12, 8))
 
 
 def test_split_lung_zones_and_cp_removed_from_lower_third() -> None:

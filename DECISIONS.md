@@ -27,6 +27,8 @@ Not set yet (T1.A2).
 
 ## D-T0B1-1 (2026-12-18) CheXmask RLE order & C01 view normalization
 - **CheXmask RLE order:** Real `ChestX-Ray8.csv` RLE masks are **row-major (`order="C"`)**, not column-major (`order="F"`). Visual inspection in M7 (`reports/figures/devkit_masks.png`) caught 90° transposed masks under `order="F"`; `encode_rle`/`decode_rle` in `src/cxr/shared/zones.py` were updated to `order="C"` and re-verified on `devkit_masks.png` and `zones.parquet` bounding boxes.
+- **Malformed RLE:** `decode_rle` pairs starts and lengths with `zip(..., strict=True)`, so an odd-length RLE raises `ValueError` instead of being silently truncated (unit test `test_decode_rle_odd_length_raises_value_error`).
 - **C01 `view` normalization:** `_norm_view` in `src/cxr/shared/devkit.py` returns `"UNKNOWN"` (uppercase) to match `contracts/C01_images.schema.json`.
+- **Manual M7 visual verification:** KVS inspected `reports/figures/devkit_masks.png` by eye after the `order="C"` fix and confirmed the mask **orientation** is correct (no 90° transpose). This was an orientation check only; anatomical alignment of the masks against the original X-rays was **not** verified.
 - **T0.B1 real-data counts:** `115,839` images/studies (`112,120` NIH + `3,719` TAIX-Ray), `34,524` patients, `81,315` pairs, `1,009,080` zone rows, `2,000` NIH & `2,000` TAIX-Ray subset images (`reports/tables/devkit_counts.json`).
 Sign-off: KVS (2026-12-19).

@@ -20,4 +20,7 @@
 - [x] **Step 6 (CLI & Figure):** Implement `scripts/t0b1_devkit.py` (reads config, writes `C01`–`C03` & `C07` via `io.py`, writes `devkit_counts.json`, `devkit_masks.png`, and `cxr.runs` record) and update `KNOWN_ISSUES.md`; run `pytest tests/integration/test_t0b1_end_to_end.py`.
 - [x] **Step 7 (Full Fixture Suite):** Run full `pytest` suite and verify all fixture tests pass.
 - [x] **Step 8 (Manual Real-Data Steps M1–M8):** Guide KVS one manual step at a time for Kaggle/local real-data execution, visual check, `docs/datasets.md`, and `DECISIONS.md`.
+  - M7 (manual visual check of `devkit_masks.png`) found 90°-transposed masks; fixed by switching CheXmask RLE to row-major `order="C"` and re-verified by eye.
+  - `view` missing values normalize to uppercase `UNKNOWN` (C01).
+  - CI follow-up: Ruff I001/B905 fixed; `decode_rle` uses `zip(strict=True)` and a unit test covers odd-length RLE. Final: `ruff check src tests scripts` clean, `pytest` 73 passed.
 

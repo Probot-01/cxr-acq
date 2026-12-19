@@ -10,3 +10,5 @@
   - Stage 4 — Execution Plan (approved)
   - Stage 5 — Code Generation Plan (approved)
   - Stage 6 — Implementation (completed; M1–M8 verified)
+- **M8 finalization:** `docs/datasets.md`, `DECISIONS.md` and the code-gen plan updated (row-major RLE correction, UNKNOWN normalization, manual M7 visual check). Ruff clean, 73 tests pass.
+- **Pending:** Stage 7 — Finish (audit entry, commit) awaits KVS approval.

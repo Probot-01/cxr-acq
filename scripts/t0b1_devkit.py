@@ -23,7 +23,6 @@ from cxr.shared.io import write_table
 from cxr.shared.zones import decode_rle, structures_to_zones
 from cxr.utils import set_seed
 
-
 CHECKPOINT_BATCH_SIZE = 5000
 CHECKPOINT_VERSION = 1
 

@@ -32,3 +32,11 @@ Data: NIH ChestX-ray14 (images and Data_Entry_2017.csv: patient ID, follow-up in
 **user said:** "Ok continue"
 **Done:** Wrote `GUIDE_docs/build/plans/t0-b1-code-gen-plan.md` mapping all acceptance criteria to tests and defining checkboxed implementation steps.
 **Decision:** Execution plan approved; awaiting KVS approval of `t0-b1-code-gen-plan.md`.
+
+
+## Stage 7 (Finish), 2026-12-19T12:27:00Z
+
+**user said:** "Approve Stage 7 - Finish preparation for T0.B1" (restrictions: correct M7 wording, leave CLAUDE.md and its .gitignore rule unchanged, keep kaggle_t0b1.zip/raw data/processed tables/checkpoints/run artifacts out of the commit, no stage/commit/push until explicit approval).
+**Done:** Corrected the M7 wording in `DECISIONS.md` (orientation verified by eye; anatomical alignment against original X-rays not verified). Updated `docs/datasets.md`, `DECISIONS.md`, `GUIDE_docs/GUIDE_state.md` and the code-gen plan with the row-major RLE correction, UNKNOWN normalization and manual M7 check. Fixed CI Ruff errors (I001, B905 via `zip(strict=True)`) and added `test_decode_rle_odd_length_raises_value_error`. Final checks: `ruff check src tests scripts` clean; `pytest` 73 passed.
+**Flag for owner review:** `.gitignore` ignores `CLAUDE.md` although the project describes it as checked into the codebase; left unchanged.
+**Decision:** Nothing staged or committed; awaiting KVS's explicit approval to stage and commit.
