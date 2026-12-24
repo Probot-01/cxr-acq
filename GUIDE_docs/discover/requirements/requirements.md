@@ -1,6 +1,6 @@
 # T1.B1 Requirements: Four-State Report Reader N1
 
-Status: APPROVED by KVS on 25 Dec 2026, with answer A to Q1 to Q4 and the additions D13 to D20. Not approved yet: Q5, Q6 and assumptions A11 to A13, which came up while adding them.
+Status: APPROVED by KVS on 25 Dec 2026, with answer A to Q1 to Q6, assumptions A1 to A13, and the additions D13 to D20 and M1 to M9. Not approved yet: assumptions A14 to A17, which came up while adding M1 to M9.
 The T0.B1 version of this file is kept as `t0-b1-requirements.md`.
 
 ## 1. Goal
@@ -23,17 +23,26 @@ Read a chest X-ray report and write, for each finding and zone, one of four stat
 | R8 (D8, TV) | POS beats UNC beats NEG; UNM if there is no mention. `sentence_ids` lists only the sentences behind the winning state. `zone_inferred` is False if one of them names the zone. Unlocalised mentions still spread, and the POS zones they add are counted. | Every pair of states; ids and flag for mixed evidence; the counter on a known example |
 | R9 (D9, TV) | ImaGenome rows (`study_id, region, finding, state`) replace text POS or NEG only, never UNC or UNM. If regions share a zone, POS beats NEG. The row gets `source=imagenome` and keeps the text `sentence_ids`. | Invented table covering all four text states, two regions in one zone, and an unmapped region |
 | R10 (D10) | Read FINDINGS and IMPRESSION, including combined headers. If neither exists, read the whole report without INDICATION, HISTORY, COMPARISON, TECHNIQUE and EXAMINATION. Join wrapped lines before splitting. Handle decimals, numbered lists, common abbreviations and "___". | One test per case; a finding named only in HISTORY stays UNM |
-| R11 (D11, Q1) | Backends are `chexbert`, `patterns` and a test double, chosen in config. A real run refuses the test double. Missing weights raise an error, never a fallback. The run metrics record backend name and version. Conditions map as in section 3. The labeller reads one clause at a time, and `label_sentence` merges the clauses in the R8 order. A sentence with one clause is labelled exactly as a whole sentence. | Missing weights raise; the metrics hold the name; the mapping on a fake model's output; the backend receives a one-clause sentence unchanged and once |
-| R12 (D12) | `scripts/t1b1_labels.py` removes test patients with C02 and C05 before opening any report, unless `include_test: true`, which goes through the test lock. It works in shards, resumes, and merges into one C06 file. It writes the label distribution table (`finding, state, n_rows, n_studies, n_zone_inferred`) and records throughput and failures. | The test patient's file is never opened; `include_test: true` raises while locked; a stopped and resumed run gives the same C06 as a full run |
+| R11 (D11, Q1) | Backends are `chexbert`, `patterns` and a test double, chosen in config. A real run refuses the test double. Missing weights raise an error, never a fallback. The run metrics record backend name and version. Conditions map as in section 3. The labeller reads one clause at a time (D-T1B1-1), and `label_sentence` merges the clauses in the R8 order. A sentence with one clause is labelled exactly as a whole sentence. | Missing weights raise; the metrics hold the name; the mapping on a fake model's output; the backend receives a one-clause sentence unchanged and once |
+| R12 (D12) | `scripts/t1b1_labels.py` removes test patients with C02 and C05 before opening any report, unless `include_test: true`, which goes through the test lock. After G-P4, C06 is rerun with them (D-T1B1-2). It works in shards, resumes, and merges into one C06 file. It writes the label distribution table (`finding, state, n_rows, n_studies, n_zone_inferred`) and records throughput and failures. | The test patient's file is never opened; `include_test: true` raises while locked; a stopped and resumed run gives the same C06 as a full run |
 | R13 (D13) | A negated change is not a negated finding: "No interval change in small right effusion" and "No increase in the right effusion" are POS. "No new consolidation" is NEG (TV). Negation after the finding counts: "Pneumothorax is not seen" and "Effusion is no longer present" are NEG. "Cannot be excluded" and "not excluded" are UNC. | One test per quoted sentence or phrase |
 | R14 (D14) | Side and level stay paired. "Right lower lobe and left upper lobe opacities" is RLZ and LUZ only. "Right middle and lower lobe opacity" is RMZ and RLZ. "Bibasilar opacities, right greater than left" is RLZ and LLZ. | The three sentences, with exact zones |
-| R15 (D15, TV) | A finding without its own location that follows a located finding in the same clause takes the side only, with `zone_inferred=True`. A finding with its own location never takes another one's. This never applies to the heart or to `pulmonary_oedema`, which then counts as unlocalised. Each use is counted. *Open: Q5.* | "Left lower lobe atelectasis and effusion" gives effusion in LLZ and LCP; the same sentence with "edema" gives oedema in all its valid zones; the counter |
+| R15 (D15, Q5, TV) | Shared side (D-T1B1-3). A finding without its own location that follows a located finding in the same clause takes the side only, with `zone_inferred=True`. A finding with its own location never takes another one's. This never applies to the heart or to `pulmonary_oedema`, which then counts as unlocalised. It also works backwards: if the location comes last, the earlier finding takes its side. The two directions are counted separately. | "Left lower lobe atelectasis and effusion" gives effusion in LLZ and LCP; the same sentence with "edema" gives oedema in all its valid zones; "Atelectasis and effusion at the left base" gives atelectasis in LUZ, LMZ and LLZ; both counters |
 | R16 (D16) | In a report without FINDINGS and IMPRESSION, an excluded section ends at the next header or blank line. The excluded headers are a config list that also has REASON FOR EXAM, CLINICAL INFORMATION and similar forms. | A paragraph without a header after "COMPARISON: None." is read; one test per listed header |
 | R17 (D17) | A study whose subject is not in C05 is never opened, and is counted. | Its file is never opened; the counter |
-| R18 (D18) | A fingerprint is stored with the shards: split hash, input table hash, config hash, backend and code version. If one differs, the script refuses to resume and names it. | Each of the five is changed in turn |
+| R18 (D18) | A fingerprint is stored with the shards: split hash, input table hash, config hash, dataset name and version, backend, and code version. If one differs, the script refuses to resume and names it. | Each of the six is changed in turn |
 | R19 (D19) | "Lingula" and "lingular" mean LMZ (TV). A config list holds phrases that are not findings, starting with "mass effect" and vertebral collapse. "Hydropneumothorax" counts as `pleural_effusion` and `pneumothorax`. | One test per word or phrase |
 | R20 (D20) | A row changed by ImaGenome has `zone_inferred=False`, because the region names the zone. | The flag before and after the override |
-| R21 (Q2) | The `chexbert` loader is our own code. It imports torch and transformers only when chosen, and takes checkpoint, tokenizer and model config from local paths, so nothing is downloaded. It loads with `weights_only=True`, and a missing or unexpected weight name is an error. Its status is **NOT VERIFIED**, also in the run metrics, until the check in section 5, item 2 passes. *Open: Q6.* | Using `patterns` imports neither library; a tiny invented checkpoint loads; one with code inside, a missing name and an extra name are each refused; no socket is opened |
+| R21 (Q2) | The `chexbert` loader is our own code. It imports torch and transformers only when chosen, and takes checkpoint, tokenizer and model config from local paths, so nothing is downloaded. It loads with `weights_only=True`, and a missing or unexpected weight name is an error. Its status is **NOT VERIFIED**, also in the run metrics, until the check in section 5, item 2 passes. The real config records the SHA-256 of the original and the converted checkpoint (Q6). | Using `patterns` imports neither library; a tiny invented checkpoint loads; one with code inside, a missing name and an extra name are each refused; no socket is opened |
+| R22 (M1) | Header names follow the public MIMIC-CXR section parser (MIT licence, credited in `zones.yaml`). Its code and its table of study ids are not copied. FINDINGS also covers its misspellings and exam titles such as "CHEST, TWO VIEWS", "PA AND LATERAL CHEST" and "PORTABLE CHEST". IMPRESSION also covers CONCLUSION, combined headers and its misspellings. An exam title with no text under it is ignored. WET READ, ADDENDUM, NOTIFICATION, RECOMMENDATIONS and COMMENT are not read, and reports that have them are counted. This extends R10 and R16. | Every listed header; an empty exam title; a finding named only in WET READ stays UNM; the counter |
+| R23 (M2) | Layout: lines may start with a space, a line holding only spaces is blank, and Windows and Linux line endings both work. "FINAL REPORT" and "___" in place of names, dates and ages are handled. | At least 20 invented reports with this layout; the same report with both line endings gives the same result |
+| R24 (M3) | A config list holds location words that do not describe a finding and so never set a zone: "mid SVC", "lower SVC", "right IJ", "right PICC", "right atrium", "upper abdomen", "thoracic spine", "status post right upper lobectomy". | One test per phrase; "Right PICC tip in the lower SVC without pneumothorax" is NEG for pneumothorax, unlocalised |
+| R25 (M4) | Requests are not findings: "Recommend CT to exclude nodule" and "to assess for effusion" are UNC (TV). "Previously seen right effusion has resolved" is NEG on the right. | The three quoted phrases |
+| R26 (M5) | Each unique clause is labelled once per shard and the result is reused. `label_sentence` keeps a limited cache in memory. Clause text is never written to disk. | Same results with and without the cache; the backend is called once per unique clause; the cache stays within its limit |
+| R27 (M6) | Reports are read one at a time, and the shard size comes from config. Time and peak memory are measured on 2,000 invented studies with `patterns`, and the full run is estimated from that. The measurement stops if memory passes 2 GB. | A different shard size gives the same C06; the measurement itself |
+| R28 (M7) | `pilot_studies` in the real config runs a seeded sample from the fit split only, into its own folder, never to `labels_n1.parquet`. It prints counts only: reports per section type, "no rows" by reason, states per finding, every counter, reports per second. It lists study ids for KVS to read by hand. | Only fit studies are opened; the same seed gives the same sample; the final path is refused; no report text in the output |
+| R29 (M8) | Dataset name and version are in the real config, the fingerprint (R18) and the run record. | A real config without them fails; both appear in the run record |
+| R30 (M9) | Real tables and registry rows are not committed until KVS and Saad decide, because the GitHub repository is public. | No automated test. At Finish I list every file to be committed. |
 
 **Outputs**
 
@@ -113,15 +122,15 @@ Every run calls `set_seed` and writes a run record. `contracts/`, `io.py`, `runs
 ## 5. Developer-only (to be verified by KVS)
 
 1. Read CheXbert's `LICENSE.pdf` and get the weights. I could not read the licence text. The README offers a separate commercial licence.
-2. Verify the `chexbert` backend on Kaggle, on invented text only: our loader and CheXbert's original code must give identical labels. The text includes the wording cases of R4 and R5, to show where CheXbert differs from our rules. I prepare the steps for Finish.
+2. Verify the `chexbert` backend on Kaggle, on invented text only: our loader and CheXbert's original code must give identical labels. The text includes the wording cases of R4 and R5, to show where CheXbert differs from our rules. If safe loading refuses the original checkpoint, convert it there first, and only there (Q6). I prepare the steps for Finish.
 3. Confirm the real ImaGenome format and its finding names. The public page confirms opacity, atelectasis, pneumothorax and consolidation, but not the names for the other four.
-4. Run on real reports on the approved machine, after the real C02 and split hash exist. Record throughput, failures and peak memory. The merge holds up to about 9.8 million rows.
+4. On the approved machine, after the real C02 and split hash exist: first the pilot (R28), then the full run. Record throughput, failures and peak memory. The merge holds about 8 million rows without test patients, and 9.8 million with them. It can be tried on Kaggle first, with invented rows.
 5. Check the real C06: the UNM and NEG counts, and that no output contains report text.
-6. Decide whether the real distribution table may be committed. The GitHub repository is public.
+6. Decide with Saad whether real tables and registry rows may be committed (R30).
 
 ## 6. Assumptions
 
-A1 to A10 are approved.
+A1 to A13 are approved.
 
 - **A1.** Without other instructions, `label_sentence` uses the real-run config, so it raises an error until the weights exist. Synthetic runs and tests switch config with one extra public function, `configure(path)`. *Reason: forgetting to switch gives an error, not wrong labels.*
 - **A2.** The script's default config is the synthetic one, as in the first task message.
@@ -134,11 +143,16 @@ A1 to A10 are approved.
 - **A9.** A consolidation does not also set `lung_opacity`. Each finding needs its own mention.
 - **A10.** The distribution table always has 32 rows (8 findings by 4 states), zeros included. A study is counted once in each state it has.
 
-A11 to A13 need approval.
-
 - **A11.** In R16, a blank line directly after a bare header does not end the section. Otherwise "HISTORY:", a blank line and "Pneumothorax." would be read as a finding.
 - **A12.** In R18, the code version is a hash of `reports_n1.py` and `t1b1_labels.py`, because the git version shows any uncommitted change only as "-dirty". The input table hash covers C02 and the ImaGenome table. The report files themselves are not hashed.
 - **A13.** "No new or worsening consolidation" is NEG, like "No new consolidation" (TV).
+
+A14 to A17 need approval.
+
+- **A14.** An upper-case header that is in no list ends the section before it. Its text is read only in a report without FINDINGS and IMPRESSION, and such headers are counted. Excluded names are checked before exam titles, so "INDICATION FOR CHEST RADIOGRAPH" is not read.
+- **A15.** The public parser files the misspelling "NDICATION" under IMPRESSION. That looks like a mistake for INDICATION, so we do not read it.
+- **A16.** The real config starts with `pilot_studies: 200`, so the first real run is always a pilot. KVS sets it to 0 for the full run. The study ids go to a file in the pilot folder, `data/interim/t1b1_pilot/`, and never to the screen, the run record or git.
+- **A17.** CheXbert can report a finding that our word list does not see, for example effusion from "blunting of the left costophrenic angle". The finding then takes the clause's location if there is exactly one. Otherwise it counts as unlocalised. Each case is counted (TV).
 
 ## 7. Not in this task
 
@@ -146,6 +160,11 @@ Validation against gold labels, metrics, the macro-F1 bar, changes to the findin
 
 ## 8. Departures from main3.pdf (for Saad's review at G-P1)
 
-1. The card says "CheXbert run locally per sentence". We label each clause (R11).
-2. The card sends an unlocalised mention to all valid zones. R15 sends some of them to one side only.
-3. The card says to run on all MIMIC reports. Test patients are left out by default (R12). T1.B2 needs gold patients who are in the test split.
+KVS relayed Saad's approvals on 25 Dec 2026. The entries are in `DECISIONS.md`.
+
+| Departure | Decision | Saad |
+|---|---|---|
+| The card says "CheXbert run locally per sentence". We label each clause (R11). | D-T1B1-1 | Approved |
+| The card says to run on all MIMIC reports. Test patients are left out until G-P4 (R12). T1.B2 needs gold patients who are in the test split; how is still open. | D-T1B1-2 | Approved |
+| The card sends an unlocalised mention to all valid zones. R15 sends some of them to one side only. | D-T1B1-3 | Approved, except the backward direction, which Saad has not seen |
+| The card names only FINDINGS and IMPRESSION. We also read CONCLUSION and the text under exam titles (R22). | None yet | Not seen yet |

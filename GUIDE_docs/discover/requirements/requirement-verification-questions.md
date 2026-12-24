@@ -17,15 +17,15 @@ Four-state report reader N1. The T0.B1 version of this file is kept as `t0-b1-re
 | D9 | ImaGenome (G4) | Invented input; overrides text POS and NEG only |
 | D10 | Sections (G8) | FINDINGS and IMPRESSION; otherwise the whole report without history-type sections |
 | D11 | Backends (G2) | `chexbert`, `patterns` and a test double; never a silent fallback |
-| D12 | Script (G7, G9) | `scripts/t1b1_labels.py`, test patients left out by default, shards, resume, merge |
+| D12 | Script (G7, G9). Saad approved leaving out test patients (D-T1B1-2). | `scripts/t1b1_labels.py`, test patients left out by default, shards, resume, merge |
 
 G6 (sentence ids) is answered by the C06 contract: a list of integers.
 
-D13 to D20 were added by KVS on 25 Dec 2026 with the answers below. They are written out once, in requirements.md, as R13 to R20.
+D13 to D20 were added by KVS on 25 Dec 2026 with the answers below. They are written out once, in requirements.md, as R13 to R20. Saad approved D15 (D-T1B1-3). KVS added M1 to M9 on the same day; they are R22 to R30.
 
 ## Part 2. Questions
 
-Q1 to Q4 came from conflicts between a decision and the repository, a contract or main3.pdf. Q5 and Q6 came up while adding D13 to D20 and are still open.
+Q1 to Q4 came from conflicts between a decision and the repository, a contract or main3.pdf. Q5 and Q6 came up while adding D13 to D20. All six are answered.
 
 ### Q1. Does the labeller read whole sentences or clauses?
 
@@ -39,7 +39,7 @@ Q1 to Q4 came from conflicts between a decision and the repository, a contract o
 
 Cost of A: CheXbert's README describes whole reports as input, so clauses are further from what it was made for. T1.B2 would measure this.
 
-[Answer]: A. Recorded as a departure from main3.pdf, for Saad's review at G-P1. A sentence with one clause must be labelled exactly as a whole sentence.
+[Answer]: A. Recorded as a departure from main3.pdf and approved by Saad (D-T1B1-1). A sentence with one clause must be labelled exactly as a whole sentence.
 
 ### Q2. How should the `chexbert` backend run the model?
 
@@ -86,7 +86,7 @@ Cost of A: CheXbert's README describes whole reports as input, so clauses are fu
 - C. Leave it unlocalised: all six zones, `zone_inferred=True`, counted.
 - Other (please describe).
 
-[Answer]:
+[Answer]: A. The backward direction is TO VALIDATE and counted separately.
 
 ### Q6. What if safe loading refuses the official CheXbert file?
 
@@ -97,7 +97,7 @@ Cost of A: CheXbert's README describes whole reports as input, so clauses are fu
 - C. Stop using `chexbert` if the file is refused, and choose `patterns` explicitly for the real run.
 - Other (please describe).
 
-[Answer]:
+[Answer]: A. Convert only on Kaggle. Record the SHA-256 of the original and the converted file.
 
 ## Part 3. Assumptions
 

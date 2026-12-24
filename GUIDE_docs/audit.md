@@ -759,3 +759,110 @@ NOW DO
 
 **Done:** Message received 2026-12-24T19:06:25.563Z. The condition for approval was met: the full test run was green (321 passed, 0 failed). Wrote the answers and D13 to D20 into the questions file and `requirements.md` (R13 to R21). No conflict with a contract. Three departures from main3.pdf are listed in `requirements.md`, section 8. Tested on the installed torch 2.16 with tiny invented files: `weights_only=True` refuses the file format used before PyTorch 1.6. Added open questions Q5 and Q6 and assumptions A11 to A13. Wrote `execution-plan.md`; the T0.B1 version is kept as `t0-b1-execution-plan.md`.
 **Decision:** KVS approved `requirements.md` with answer A to Q1 to Q4 and D13 to D20. User stories (Stage 3) skipped on KVS's instruction. Awaiting KVS's approval of the execution plan. No application code written, nothing committed.
+
+## Stage 5 (Code generation plan), 2026-12-24T19:51:13Z
+
+**user said** (pasted; `requirement-verification-questions.md` was open in the editor):
+
+````text
+I approve the T1.B1 execution plan, assumptions A11 to A13, the run configs starting in Unit 1, and answer A to Q5 and Q6, with the changes below.
+- Q5: mark the backward direction TO VALIDATE and count it separately.
+- Q6: convert only on Kaggle. Record the SHA-256 of the original and the converted file.
+- Saad has approved Q1 (clauses), D12 (test patients left out) and D15 (shared side). KVS relayed this on 2026-12-25.
+
+PART A: RECORD THE DECISIONS SO SAAD'S CLAUDE CODE SEES THEM
+1. On t1-b1-n1, run the key check and commit only the changed GUIDE_docs files: "docs(t1b1): requirements and execution plan". The tree must then be clean.
+2. git fetch origin, then git switch -c docs-n1-decisions origin/main
+3. Add these entries to DECISIONS.md (an exception to "only at Finish"):
+
+## D-T1B1-1 (2026-12-25) N1 labels clauses, not whole sentences
+- Plan: main3.pdf T1.B1 says CheXbert runs per sentence.
+- Change: sentences with several clauses are labelled clause by clause. Single-clause sentences are unchanged.
+- Reason: one sentence can give different states for the same finding on different sides.
+- Risk: CheXbert may be less accurate on short text. To be measured in T1.B2.
+Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+## D-T1B1-2 (2026-12-25) N1 leaves out test patients until G-P4
+- Plan: main3.pdf T1.B1 says to run on all MIMIC reports. Its rule 5 says nothing touches test patients before G-P4, except to count them.
+- Change: N1 skips test patients and never opens their reports until G-P4. C06 is then rerun with them.
+- Reason: rule 5, and the same practice as scripts/t2a1_acquisition.py.
+- Effect: C06 has no rows for test patients until the rerun.
+- Open: T1.B2 needs gold patients who are in the test split. KVS and Saad still have to agree how, with the mentor if needed.
+Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+## D-T1B1-3 (2026-12-25) A finding without its own location shares the side of its list
+- Plan: main3.pdf T1.B1 says an unlocalised mention goes to all valid zones.
+- Change: in "Left lower lobe atelectasis and effusion", the effusion takes the left side only, with zone_inferred=True.
+- Limits: side only, never the level. Never for pulmonary_oedema or the heart. A finding with its own location is not affected.
+- Reason: spreading to both sides would add a probably false label on the other side.
+- Check: every use is counted, for T1.B2.
+- Not yet seen by Saad: the same rule when the location comes last ("Atelectasis and effusion at the left base").
+Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+4. Create CLAUDE.md in the repository root, ASCII, under 70 lines. If one already exists, keep all its content and add only what is missing. Content:
+   - Import lines, outside code formatting: @AGENT_BRIEF.md and @DECISIONS.md
+   - Real patient data never goes into prompts, commits, logs, cloud notebooks or this repository.
+   - Section "N1 report labels (T1.B1, owner KVS)", marked "in progress on t1-b1-n1":
+     * D-T1B1-1: labels are made per clause, not per whole sentence
+     * D-T1B1-2: C06 has no test patients until G-P4. Missing test rows are expected, not a bug.
+     * D-T1B1-3: a finding without its own location shares the side of its list, with zone_inferred=True
+     * UNM is never NEG
+     * use reports_n1.sections, sentences and label_sentence; do not write a second reader
+     * a sentence id is the position, from 0, in sentences(sections(raw))
+     * a non-test study with no C06 rows had no readable report, which is not the same as UNM
+     * zone_inferred=True means the zone was not fully stated in the text
+     * keep reader: builtin in n2.yaml until T1.B1 is merged and Saad decides to switch
+     * ask KVS before changing reports_n1.py, zones.yaml or C06
+5. Commit only these two files: "docs: record N1 decisions and add CLAUDE.md"
+6. Show git log --oneline origin/main..HEAD and git diff --stat origin/main. There must be one commit and only DECISIONS.md and CLAUDE.md.
+   Do not push. I will push it myself. Give me both commands:
+   - straight to main: git push origin docs-n1-decisions:main
+   - or as a branch for a pull request: git push -u origin docs-n1-decisions
+   If main is protected or has moved, say so. Never suggest a force push.
+7. git switch t1-b1-n1, then merge docs-n1-decisions into it with a merge commit. On any conflict: git merge --abort, stop, explain both sides and your proposed fix, and wait for my yes.
+
+PART B: MIMIC CHANGES. Add to requirements.md and the execution plan, each with tests on invented text.
+
+M1. Header names
+   - Use the public MIT parser as the reference: github.com/MIT-LCP/mimic-cxr, txt/section_parser.py (MIT licence, credit it in a comment). Put the header names in zones.yaml.
+   - Do not copy its code or its table of study ids.
+   - FINDINGS also covers its misspellings and exam titles such as "CHEST, TWO VIEWS", "PA AND LATERAL CHEST" and "PORTABLE CHEST".
+   - IMPRESSION also covers CONCLUSION, combined headers and its misspellings.
+   - An exam title with no text under it is ignored.
+   - WET READ, ADDENDUM, NOTIFICATION, RECOMMENDATIONS and COMMENT are not read. Count the reports that have them.
+   - This extends D10 and D16. Record it for Saad's review.
+M2. Layout
+   - Lines may start with a space. A line holding only spaces is a blank line. Accept both Windows and Linux line endings.
+   - Handle "FINAL REPORT", and "___" in place of names, dates and ages.
+   - At least 20 invented reports in tests/synthetic_n1.py must copy this layout: the leading spaces, the section order and the header variants. Invent all the text.
+M3. Location words that do not describe a finding
+   - "mid SVC", "lower SVC", "right IJ", "right PICC", "right atrium", "upper abdomen", "thoracic spine" and "status post right upper lobectomy" must not set a zone. Keep the list in config.
+   - "Right PICC tip in the lower SVC without pneumothorax" is NEG for pneumothorax, unlocalised.
+M4. Requests are not findings
+   - "Recommend CT to exclude nodule" and "to assess for effusion" are UNC (TO VALIDATE).
+   - "Previously seen right effusion has resolved" is NEG on the right.
+M5. Speed
+   - Label each unique clause once per shard, then reuse the result. label_sentence keeps a limited cache in memory for N2. Clause text is never written to disk.
+   - Results must be the same with and without the cache.
+M6. Memory
+   - Read one report at a time. Shard size comes from config.
+   - Measure time and peak memory on 2,000 invented studies here, using patterns, and estimate the full run. Stop if memory passes 2 GB.
+   - Prepare an optional Kaggle test of the merge step with about 8 million invented rows.
+M7. Pilot run before the full run
+   - Add pilot_studies to the real config. It takes a seeded sample from the fit split only and writes to its own folder, never to labels_n1.parquet.
+   - It prints counts only: reports per section type, "no rows" by reason, states per finding, every counter, and reports per second.
+   - It lists study ids for me to read by hand. It never prints report text.
+M8. Provenance
+   - Add dataset name and version to the real config, the fingerprint and the run record.
+M9. Real outputs stay out of git
+   - The GitHub repository is public. Real tables and registry rows are not committed until KVS and Saad decide. Add this to the Finish steps.
+
+PART C: NEXT STAGE
+8. Update requirements.md and execution-plan.md. Mark Q1, D12 and D15 as approved by Saad, with their decision IDs. Show me only what changed. If a change conflicts with main3.pdf or a contract, stop and tell me.
+9. Write the code generation plan: checkbox steps for Unit 1 and Unit 2, tests before code in every step, and which requirement each step covers. Mark each step AGENT or KVS, with the place to run it.
+10. Update audit.md and GUIDE_state.md, leave the GUIDE_docs changes uncommitted, and stop with the A-E layout. No application code until I approve the code generation plan.
+````
+
+**Done:** Message received 2026-12-24T19:45:36.060Z. Part A: committed the GUIDE documents (2d34533). Pull request 3 had been merged, so `origin/main` was 1db9322. On `docs-n1-decisions` (from `origin/main`): added D-T1B1-1 to D-T1B1-3 to `DECISIONS.md`, and sections 11 and 12 to KVS's existing `CLAUDE.md`, whose 129 lines are kept (064c86b). Merged into `t1-b1-n1` (316e568), no conflicts. Not pushed. Part B: M1 to M9 are R22 to R30 in `requirements.md` and in the execution plan. No conflict with a contract. New assumptions A14 to A17. Part C: wrote `GUIDE_docs/build/plans/t1-b1-code-gen-plan.md`.
+**Not as asked:** the tree was not fully clean after the first commit. `.gitignore` had an edit that Claude did not make (the `CLAUDE.md` line removed), and `CLAUDE.md` was untracked. The `.gitignore` edit is still uncommitted. `CLAUDE.md` has 160 lines, not under 70, because all existing content was kept.
+**Decision:** KVS approved the execution plan with changes, A11 to A13, and answer A to Q5 and Q6. KVS relayed Saad's approval of D-T1B1-1 to D-T1B1-3. Awaiting KVS's approval of the code generation plan and A14 to A17. No application code written.
