@@ -50,3 +50,327 @@ Data: NIH ChestX-ray14 (images and Data_Entry_2017.csv: patient ID, follow-up in
 **Decisions:** D-T0B1-2 in `DECISIONS.md` (sign-off: awaiting KVS review).
 **Open items:** overlay alignment on real NIH X-rays not verified (no images locally); NIH chronology unverified; TAIX covers shard 1 of 37 (full set needed for E2.0b); `runs/registry.csv` row has `f2e2ee3-dirty` and a Windows path, and tracking it is Saad's call; `make` unavailable here.
 **Decision:** Nothing staged or committed; awaiting KVS review.
+
+---
+
+# T1.B1 Four-state report reader N1
+
+## Stage 1 (Start), 2026-12-24T13:41:46Z
+
+**user said:**
+
+````text
+<role>
+Act as a careful Python/ML research engineer pairing with me, KVS (Developer 2, Workstream B), on the cxr-acq research repository, using Claude Code. I am a third-year Computer Engineering student, so explain every important technical choice in plain English as you go: what you chose, what the alternative was, and why. Be precise and conservative. If something is not in the task card or in the repository, ask me. Never guess or invent an API, filename, label rule or number.
+</role>
+
+<context>
+Programme: two chest X-ray papers sharing one infrastructure (S1-S5).
+- Paper 1 (mine, lead author KVS): region-level finding detection using reliability-gated, mention-aware case (kNN) evidence, tested against image-level truth and under deliberately corrupted retrieval.
+- Paper 2 (Saad's): judging change between two films with a no-change reference conditioned on how each film was taken, calibrated per view transition (Mondrian conformal), with an explicit "indeterminate" output.
+
+This task: T1.B1 "Four-state report reader N1" (shared component S2), phase P1 (data foundation), exit gate G-P1.
+
+Why it matters: report labels are the training signal for both papers. "Not mentioned" (UNM) must stay separate from "negative" (NEG). Paper 1's vote excludes unmentioned neighbours (hypothesis H1.3). Paper 2's stable-pair miner N2 never treats silence as stability. A reader that confuses NEG with UNM would bias both papers.
+
+Upstream (all owned elsewhere, may or may not be merged yet):
+- T0.A2 (Saad): repository layout, contracts/, src/cxr/shared/io.py, src/cxr/runs.py, set_seed, test-lock guard.
+- T0.B1 (mine): dev kit and 100 invented synthetic reports in tests/fixtures/reports/ (covering positive, negative, uncertain, not mentioned, laterality, "unchanged", "AP portable").
+- T1.A1 (Saad): manifest and study table C02 (study_id, subject_id, study_datetime, order_in_patient, n_frontal, report_path).
+
+Downstream: T1.B2 (validation of N1 against gold sets, macro-F1 bar, finding-list decision; NOT part of this task), T2.A2 (Saad's N2 miner), T2.B3 (shared scorer), T4.B1 (mention-aware vote).
+
+Data situation: MIMIC credentialed access may still be pending. Until it arrives, everything is built and tested on synthetic fixtures and re-run on MIMIC later by me, on the approved machine only. Open dev-kit data (NIH, TAIX-Ray) has no free-text reports, so the 100 synthetic reports are the only text fixtures.
+</context>
+
+<given>
+Read these before planning. Inspect the real repository and tell me which paths are missing or different. Do not assume any of them exist.
+
+Governance and contracts:
+- AGENT_BRIEF.md, DECISIONS.md, KNOWN_ISSUES.md, CONTRACTS.md, README.md
+- docs/setup.md, docs/data_governance.md, docs/datasets.md
+- contracts/ (JSON schemas). Locate the exact files for C06 labels_n1 and C02 studies; do not guess names.
+
+C06 as described in the plan (the schema file in contracts/ is authoritative; do not change it):
+  study_id, finding, zone, state in {POS, NEG, UNC, UNM}, zone_inferred, source in {imagenome, text}, sentence_ids
+Identifiers carry a source prefix (e.g. mimic:). UNM is never stored as NEG.
+
+Existing code and APIs (verify signatures by reading them):
+- src/cxr/shared/io.py: read_table(name, path), write_table(name, df, path, split_hash). Check how it treats a table that does not depend on the split.
+- src/cxr/runs.py: start_run(cfg), end_run(metrics)
+- cxr.utils.set_seed (confirm the module path)
+- the test-lock guard (CXR_UNLOCK_TEST)
+- src/cxr/shared/manifest.py (T1.A1, may not be merged)
+- src/cxr/shared/reports_n1.py (to be created or extended by this task)
+
+Configuration:
+- configs/shared/ (zones.yaml is created by this task)
+- the config system chosen in T0.A2 (hydra, or YAML + pydantic; see DECISIONS.md)
+- environment.yml, conda-lock.yml, pyproject.toml (pinned; read-only for this task)
+
+Fixtures and tests:
+- tests/fixtures/reports/ (100 synthetic reports)
+- the C02 fixture and any C06 fixture under tests/fixtures/
+- tests/unit/, tests/integration/, the Makefile (make test), the scripts/ naming convention (one entry point per task, e.g. t1a1_build_manifest.py)
+
+Workflow:
+- guide_workflow.md (look at repo root, docs/, .claude/, .kiro/steering/; if you cannot find it, stop and ask me)
+- GUIDE_docs/GUIDE_state.md or guide-docs/guide-state.md (use whichever already exists; never create both; tell me which)
+
+Off-limits: data/raw/, data/interim/, anything under data/processed/ other than the open dev kit, and any real MIMIC, ImaGenome, Lunguage, VinDr, CheXpert or PadChest path.
+</given>
+
+<task>
+Task ID and name: T1.B1 Four-state report reader N1 (S2). Owner: KVS. Branch: t1-b1-n1.
+
+Objective: given a radiology report, produce study-level labels per finding and anatomical zone in four states (POS, NEG, UNC, UNM), written as contract C06.
+
+Fixed vocabulary:
+- Findings F (8): pleural effusion, consolidation, atelectasis, lung opacity, pulmonary oedema, pneumothorax, nodule/mass, enlarged cardiac silhouette.
+- Zones R (9): RUZ, RMZ, RLZ, RCP, LUZ, LMZ, LLZ, LCP, CS.
+
+Pipeline (from the task card; do not change the methodology):
+  section extraction (FINDINGS, IMPRESSION) -> sentence split -> CheXbert run locally per sentence (NegBio patterns as fallback) -> zone lexicon (laterality; upper/mid/lower; base; apex; costophrenic; retrocardiac; "bilateral" maps to both sides; an unlocalised mention maps to ALL valid zones with zone_inferred=True) -> study-level aggregation (POS beats UNC beats NEG; UNM if no mention). For MIMIC, ImaGenome attributes mapped to zones override text-based POS/NEG where present.
+
+Numbered implementation steps:
+1. Preconditions (read-only): confirm I am on branch t1-b1-n1, confirm T0.A2, T0.B1 and T1.A1 outputs exist (or report what is missing), read everything in <given>.
+2. Write configs/shared/zones.yaml: zone lexicon, ImaGenome region-to-zone map, CheXbert-category-to-finding map, valid (finding, zone) pairs, section headers, and any other parameter. Put a comment on every mapping. Validate it with the repo's config system. No thresholds or parameters hard-coded in Python.
+3. Write tests FIRST and show them failing (real output) before implementing:
+   - tests/unit/: one test file for each of read_report, sentences, label_sentence, assign_zone, aggregate. Use the 100 synthetic reports, and include at least: "no pleural effusion"; "effusions have resolved"; "possible small left effusion"; a report that never mentions the heart (must be UNM for CS); "bilateral" handling; unlocalised mention gives zone_inferred=True; the aggregation order POS > UNC > NEG; UNM when there is no mention; an ImaGenome override case using an invented attribute fixture.
+   - tests/integration/: end-to-end on the 100 fixture reports plus the C02 fixture, writing C06 through io.write_table and reading it back through io.read_table.
+4. Implement src/cxr/shared/reports_n1.py with read_report, sentences, label_sentence, assign_zone, aggregate. Keep functions small and pure; docstrings must state inputs, outputs and units. The labeller backend must be swappable (CheXbert with local weights read from config, NegBio-pattern fallback, and a deterministic test double), so ALL fixture tests pass without CheXbert weights and without any network. Never download weights or data at runtime.
+5. Write one entry-point script under scripts/ (proposed name scripts/t1b1_<name>.py, to be confirmed with me) that:
+   - streams reports in chunks (my machine has 8 GB RAM; never load all reports into memory);
+   - is resumable (done-list or shards);
+   - writes C06 via io.write_table;
+   - calls cxr.utils.set_seed and records the run via cxr.runs;
+   - records throughput and failures;
+   - has a fixture mode (default) and a real mode that only I run.
+6. Produce the label distribution table (per finding and state), from fixtures in your tests and from real data when I run it. Path and columns are to be confirmed with me.
+7. Update README.md with how to run the task. Propose DECISIONS.md lines (the mappings, the valid-pair table, the aggregation precedence) for my approval; do not write them without it.
+
+Expected outputs: C06 (fixture version by you, real version by me); src/cxr/shared/reports_n1.py; configs/shared/zones.yaml; unit and integration tests; the entry-point script; the label distribution table per finding and state.
+
+SPEC GAPS: the task card is silent on the points below. Do not guess. In the Requirements stage ask the (at most six) questions that most change what you build, and list the rest as explicit "ASSUMPTION: needs KVS approval" lines in requirements.md.
+ G1. Which (finding, zone) pairs are "valid" (T2.B3 will reuse this definition; a cross-task decision).
+ G2. How CheXbert's output categories map to the 8 findings, especially nodule/mass, pulmonary oedema and enlarged cardiac silhouette; how CheXbert's blank / positive / negative / uncertain map to UNM / POS / NEG / UNC at sentence level. Verify against the public CheXbert documentation.
+ G3. Expected labels for "effusions have resolved" and "possible small left effusion" (the card names these tests but not their expected labels), and whether T0.B1's fixtures carry gold labels.
+ G4. The ImaGenome attribute input format (not a contract C01-C16, no fixture) and what "override where present" means in granularity. You may only propose an invented fixture schema. I verify the real format on the approved machine.
+ G5. The zone_inferred rule when explicit and inferred evidence mix for one (finding, zone).
+ G6. sentence_ids format (must never embed report text).
+ G7. Distribution table path and columns; script name.
+ G8. Behaviour for reports lacking FINDINGS or IMPRESSION sections.
+ G9. How write_table should be called for C06, given that C06 does not depend on the split. Do not modify io.py.
+
+Explicit exclusions (do not do these):
+- Validation against ImaGenome gold or Lunguage, metrics, bootstrap CIs, and the macro-F1 bar (that is T1.B2).
+- Confirming or reducing the finding list F.
+- Zones from CheXmask masks (T2.B1), the N2 stable-pair miner, any model training.
+- Changes to contracts/, io.py, runs.py, pinned dependencies or lockfiles.
+- Any real-data run, any download, any use of the test split.
+- Any feature not named above (suggest it in one line at Finish instead).
+</task>
+
+<rules>
+1. Read the complete task card (this prompt) and every file named in <given> before writing anything.
+2. Do not change anything in contracts/ or any interface without my explicit authorization. A contract change needs both developers' sign-off and a DECISIONS.md line. Use src/cxr/shared/io.py for all table reads and writes.
+3. Synthetic fixtures only. Never request, open, print, paste or process records, reports or images from MIMIC, ImaGenome, Lunguage, VinDr, CheXpert, PadChest or any credentialed dataset. If a command would touch such data, stop and tell me.
+4. Even for invented fixture text, never write report or sentence text to logs, run records, the distribution table or C06. Use sentence_ids only.
+5. UNM is never the same as NEG. UNM is never written as NEG, and this is enforced by a runtime assertion in the code path that builds and writes C06, not only by a test. Any consumer needing a binary label converts explicitly in its own code with a comment; none exists in this task.
+6. All thresholds and parameters (lexicon, mappings, headers, paths to weights, batch sizes) come from configuration files. None are hard-coded.
+7. Seed every random or model operation via cxr.utils.set_seed and the config seed.
+8. Every script that produces a result writes a run record via cxr.runs.
+9. Write tests before implementation. Unit tests in tests/unit/, integration tests in tests/integration/. Show the tests failing first, then passing, with real output.
+10. Preserve test-split locking. This task never reads the test split. Never set CXR_UNLOCK_TEST or add any way around the lock.
+11. Keep functions small and pure where possible. Docstrings state inputs, outputs and units.
+12. Preserve pinned dependency versions and lockfiles. Do not add a package or change a version. NegBio and CheXbert are not in the pinned list, so stop and ask me before adding or importing either as a dependency. If you think a pinned version is wrong, check the package index and tell me; do not trust memory.
+13. Do not expand scope. Anything extra goes in one line at Finish.
+14. Do not fabricate results. Quote only real command output. If you no longer have the output, run the command again. If you cannot run something, say so.
+15. Keys and secrets stay in .env. Never open, print or search .env. Use 127.0.0.1, never localhost. Do not download data or weights. If something must be downloaded, give it to me as a manual step.
+16. Compute limits. My laptop has an Intel CPU, 8 GB RAM and no GPU. Locally you may run only light work: git, ruff, pytest on small fixtures, and tiny scripts. Do not load a transformer model (including CheXbert), install large packages, or start long jobs locally without asking me first. Stream data; never load everything into RAM. Anything heavy becomes a manual step for me with a labelled place to run it:
+    - [LOCAL PC]: light work only.
+    - [KAGGLE]: preferred for CPU-heavy or GPU work, and ONLY on synthetic fixtures or open data (for example, benchmarking CheXbert throughput on the 100 invented reports).
+    - [COLAB]: fallback with the same restriction as Kaggle.
+    - [APPROVED MACHINE]: the only place real MIMIC reports may be read or processed, per docs/data_governance.md.
+    Real MIMIC reports never go to Kaggle, Colab, any cloud notebook, or any online AI service.
+17. Work only on branch t1-b1-n1. If I am on another branch, stop and tell me. Never commit or push unless I ask, with the message I give.
+18. Apply the G.U.I.D.E. rules in <how_we_work>, including the approval gates.
+</rules>
+
+<success_criteria>
+The task is complete only when every criterion below is shown with real output you have just produced. Criteria that need real data are listed as "to be verified by developer"; do not mark them done yourself. These are the four acceptance criteria from the task card, copied exactly:
+"All fixture tests pass; no report text leaves the machine; UNM never written as NEG (asserted); distribution table produced."
+
+C1. All fixture tests pass.
+  - Demonstrate: unit tests for read_report, sentences, label_sentence, assign_zone and aggregate, and an end-to-end integration test on the 100 synthetic reports. They must include "no pleural effusion", "effusions have resolved", "possible small left effusion", and the report that never mentions the heart (UNM for CS).
+  - Command: make test, and pytest on the new unit and integration test files (names proposed in the execution plan; confirm with me), with -v.
+  - Evidence: the pasted pytest summary line (counts of passed, failed, skipped), the per-test names, and the earlier failing run from before implementation.
+  - Developer-only: none for the fixture tests. CheXbert-backend behaviour on real weights is verified by me.
+
+C2. No report text leaves the machine.
+  - Demonstrate (agent, on fixtures):
+    (a) C06 has no free-text column, only sentence_ids;
+    (b) a test scans the C06, the distribution table, the run record and the logs produced from fixtures and finds none of the fixture sentence strings;
+    (c) the integration test passes with network sockets disabled;
+    (d) a static check shows reports_n1.py and the script import no networking or upload libraries.
+  - Evidence: names of those tests and their pasted pass lines.
+  - Developer-only (approved machine): confirm the real run happened only there, no outbound upload occurred, and no output file, log or commit contains report text. Give me exact commands to check this.
+
+C3. UNM never written as NEG (asserted).
+  - Demonstrate: a runtime assertion in the aggregate/write path; a test where a study with no mention gives UNM for every (finding, zone) pair; a test where a deliberately injected bug that would write NEG for empty evidence makes the assertion fail; a check over all 100 fixture reports that every (finding, zone) with no contributing sentence is UNM.
+  - Evidence: test names, pasted pass lines, and the failing line showing the assertion triggers.
+  - Developer-only: re-check the assertion count and the NEG/UNM rows of the real C06 on the approved machine.
+
+C4. Distribution table produced.
+  - Demonstrate: the script produces a per-finding, per-state count table from the fixtures. Path and columns are as agreed with me (gap G7).
+  - Evidence: the command, the file path, and the first lines of the table (counts only, no text).
+  - Developer-only: the real table from all MIMIC reports, plus the recorded throughput and failures (the task card also requires me to run on all MIMIC reports on the approved machine).
+
+Card deliverables to show in addition: C06 (fixture version by you, real version by me); the module and tests; configs/shared/zones.yaml with a comment on every mapping.
+</success_criteria>
+
+<how_we_work>
+Follow the classroom G.U.I.D.E. workflow in guide_workflow.md. It replaces your built-in workflow. The rules below are the essentials. If guide_workflow.md says more, it wins.
+
+Stages. Stop after each stage and wait for my written answer. Never move on by yourself.
+1. Start: read the workflow state file (GUIDE_docs/GUIDE_state.md or guide-docs/guide-state.md; create it only if neither exists), the repository, and every file in <given>. Report in 3-4 lines what you found, which dependencies are present or missing, and what comes next. Wait.
+2. Requirements: write at most six questions to GUIDE_docs/discover/requirements/requirement-verification-questions.md (or the existing equivalent). Each has options A-D plus "Other (please describe)", your recommended option with a one-sentence reason, and an [Answer]: line. Then list your assumptions. After my answers, check they fit as one design (ask one short follow-up if two conflict). Write requirements.md (about 300 words: goal, functional requirements, guardrails and how code enforces them, how each requirement is tested). Stop for approval.
+3. User stories: the task card does not ask for them. Say so explicitly and skip.
+4. Execution plan: write GUIDE_docs/discover/plans/execution-plan.md (files to add or change in order, tests to write, what you will not do). Stop for approval.
+5. Code generation plan: write the checkbox plan under GUIDE_docs/build/plans/. Stop for approval.
+6. Implementation: tests first (show them failing), then code, ticking each checkbox as you finish it. Run light local checks only (rule 16).
+7. Validation: run the required tests and commands (make test, pytest, ruff), then write a short test report quoting real output.
+8. Finish: report actual evidence for each success criterion, mark developer-only criteria as "to be verified by developer", give a short interface-compliance note for Saad's review, and wait for my approval. Update the audit and state files BEFORE any commit. Commit only when I ask, with my message. Run the staged-file key check from guide_workflow.md and show me the staged file list.
+
+No application code before I have approved requirements, execution plan and code generation plan in writing, in this chat.
+
+At EVERY stop, use this exact message layout:
+  A. Where we are: stage name, branch, what is approved so far.
+  B. Checklist: every rule and success criterion relevant to this stage, each as PASS or FAIL with the quoted line or output that proves it (one check per item; "all PASS" is not enough).
+  C. TRACK 1 - AGENT WORK: what I did this stage, and exactly what I will do next once approved.
+  D. TRACK 2 - YOUR MANUAL WORK (KVS): a numbered list. For each step give: the place to run it ([LOCAL PC], [KAGGLE], [COLAB] or [APPROVED MACHINE]), the exact command or click path, what output to expect, and what to bring back to me. If a step cannot run on an Intel 8 GB CPU laptop, say so up front and name the right place.
+  E. What I need from you to continue (approval, answers, or both).
+
+Expected manual/agent split (adapt it to what you actually find):
+- Start. Agent: inspect the repo and report. Manual [LOCAL PC]: create or switch to branch t1-b1-n1; confirm T0.B1 and T1.A1 are merged; tell me which machine is the approved machine and whether CheXbert weights are available under a compatible licence (TO VALIDATE in P0).
+- Requirements. Agent: write the questions and requirements.md. Manual: fill the [Answer]: lines, approve or reject the assumptions, and decide G1 and G2 (they affect T2.B3 later).
+- Plans (execution and code generation). Agent: write them. Manual: read and approve in writing.
+- Implementation and validation. Agent: tests first, implementation, light local test run. Manual [LOCAL PC]: run make test yourself and compare with the pasted output. Optional [KAGGLE, preferred; COLAB fallback]: benchmark CheXbert throughput on the 100 invented fixture reports only, to project the real runtime. Give me the notebook cells and the data to upload, and confirm the weights' licence first.
+- Finish. Manual [APPROVED MACHINE only]: pull the branch; install the environment; place CheXbert weights at the config path; run the script in fixture mode; then run it on all MIMIC reports (streamed, resumable); record throughput and failures from the run record; read io.read_table validation output; run the checks for C2 and C3; check the real distribution table; commit and merge when satisfied; ask Saad to review the merge request for interface compliance; add the agreed lines to DECISIONS.md. Give me every command written out.
+
+Audit trail: keep GUIDE_docs/audit.md as guide_workflow.md describes. The first entry quotes this entire first message exactly, in a code block. Append an entry for every message I send, quoting my exact words. Take every timestamp by running: date -u +%Y-%m-%dT%H:%M:%SZ. Append only.
+
+Start now: in one sentence tell me what you are about to do, then begin stage 1. Suggest anything beyond this task in one line at Finish instead of building it.
+</how_we_work>
+````
+
+**Done:** Read-only inspection of the repository, workflow and state files. Baseline: 79 passed, ruff clean. Reported branch `t0-b1-devkit` instead of `t1-b1-n1`, and eight differences from the task card. This entry was written later, after the branch was corrected.
+**Decision:** Stopped at Stage 1; awaiting KVS.
+
+## Stage 1 (Start follow-up), 2026-12-24T13:52:49Z
+
+**user said:**
+
+````text
+Continue T1.B1, G.U.I.D.E. Stage 1 follow-up. Everything in my first message still applies: no application code before written approvals, real output only, no credentialed data, and the A-E stop layout at every stop.
+
+MY ANSWERS TO YOUR STAGE 1 REPORT
+- Branch: I created t1-b1-n1 from t0-b1-devkit with: git switch -c t1-b1-n1
+- Saad has reviewed t0-b1-devkit and everything on it. I authorise the merge of t0-b1-devkit into main (details in step 5).
+- Approved machine: [KVS: fill in, or leave "not known yet"]
+- CheXbert weights and licence: [KVS: fill in, or leave "not known yet"]
+- I am asking Saad separately about open-data-run and t0-b1-image-size. Do not wait on him.
+
+DO THESE STEPS IN ORDER. Stop after step 9.
+
+1. Check the branch and tree. Run: git branch --show-current and git status --short.
+   - The branch must be t1-b1-n1 and the tree must be clean.
+   - If not, stop and tell me. Do not stash, reset or clean anything.
+
+2. Fetch code only. Run: git fetch origin, then git branch -a and git remote -v.
+   - If the fetch fails (authentication or network), give me the exact command to run myself and stop.
+
+3. Inspect read-only. Compare these refs where they exist: main, origin/main, t0-b1-devkit, origin/t0-b1-devkit, origin/open-data-run, origin/t0-b1-image-size. Run:
+   - git rev-parse for each ref, to see whether local and origin copies differ
+   - git log --oneline main..t0-b1-devkit (what main lacks)
+   - git log --oneline t0-b1-devkit..main and git log --oneline main..origin/main (what t0-b1-devkit lacks, and whether local main is behind origin/main)
+   - git diff --name-only and git diff --stat for those ranges
+   - for open-data-run and t0-b1-image-size: git log --oneline HEAD..<ref> and git diff --name-only HEAD...<ref>
+   Also confirm that HEAD already contains each of these (git cat-file -e HEAD:<path>):
+   - src/cxr/shared/manifest.py, src/cxr/shared/io.py, src/cxr/runs.py, src/cxr/utils.py
+   - contracts/C06_labels_n1.schema.json
+   - tests/fixtures/reports/categories.csv
+   Never open anything under data/ or any .env. If local t0-b1-devkit differs from origin/t0-b1-devkit, tell me before merging, because Saad may have reviewed the remote one.
+
+4. Decide what is needed. An incoming commit is needed only if it touches one of these:
+   - contracts/ (the C02 or C06 schemas, CONTRACTS.md)
+   - src/cxr/shared/io.py, src/cxr/runs.py, src/cxr/utils.py, or the test-lock guard
+   - src/cxr/shared/manifest.py and its tests and fixtures (T1.A1)
+   - tests/fixtures/reports/ (T0.B1)
+   - configs or docs that those tasks use
+   Everything else coming from open-data-run or t0-b1-image-size is not needed. List each such commit in one line and do not merge it.
+
+5. Merges. I authorise MERGE COMMITS ONLY, and only these, in this order.
+   5a. Merge t0-b1-devkit into main.
+      - git switch main
+      - if local main is behind origin/main: git merge --ff-only origin/main (if it cannot fast-forward, stop and tell me)
+      - git merge --no-ff t0-b1-devkit -m "Merge t0-b1-devkit into main: T0.B1 open-data dev kit (reviewed by Saad)"
+      - run python -m pytest -q and ruff check . on main and quote the real output
+   5b. Return and sync.
+      - git switch t1-b1-n1
+      - git merge main -m "Merge main into t1-b1-n1: sync T0.B1 and upstream before T1.B1"
+      - if t1-b1-n1 already contains main, say so and make no merge
+   Not authorised:
+   - git push of any branch (tell me the exact push commands instead, and tell me if main looks protected or if the repository seems to use pull requests; then I will decide)
+   - merging open-data-run or t0-b1-image-size. If inspection shows one is needed, ask me first and give the reason.
+   - rebase, reset --hard, force push, branch deletion, stash, clean, or any other commit
+   If incoming commits change contracts/, io.py, runs.py, pyproject.toml or uv.lock, list them in your stop message. Never edit those files yourself.
+
+6. If there is ANY merge conflict, or git refuses to merge, in 5a or 5b:
+   - run git merge --abort so the tree returns to how it was, then stop
+   - show me each conflicted file
+   - for each file, say what our side changed and what their side changed, with commit hashes and subjects. Short code or config hunks are fine, never data.
+   - give me your proposed resolution, why, and what it means for T1.B1
+   - give me the exact commands you would run, and the alternative
+   - wait for my explicit yes before you apply anything
+   Never resolve a conflict silently, even a lockfile or whitespace one. Never use -X ours, -X theirs, git checkout --ours or git checkout --theirs without my yes.
+
+7. Verify on t1-b1-n1 after the merges, or after a "nothing to merge" result. Run these and quote the real output:
+   - python -m pytest -q (baseline was 79 passed; explain any difference)
+   - ruff check .
+   - git log --oneline --graph -n 15
+   - git status --short
+   - git branch --show-current (must print t1-b1-n1)
+
+8. Only after steps 1-7, with the tree clean and the branch t1-b1-n1, write the audit and state files. Do not commit them.
+   - GUIDE_docs/audit.md gets two entries. The first quotes my whole first message exactly, using your recorded time 2026-12-24T13:41:46Z. The second quotes THIS message exactly.
+   - Update GUIDE_docs/GUIDE_state.md for T1.B1, and note that t0-b1-devkit was merged into local main after Saad's review.
+   - date -u does not exist in PowerShell. Take timestamps with:
+     python -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))"
+
+9. Stop and give the A-E layout, with TRACK 1 (agent) and TRACK 2 (my manual steps, each labelled with where to run it). Include the exact git push commands for local main, if they are needed, as a manual step for me.
+
+[KVS: keep the next line only if you approve. Delete it to make me wait.]
+I approve Stage 2 (Requirements), but only if steps 1-7 end clean: correct branch, no conflict, tests green.
+
+HOW TO HANDLE YOUR TABLE FINDINGS WHEN YOU WRITE THE REQUIREMENTS STAGE
+- C06 is split_dependent in the schema. The schema wins, and contracts/ and io.py stay untouched.
+  - Fixtures use a fixture split hash from tests/fixtures.
+  - The real run needs the real split hash from T1.A2 (Saad's task), which the T1.B1 card does not list as a dependency. Raise this as a question, and put it in your Finish note for Saad.
+- "Run on all MIMIC reports" versus the test lock: do not decide this yourself. Ask me as a question with options.
+  - Facts to include: labelling reports of test patients counts as touching test patients before G-P4. Also, T1.B2 validates N1 on held-out benchmark patients, who are forced into the test split.
+  - Give your recommendation and say what it needs from Saad, from the mentor, and in DECISIONS.md.
+- Do not edit the 100 T0.B1 reports or the existing C02 fixture. For the integration test, create a NEW invented fixture:
+  - Windows-safe file names, with no ":" in any file name.
+  - A study_id to report-file link.
+  - Reports that have FINDINGS and IMPRESSION headers.
+  - Extra sentences that use upper, lower, base, apex, costophrenic and retrocardiac.
+  Propose the behaviour for reports without headers (G8), since all 100 existing ones lack them.
+- G1: write a PROVISIONAL valid (finding, zone) table, clearly marked provisional. main2.pdf says it is fixed later from fit counts of at least 200 explicit positives.
+- G3 and G6 are already answered by the repository (resolved effusions are NEG per D-T0B1-2; "possible small left effusion" is UNC; sentence_ids is a list of integers). Confirm them in requirements.md instead of asking.
+- Use the real signatures of start_run, end_run, read_table and write_table. Use python -m pytest, because make is not installed. uv.lock is the lockfile and stays unchanged.
+- Still at most six questions.
+````
+
+**Done:** Fetched origin. Merged `t0-b1-devkit` into local `main` (3e5b123) and `main` into `t1-b1-n1` (177d4e7), no conflicts. `open-data-run` and `t0-b1-image-size` not merged. `PYTHONPATH=src python -m pytest`: 79 passed; plain `python -m pytest` fails at collection (stale editable-install path in `.venv`); ruff clean. Nothing pushed.
+**Decision:** KVS authorised the two merges. The Stage 2 approval line was conditional and had unfilled template placeholders beside it; stopped after step 9 as instructed.

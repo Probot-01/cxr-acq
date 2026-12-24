@@ -1,15 +1,13 @@
 # GUIDE State
 
-- **Active Task:** T0.B1 — Open-data development kit
-- **Branch:** `t0-b1-devkit`
-- **Current Stage:** T0.B1 finished, awaiting developer review (Stage 7 — Finish; nothing staged since commit `ccf1fa0`)
+- **Active Task:** T1.B1 — Four-state report reader N1 (S2)
+- **Branch:** `t1-b1-n1`
+- **Current Stage:** Stage 1 (Start) complete, including follow-up; awaiting KVS approval to begin Stage 2 (Requirements)
 - **Stages Completed:**
-  - Stage 0 — Reconnaissance (completed)
   - Stage 1 — Start (completed)
-  - Stage 2 — Requirements (approved)
-  - Stage 4 — Execution Plan (approved)
-  - Stage 5 — Code Generation Plan (approved)
-  - Stage 6 — Implementation (completed; M1–M8 verified)
-- **M8 finalization:** `docs/datasets.md`, `DECISIONS.md` and the code-gen plan updated (row-major RLE correction, UNKNOWN normalization, manual M7 visual check). Ruff clean, 73 tests pass.
-- **Follow-up (2026-12-19):** KVS decisions implemented (TAIX id fix + TAIX-only regeneration, report cases, zones validation, KNOWN_ISSUES/DECISIONS/datasets docs); awaiting KVS review. Nothing staged.
-- **Open items for KVS:** overlay alignment on real NIH X-rays; NIH chronology (assumption); TAIX shard 1 of 37; `runs/registry.csv` handling (Saad); approval to stage and commit the follow-up changes.
+- **Upstream sync:** `t0-b1-devkit` merged into local `main` (3e5b123) after Saad's review (as stated by KVS); `main` merged into `t1-b1-n1` (177d4e7). Not pushed. `open-data-run` and `t0-b1-image-size` not merged.
+- **Test command:** `PYTHONPATH=src python -m pytest` (79 passed) until the editable install in `.venv` is repaired.
+- **Open items for KVS:** push `main`; approved machine (not known yet); CheXbert weights and licence (not known yet).
+
+## Previous task
+- **T0.B1 — Open-data development kit:** finished and merged into local `main`. Open items then recorded: overlay alignment on real NIH X-rays; NIH chronology (assumption); TAIX shard 1 of 37; `runs/registry.csv` handling (Saad).
