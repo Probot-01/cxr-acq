@@ -111,7 +111,8 @@ def test_confirmatory_test_run_feeds_e22(setup):
     assert r.returncode == 0, r.stderr[-3000:]
     r2 = _run("t4_decide_test.py", "dec.yaml", tmp, unlock=True)
     assert r2.returncode != 0 and "already has a confirmatory run" in r2.stderr
-    decs = [{"method": m, "alpha": a, "path": f"data/processed/paper2/decisions/{m.lower().replace('.', '_')}_a{a}.parquet"}
+    decs = [{"method": m, "alpha": a,
+             "path": f"data/processed/paper2/decisions/{m.lower().replace('.', '_')}_a{a}.parquet"}
             for m, _ in METHODS if m != "B2.4" for a in (0.1, 0.05)]
     e22 = {"prereg": "prereg.yaml", "split": str(paths["split"]), "split_hash": "split.sha256",
            "pairs": str(paths["pairs"]), "stable_pairs": str(paths["stable_pairs"]), "decisions": decs}
