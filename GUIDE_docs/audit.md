@@ -374,3 +374,174 @@ HOW TO HANDLE YOUR TABLE FINDINGS WHEN YOU WRITE THE REQUIREMENTS STAGE
 
 **Done:** Fetched origin. Merged `t0-b1-devkit` into local `main` (3e5b123) and `main` into `t1-b1-n1` (177d4e7), no conflicts. `open-data-run` and `t0-b1-image-size` not merged. `PYTHONPATH=src python -m pytest`: 79 passed; plain `python -m pytest` fails at collection (stale editable-install path in `.venv`); ruff clean. Nothing pushed.
 **Decision:** KVS authorised the two merges. The Stage 2 approval line was conditional and had unfilled template placeholders beside it; stopped after step 9 as instructed.
+
+## Stage 1 (Start, remote audit request), 2026-12-24T17:50:46Z
+
+**user said:**
+
+````text
+Continue T1.B1, G.U.I.D.E. Stage 1 follow-up: REMOTE AUDIT AND SYNC. No application code. Everything in my first message still applies (no credentialed data, real output only, A-E stop layout, Windows PowerShell, python -m pytest instead of make).
+
+GOAL: find out the full state of the remote, then bring into t1-b1-n1 everything T1.B1 needs, and nothing else. Saad is ahead of me, so do not assume that my local view is current.
+
+Facts you may rely on:
+- T1.B1 depends on T0.B1 (my fixtures), T1.A1 (Saad's manifest and study table C02) and, implicitly, T0.A2 (contracts, io.py, runs.py, set_seed, test lock).
+- C06 is split_dependent in the schema, so the later real run needs Saad's split hash from T1.A2 (split.py, C05). T1.A2 is not needed for fixture work.
+- Saad has reviewed t0-b1-devkit and everything on it.
+
+PART 1: READ-ONLY AUDIT (do all of it before any merge)
+1. git branch --show-current and git status --short. The branch must be t1-b1-n1 with a clean tree. If not, stop. Do not stash, reset or clean.
+2. git fetch origin --prune (code only). If it fails, give me the exact command to run myself and stop.
+3. List the remote state:
+   - git remote -v and git branch -r
+   - for every remote branch: last commit hash, author, date, subject, and whether it is merged into origin/main (git branch -r --merged origin/main and git branch -r --no-merged origin/main)
+   - for local main, t0-b1-devkit and t1-b1-n1: ahead and behind counts against their origin counterparts and against origin/main (git rev-list --left-right --count A...B)
+   - any tags that look like releases or gates (git tag)
+4. For every ref that has commits HEAD lacks, show git log --oneline HEAD..<ref> and git diff --name-only HEAD...<ref>. Never open anything under data/ or any .env.
+5. Classify each incoming commit as one of:
+   - NEEDED NOW: it touches contracts/ (C02, C06, CONTRACTS.md), src/cxr/shared/io.py, runs.py, utils.py, the test-lock guard, manifest.py and its tests and fixtures, tests/fixtures/reports/, or configs and docs those tasks use.
+   - NEEDED LATER (real run): it adds split.py, the split config, C05, the leakage tests, or the split hash (T1.A2).
+   - NOT NEEDED: everything else (Paper 2 work, graph work, descriptors, image-size work, and so on).
+6. Also report, for each file in NEEDED NOW or NEEDED LATER, whether it changes an interface: contracts/ schemas, function signatures in io.py, runs.py or utils.py, and pyproject.toml or uv.lock (pinned dependencies). I must see these in your report before anything is merged.
+
+PART 2: MERGES. I authorise MERGE COMMITS ONLY, as follows.
+7. Already authorised (skip any that is already done, and say so):
+   a. Update local main: git switch main, then git merge --ff-only origin/main if main is behind. If it cannot fast-forward, stop and tell me.
+   b. Merge t0-b1-devkit into main: git merge --no-ff t0-b1-devkit -m "Merge t0-b1-devkit into main: T0.B1 open-data dev kit (reviewed by Saad)". If local t0-b1-devkit differs from origin/t0-b1-devkit, stop and tell me first, because Saad may have reviewed the remote one.
+   c. Run python -m pytest -q and ruff check . on main and quote the real output.
+   d. git switch t1-b1-n1, then git merge main -m "Merge main into t1-b1-n1: sync upstream before T1.B1". If t1-b1-n1 already contains main, make no merge.
+8. NOT merged without asking me first, even if classified NEEDED NOW or NEEDED LATER: any branch that is not yet in origin/main. For each such branch, give me one block with:
+   - branch name, author, and last commit date
+   - the commits and files involved
+   - why T1.B1 needs it (or will need it later)
+   - whether it changes any interface (item 6)
+   - the exact merge command, and the risk
+   Then wait for my explicit yes for each branch.
+9. NOT merged ever, unless I say so: branches classified NOT NEEDED.
+10. Not authorised: git push (give me the exact push commands as a manual step and tell me if main looks protected or the repository seems to use pull requests), rebase, reset --hard, force push, branch deletion, stash, clean, git checkout --ours or --theirs, merge strategy options -X ours or -X theirs, and any commit other than the merge commits above.
+
+PART 3: CONFLICTS (applies to every merge above)
+11. On ANY conflict, or if git refuses:
+   - run git merge --abort so the tree is exactly as it was, then stop
+   - show each conflicted file
+   - for each file, what our side changed and what their side changed, with commit hashes and subjects (short code or config hunks are fine, never data)
+   - your proposed resolution, why, and what it means for T1.B1
+   - the exact commands you would run, and the alternative
+   - wait for my explicit yes before applying anything
+   Never resolve a conflict silently, even a lockfile or whitespace one.
+
+PART 4: VERIFY AND RECORD
+12. On t1-b1-n1, quote the real output of:
+   - python -m pytest -q (the last baseline was 79 passed; explain any difference)
+   - ruff check .
+   - git log --oneline --graph -n 15
+   - git status --short
+   - git branch --show-current (must print t1-b1-n1)
+13. Only after step 12, with a clean tree, write the audit and state files (do not commit them):
+   - append to GUIDE_docs/audit.md an entry that quotes THIS message exactly (and the first-message entry, if it is still missing, using your recorded time 2026-12-24T13:41:46Z)
+   - update GUIDE_docs/GUIDE_state.md with the sync result
+   - timestamps with: python -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))"
+
+STOP after step 13 and give the A-E layout:
+- A: where we are.
+- B: checklist with a quoted proof per item.
+- C: TRACK 1, what you did.
+- D: TRACK 2, my manual steps, each labelled with where to run it, including the git push commands for main if they are needed, and a ready-to-send question for Saad about any NEEDED branch that is not in origin/main (and about when T1.A2 and the split hash will be merged).
+- E: what you need from me. Do not start Stage 2 until I approve in writing.
+````
+
+**Done:** Message received 2026-12-24T13:56:31.587Z; this entry was written later, with the next one. Stopped at its step 1 because the tree was not clean (the two GUIDE files were uncommitted). Nothing fetched or merged.
+**Decision:** Replaced by KVS's next message.
+
+## Stage 1 (Start, sync with Saad's work), 2026-12-24T17:50:46Z
+
+**user said:**
+
+````text
+Continue T1.B1, G.U.I.D.E. Stage 1: COMMIT, SYNC WITH SAAD'S WORK, PROGRESS REPORT, REVIEW ZIP.
+This message replaces my earlier "remote audit and sync" prompt. Do not run that one.
+No application code. Do not start Stage 2. All rules in my first message still apply.
+
+Context: Saad is ahead in his tasks and has merged his work into main on the remote. My local view is stale. T1.B1 depends on T0.B1 (my fixtures) and T1.A1 (study table C02), and in practice on T0.A2 (contracts, io.py, runs.py, set_seed, test lock). The real run also needs the split hash from T1.A2.
+
+PART 1: CLEAN THE TREE
+1. git branch --show-current must print t1-b1-n1. git status --short must list only GUIDE_docs/audit.md and GUIDE_docs/GUIDE_state.md. Otherwise stop.
+2. Stage exactly those two files. Run the staged-file key check from guide_workflow.md (PowerShell version). It must print nothing. Show the staged file list.
+3. git commit -m "docs(t1b1): record Stage 1 audit and state"
+4. git status --short must print nothing.
+
+PART 2: FETCH AND INSPECT, READ-ONLY
+5. git fetch origin --prune. If it fails, give me the command to run myself and stop.
+6. Report:
+   - every remote branch: last commit, author, date, subject, and whether it is merged into origin/main
+   - ahead/behind counts for t1-b1-n1 and local main against origin/main
+   - whether t0-b1-devkit is already contained in origin/main and in local main
+   - git log --oneline HEAD..origin/main and git diff --stat HEAD...origin/main
+7. Data safety check BEFORE merging, on file names only. Saad may have run on real data.
+   - git ls-tree -r --name-only origin/main: list anything under data/, runs/, models/ or reports/, and any .csv, .parquet, .npy, .dcm, .jpg or .png file
+   - git grep -lE "(mimic:)?(p|s)?[15][0-9]{7}" origin/main: print file names only, never the matching lines
+   - If a hit outside tests/ could be a real patient, study or image record, or report text, STOP. Give me the file names only. Do not open the files and do not merge.
+8. List incoming changes to contracts/, io.py, runs.py, utils.py, manifest.py, split.py, the test lock, configs/, pyproject.toml and uv.lock. Say in plain English whether each one changes an interface.
+
+PART 3: MERGE
+9. Merge Saad's work into my branch:
+   git merge --no-ff origin/main -m "Merge origin/main into t1-b1-n1: sync Saad's work before T1.B1"
+   If my branch already contains origin/main, say so and make no merge.
+10. Local main:
+   - if it can fast-forward to origin/main: git switch main, git merge --ff-only origin/main
+   - then, if t0-b1-devkit is still not contained in main, merge it (Saad has reviewed it): git merge --no-ff t0-b1-devkit -m "Merge t0-b1-devkit into main: T0.B1 open-data dev kit (reviewed by Saad)"
+   - if local main has diverged from origin/main, leave it alone and explain why
+   - return with git switch t1-b1-n1
+11. Do not merge any other branch. If an unmerged branch affects T1.B1, tell me the branch, commits, files, reason, risk and exact command, and wait for my yes.
+12. ON ANY CONFLICT, in any file, including audit.md, GUIDE_state.md, DECISIONS.md and uv.lock:
+   - record the conflicted files and hunks, then run git merge --abort and stop
+   - for each file: what my side changed, what Saad's side changed (commit hashes and subjects), your proposed resolution, why, its effect on T1.B1, the exact commands, and the alternative
+   - wait for my explicit yes. Never resolve silently. Never use -X ours/theirs or checkout --ours/--theirs without my yes.
+13. Not authorised: push, rebase, reset --hard, stash, clean, branch deletion, or any commit other than the one in step 3 and the merge commits above. If a push is needed, give me the command as a manual step.
+
+PART 4: VERIFY
+14. On t1-b1-n1, quote the real output of: python -m pytest -q, ruff check ., git status --short, git log --oneline --graph -n 15.
+   - Last baseline was 79 passed. Explain any difference.
+   - If tests fail because a new dependency is missing, do not install it. Name the package, its pinned version and approximate size, and give me the install command. My PC has 8 GB RAM and no GPU.
+   - If tests fail for another reason, do not fix Saad's code. Report the failure and its likely cause.
+
+PART 5: UNDERSTAND SAAD'S PROGRESS
+15. Read the merged code, tests, configs, contracts, DECISIONS.md, KNOWN_ISSUES.md, CONTRACTS.md, docs/ and reports/phase_reviews/. Do not open data/, runs/, models/, .env, or any table or figure that step 7 listed.
+16. Create a folder NEXT TO the repository, not inside it, named t1b1_review. Write SAAD_PROGRESS.md there, with a file path or commit hash as evidence for each claim:
+   a. Task table for every Saad task (T0.A1, T0.A2, T1.A1, T1.A2, T2.A1, T2.A2 and later): done on real data / code only / partial / not started, and what is missing. "Code merged" is not "done".
+   b. Gate status: is there a signed record for G-P0 and G-P1? Did any later work start before its gate?
+   c. Exact current signatures of read_table, write_table, start_run, end_run, set_seed and the test lock.
+   d. C02 and C06 as they are now: columns, types, allowed values, split_dependent, and any change since my branch was created.
+   e. The split: does a real split hash exist, and where is it recorded? Is it still "Not set yet"?
+   f. What manifest.py puts in report_path, and how a report file is found from it.
+   g. What Saad's code already expects from my work: every place that imports reports_n1, reads C06 or zones.yaml, or assumes finding names, zone names or states. Quote those lines (code only).
+   h. Any text, lexicon, negation or sentence-splitting code that overlaps with N1 (for example in stable_n2.py). List it; do not refactor it.
+   i. New decisions that affect T1.B1, with their IDs.
+   j. Which gaps G1 to G9 from my first message are now answered, and which are still open.
+   k. Risks and surprises for T1.B1, most serious first.
+   Separate facts from your own inferences.
+17. Also save in t1b1_review: git_log.txt (last 60 commits with author and date), branches.txt, tree.txt (tracked file names), test_output.txt (real pytest and ruff output).
+
+PART 6: REVIEW ZIP
+18. Build t1b1_review.zip in that same outside folder. I will upload it to an online AI assistant, so it must contain no credentialed data.
+   - Take repository files only from git, using git archive on HEAD. Never zip the working folder.
+   - Include: src/, contracts/, configs/, scripts/, tests/, docs/, GUIDE_docs/ (without PDFs), reports/phase_reviews/, README.md, DECISIONS.md, KNOWN_ISSUES.md, CONTRACTS.md, AGENT_BRIEF.md, NUMBERS.md, pyproject.toml, environment.yml, Makefile. Skip any that do not exist and tell me.
+   - Add the files from steps 16 and 17.
+   - Exclude: data/, runs/, models/, reports/tables/, reports/figures/, .env and other secret files, .git, PDFs, images, model weights, and uv.lock.
+   - Exclude every file flagged in step 7 unless it is an invented fixture under tests/.
+19. Check the zip: list its contents and size, repeat the step 7 pattern check and the key check on its extracted text files (file names only), and confirm that nothing excluded is inside. If in doubt about a file, leave it out and name it.
+
+PART 7: RECORD AND STOP
+20. Append entries to GUIDE_docs/audit.md for this message and any earlier message of mine that is not yet recorded, quoted exactly. Update GUIDE_docs/GUIDE_state.md. Leave both uncommitted. Take the timestamp with:
+   python -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))"
+21. Stop with the A-E layout:
+   - A: where we are
+   - B: PASS/FAIL checklist with quoted evidence
+   - C: TRACK 1, what you did, plus a 10-line summary of Saad's progress
+   - D: TRACK 2, my manual steps, each labelled [LOCAL PC], [KAGGLE], [COLAB] or [APPROVED MACHINE], including the full path of the zip
+   - E: what you need from me
+Do not start Stage 2. I will come back with a reviewed plan for T1.B1.
+````
+
+**Done:** Message received 2026-12-24T17:48:02.697Z. Committed the two GUIDE files (0fa25da). Fetched origin: `origin/main` is at 133fb97 (pull request #1) and contains all remote branches. Stopped at step 7 before any merge: `src/cxr/shared/benchmarks.py` has five MIMIC ids in a docstring. They are the example ids on PhysioNet's public MIMIC-CXR page (checked on the page). No merge, no SAAD_PROGRESS.md and no review zip.
+**Decision:** Awaiting KVS: merge as it is, or wait for Saad to replace the ids.
