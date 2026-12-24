@@ -1,0 +1,12 @@
+# Change-graph model C (gnn), T4.A4. Hidden size chosen on val from hidden_grid; early stopping on val loss.
+name: C
+kind: gnn
+no_edges: false
+hidden_grid: [32, 64]
+dropout: 0.1
+lr: 0.003
+weight_decay: 0.0001
+batch_pairs: 256
+max_epochs: 60
+patience: 8
+class_weights: true

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import itertools
 import logging
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -48,6 +49,57 @@ def map_posture(raw: pd.Series, posture_map: dict[str, str]) -> pd.Series:
     if unmapped:
         log.warning("unmapped posture codes (set to unknown): %s", unmapped[:20])
     return out
+
+
+def unmapped_posture_codes(raw: pd.Series, posture_map: dict[str, str]) -> pd.Series:
+    """Count of each non-empty raw posture value that ``posture_map`` does not cover (as written, most common first)."""
+    r = raw.fillna("").astype(str).str.strip()
+    keep = (r != "") & ~r.str.lower().isin(posture_map)
+    return r[keep].value_counts().rename("n")
+
+
+# --- DICOM headers (T1.A1 step 2). Headers only: pixel data is never read. -------------------------------------
+
+POSTURE_TAG = (0x0054, 0x0410)  # PatientOrientationCodeSequence
+
+
+def read_posture_raw(path: str | Path) -> str:
+    """Raw posture text of one DICOM file: CodeMeaning of the first PatientOrientationCodeSequence item, else
+    its CodeValue; ``""`` when the sequence is absent or empty. Reads the header only (stop_before_pixels)."""
+    import pydicom
+
+    ds = pydicom.dcmread(str(path), stop_before_pixels=True, specific_tags=[POSTURE_TAG])
+    seq = ds.get("PatientOrientationCodeSequence")
+    if not seq:
+        return ""
+    item = seq[0]
+    return str(item.get("CodeMeaning", "") or item.get("CodeValue", "") or "").strip()
+
+
+def list_dicom_files(root: str | Path) -> pd.DataFrame:
+    """All ``*.dcm`` files under ``root`` as ``dicom_id`` (file stem, raw dataset id) and ``path``, sorted."""
+    files = sorted(Path(root).rglob("*.dcm"))
+    return pd.DataFrame({"dicom_id": [f.stem for f in files], "path": [str(f) for f in files]},
+                        columns=["dicom_id", "path"])
+
+
+def posture_table(files: pd.DataFrame, log_every: int = 10000) -> tuple[pd.DataFrame, int]:
+    """Read posture text for every file in ``files`` (``dicom_id, path``).
+
+    Returns the table ``dicom_id, posture_raw`` (one row per file; ``""`` when unreadable or absent; this is the
+    ``posture_csv`` input of :func:`build_images`) and the number of files that could not be read (each logged).
+    """
+    out, failed = [], 0
+    for i, (did, path) in enumerate(zip(files["dicom_id"], files["path"], strict=True), start=1):
+        try:
+            out.append(read_posture_raw(path))
+        except Exception as e:  # unreadable file: keep the row, posture becomes unknown downstream
+            failed += 1
+            out.append("")
+            log.warning("could not read DICOM header %s (%s): %s", did, path, e)
+        if log_every and i % log_every == 0:
+            log.info("read %d / %d headers", i, len(files))
+    return pd.DataFrame({"dicom_id": files["dicom_id"].astype(str).values, "posture_raw": out}), failed
 
 
 def parse_date(raw: pd.Series) -> pd.Series:

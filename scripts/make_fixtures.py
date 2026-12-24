@@ -1,4 +1,4 @@
-"""Write one synthetic fixture per contract (C01-C13) to tests/fixtures/.
+"""Write one synthetic fixture per contract (C01-C13, C16) to tests/fixtures/.
 
 All identifiers and values are invented (prefix ``fx:``); no real record is used.
 Re-running gives identical files (fixed seed). Usage: python scripts/make_fixtures.py
@@ -104,9 +104,22 @@ def build(seed: int = 0) -> dict[str, pd.DataFrame]:
                         "reason": "stratum below n_min" if dcs == "indeterminate" else None,
                         "stratum": "AP>AP", "run_id": "fx-run"}
                        for p, dcs in zip(pairs["pair_id"][:6], decisions, strict=True)])
+    # C16 change graph: one graph for the first pair, nodes from C13-like evidence (no RNG use, so the
+    # fixtures above stay identical when this block changes)
+    gz = ["RLZ", "RCP", "LLZ", "LCP"]
+    nodes = pd.DataFrame([{"pair_id": pairs["pair_id"][0], "node_id": i, "finding": "pleural_effusion", "zone": z,
+                           "s0": 0.2, "s1": 0.2 + 0.1 * i, "delta_s": 0.1 * i, "q_lo": -0.3, "q_hi": 0.3,
+                           "E": max(-0.3 - 0.1 * i, 0.1 * i - 0.3), "p_plus": 0.5, "p_minus": 0.5,
+                           "prior_state": "UNM", "quality_ok": True,
+                           "label": "stable" if i < 2 else None, "label_source": "c2_stable" if i < 2 else None}
+                          for i, z in enumerate(gz)])
+    e = [(0, 1, "neighbour"), (2, 3, "neighbour"), (0, 2, "bilateral"), (1, 3, "bilateral")]
+    edges = pd.DataFrame([{"pair_id": pairs["pair_id"][0], "src": a, "dst": b, "edge_type": t}
+                          for x, y, t in e for a, b in ((x, y), (y, x))])
     return {"split": split, "images": images, "studies": studies, "pairs": pairs, "retakes": retakes,
             "labels_n1": labels, "zones": zones, "features_index": feats, "scores": scores, "acq": acq,
-            "stable_pairs": stable, "p1_predictions": p1, "p2_decisions": p2}
+            "stable_pairs": stable, "p1_predictions": p1, "p2_decisions": p2,
+            "change_graph_nodes": nodes, "change_graph_edges": edges}
 
 
 def main() -> None:

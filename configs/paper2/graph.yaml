@@ -1,0 +1,28 @@
+# Change-graph structure (T4.A4; methodology Section 6.5). Fixed before training; listed in prereg.yaml.
+# One graph per study pair; nodes are the valid (finding, zone) rows of C13 whose zone masks passed quality.
+# Edge lists are undirected here; the builder writes both directions and never a self-loop.
+bilateral:            # same finding, mirror zone
+  - [RUZ, LUZ]
+  - [RMZ, LMZ]
+  - [RLZ, LLZ]
+  - [RCP, LCP]
+neighbour:            # same finding, same side, adjacent zone
+  - [RUZ, RMZ]
+  - [RMZ, RLZ]
+  - [RLZ, RCP]
+  - [LUZ, LMZ]
+  - [LMZ, LLZ]
+  - [LLZ, LCP]
+finding_same_zone:    # finding relation, same zone (TO VALIDATE: starting list, fix before training)
+  - [lung_opacity, pleural_effusion]
+  - [lung_opacity, consolidation]
+  - [lung_opacity, atelectasis]
+  - [consolidation, atelectasis]
+  - [atelectasis, pleural_effusion]
+  - [pulmonary_oedema, pleural_effusion]
+  - [pulmonary_oedema, lung_opacity]
+finding_any_zone:     # finding relation across zones (e.g. oedema in the lungs and the cardiac silhouette)
+  - [pulmonary_oedema, enlarged_cardiac_silhouette]
+# temporal: prior and current of the same node are encoded in the node input (s0, prior state);
+# removing "temporal" in an ablation zeroes those inputs. No temporal rows are written to edges.parquet.
+temporal_in_node_input: true

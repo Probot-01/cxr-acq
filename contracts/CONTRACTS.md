@@ -22,10 +22,11 @@ metadata) and is refused if the hash differs from the current split.
 | C13 | p2_decisions | A | yes |
 | C14 | run_registry (CSV) | both | no |
 | C15 | prereg.yaml | both | written at G-P4 |
+| C16 | change_graph_nodes, change_graph_edges | A | yes |
 
 Versioning: minor (1.x) adds columns; major (2.0) renames or removes columns and needs both
 developers' sign-off and a `DECISIONS.md` entry. Fixtures: `tests/fixtures/C*_*.parquet`,
 rebuilt with `python scripts/make_fixtures.py`.
 
 Contract rules: UNM is never NEG; identifiers carry a source prefix (`mimic:`, `nih:`,
-`taix:`, `vindr:`, ...); an indeterminate decision always has a reason.
+`taix:`, `vindr:`, ...); an indeterminate decision always has a reason; a C16 edge is never a self-loop.

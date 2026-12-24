@@ -19,7 +19,9 @@ T1.A1 (manifest: images, studies, pairs, retakes) and T1.A2 (master split, bench
 checks). T1.A1/T1.A2 still have to be run on MIMIC-CXR-JPG once access arrives:
 
 ```bash
+python scripts/t1a1_read_posture.py     # posture from DICOM headers -> data/interim/mimic_posture_codes.csv
 python scripts/t1a1_build_manifest.py   # configs/shared/manifest.yaml
+python scripts/t1a2_extract_benchmarks.py  # benchmark patient lists (configs/shared/benchmarks.yaml)
 python scripts/t1a2_build_split.py      # configs/shared/split_build.yaml; then record the hash in DECISIONS.md
 ```
 

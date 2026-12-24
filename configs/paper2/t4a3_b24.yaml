@@ -1,0 +1,37 @@
+# T4.A3 B2.4 temporal-encoder baseline (implementation plan, T4.A3; methodology 6.7).
+seed: 0
+paper: p2
+experiment: T4.A3
+inputs:                                       # same Paper 2 input table as B2.0-B2.3 and the reference
+  split: data/processed/split/split.parquet
+  pairs: data/processed/manifest/pairs.parquet
+  scores: data/processed/scores/scores.parquet
+  acq: data/processed/acq/acq.parquet
+  zones: data/processed/zones/zones.parquet
+  labels: data/processed/labels/labels_n1.parquet
+  stable_pairs: data/processed/paper2/stable_pairs.parquet
+  score_col: prob
+  descriptors: [g_insp, g_rot, lung_ratio, lung_area, rca]
+relations: data/interim/imagenome/relations.csv     # ImaGenome comparison relations (T3.A3 format)
+features:
+  index: data/processed/features/features_index.parquet   # C08 index (or an image-level index for BioViL-T)
+  shard_dir: data/processed/features/shards               # .npy shards + header.json
+encoder:                                      # recorded in the run and in reports/tables/t4a3_encoder.json
+  id: microsoft/rad-dino                      # fallback named in the plan; BioViL-T if its licence allows
+  role: rad_dino_fallback                     # biovil_t | rad_dino_fallback
+  licence: null                               # SET: licence of the weights as checked on the model page (TO VALIDATE)
+  weights_source: null                        # SET: where the weights were downloaded from
+  biovil_t_status: null                       # SET: why BioViL-T was or was not used
+head:
+  C: 1.0
+  zone_onehot: true
+  max_iter: 2000
+thresholds:
+  rule: macro_f1                              # macro_f1 | stable_fcr (TO VALIDATE at G-P4)
+  alpha: 0.1                                  # used by stable_fcr
+  grid: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+decision_config: configs/paper2/t4a2_decision.yaml   # absent thresholds (new / resolved)
+predict_splits: [val]                         # add test only after G-P4 (needs CXR_UNLOCK_TEST)
+model_out: models/paper2/b24_probe.pkl
+decisions_out: data/processed/paper2/decisions/b2_4_{split}.parquet
+reports_dir: reports/tables

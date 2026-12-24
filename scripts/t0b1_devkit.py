@@ -18,6 +18,7 @@ from cxr.shared.devkit import (
     build_nih_tables,
     build_taix_tables,
     compute_counts,
+    fill_nih_geometry,
     sample_patient_subset,
 )
 from cxr.shared.io import read_table, write_table
@@ -315,6 +316,7 @@ def run_devkit(config_path: str | Path, taix_only: bool = False) -> dict[str, in
     chexmask_df = pd.read_csv(chexmask_csv_path)
 
     nih_img, nih_stu, nih_pairs = build_nih_tables(nih_df)
+    nih_img = fill_nih_geometry(nih_img, chexmask_df, nih_df)
     taix_img, taix_stu, taix_pairs = build_taix_tables(taix_df)
 
     images = pd.concat([nih_img, taix_img], ignore_index=True)

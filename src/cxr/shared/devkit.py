@@ -108,6 +108,45 @@ def build_nih_tables(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
     return images, studies, pairs
 
 
+def fill_nih_geometry(
+    images: pd.DataFrame, chexmask: pd.DataFrame, nih_meta: pd.DataFrame
+) -> pd.DataFrame:
+    """Fill C01 ``rows``/``cols`` for NIH images and add ``pixel_aspect``.
+
+    Inputs: images (C01 rows; only ``nih:`` rows are changed), chexmask (CheXmask
+    ``Image Index``, ``Height``, ``Width``: the size the masks are coded at), nih_meta
+    (Data_Entry_2017 with ``OriginalImage[Width``, ``Height]``, ``OriginalImagePixelSpacing[x``,
+    ``y]``).
+    ``pixel_aspect`` = physical height / width of one pixel of the stored image. NIH resized every
+    film to 1024 x 1024, so pixels are not square; T2.A1 ``g_insp`` needs this. Other sources get
+    NaN (read as 1.0, square pixels, by ``cxr.shared.acquisition``). Images without a CheXmask row
+    keep rows = cols = 0. Without the original-size columns, ``pixel_aspect`` is NaN.
+    """
+    out = images.copy()
+    is_nih = out["dicom_id"].str.startswith("nih:")
+    hw = chexmask.assign(
+        dicom_id="nih:" + chexmask["Image Index"].astype(str).str.removesuffix(".png")
+    ).drop_duplicates("dicom_id").set_index("dicom_id")
+    ids = out.loc[is_nih, "dicom_id"]
+    out.loc[is_nih, "rows"] = ids.map(hw["Height"]).fillna(0).astype(int).to_numpy()
+    out.loc[is_nih, "cols"] = ids.map(hw["Width"]).fillna(0).astype(int).to_numpy()
+    out["rows"] = out["rows"].astype(int)
+    out["cols"] = out["cols"].astype(int)
+
+    out["pixel_aspect"] = np.nan
+    size_cols = ["OriginalImage[Width", "Height]", "OriginalImagePixelSpacing[x", "y]"]
+    if not set(size_cols).issubset(nih_meta.columns):
+        return out  # original film size unknown: aspect stays NaN
+    m = nih_meta.assign(
+        dicom_id="nih:" + nih_meta["Image Index"].astype(str).str.removesuffix(".png")
+    ).set_index("dicom_id")
+    film = (m["Height]"] * m["y]"]) / (m["OriginalImage[Width"] * m["OriginalImagePixelSpacing[x"])
+    rows = out.loc[is_nih, "rows"].astype(float).replace(0, np.nan)
+    cols = out.loc[is_nih, "cols"].astype(float)
+    out.loc[is_nih, "pixel_aspect"] = (ids.map(film).astype(float) * cols / rows).to_numpy()
+    return out
+
+
 def build_taix_tables(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Convert TAIX-Ray metadata into C01 (images), C02 (studies), and empty C03 (pairs).
 

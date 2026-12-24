@@ -1,0 +1,28 @@
+# Open-data first run of T2.A1 on 2,000 NIH images (inputs from scripts/devrun_nih.py).
+seed: 0
+paper: shared
+experiment: T2.A1-devrun-nih
+images: data/processed/devrun_nih/images.parquet      # C01 (view, posture, rows, cols)
+zones: data/processed/devrun_nih/zones.parquet           # C07 from T2.B1 (masks as CheXmask-style RLE at image size)
+split: data/processed/devrun_nih/split.parquet           # C05: OOD bounds are fitted on fit images only
+labels: null                                        # NIH: no N1 labels
+stable_pairs: null                                  # C11 (optional): restrict the AUROC check to stable-pair films
+pairs: data/processed/manifest/pairs.parquet        # C03, needed only with stable_pairs
+retakes: data/processed/manifest/retakes.parquet    # C04, needed only with stable_pairs (C1 films)
+frontal_only: true                                  # descriptors only for is_frontal images
+include_test: false                                 # true needs CXR_UNLOCK_TEST (after G-P4); C10 then covers test films
+settings:
+  rle_base: 1                  # CheXmask get_mask_from_RLE: starts are 1-based, row-major
+  midband_frac: 0.05           # band around mid-height for widths, fraction of lung-field height TO VALIDATE
+  require_quality_ok: true     # an image with any zone failing quality (rca_dice < 0.7) gets no descriptors
+  ood_percentiles: [1.0, 99.0] # Document 3, T2.A1
+  ood_columns: [g_insp, g_rot, lung_ratio, lung_area, rca]   # "any descriptor"; see KNOWN_ISSUES
+  min_fit_images: 100
+label_auc_min_per_class: 20
+label_auc_warn: 0.65           # |AUROC - 0.5| above (warn - 0.5) is reported as a strong label association TO VALIDATE
+out: data/processed/devrun_nih/acq.parquet
+out_bounds: reports/tables/devrun_nih_t2a1_ood_bounds.csv
+out_distribution: reports/tables/devrun_nih_t2a1_descriptor_distribution.csv
+out_reasons: reports/tables/devrun_nih_t2a1_missing_reasons.csv
+out_label_auroc: reports/tables/devrun_nih_t2a1_label_auroc.csv
+fig: reports/figures/devrun_nih_t2a1_descriptors_by_view_posture.png

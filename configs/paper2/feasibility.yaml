@@ -1,0 +1,28 @@
+# T3.A1 / E2.0 feasibility counts (Document 2, Section 6.9; Document 3, T3.A1).
+# Thresholds were fixed before any count was seen. They may be revised ONCE, with the reason
+# logged in DECISIONS.md, and only before scripts/t3a1_feasibility.py is run on real data.
+seed: 0
+paper: p2
+experiment: E2.0
+splits: [fit, val, cal_p1, cal_p2]
+images: data/processed/manifest/images.parquet
+pairs: data/processed/manifest/pairs.parquet
+retakes: data/processed/manifest/retakes.parquet
+split: data/processed/split/split.parquet
+stable_pairs: data/processed/paper2/stable_pairs.parquet
+zones: data/processed/zones/zones.parquet
+# CSV made on the approved machine: source (MS-CXR-T | ImaGenome-gold), pair_key, v0, v1[, o0, o1, finding]
+benchmark_pairs: data/interim/benchmarks/changed_pairs_views.csv
+# from the T2.A2 audit (reports/tables/n2_audit.csv); null = not audited yet (decision is provisional)
+n2_precision: null
+# zones over which the C1 mask pass rate is computed (retakes carry no finding or zone)
+c1_zones: [RUZ, RMZ, RLZ, RCP, LUZ, LMZ, LLZ, LCP, CS]
+thresholds:
+  c2_matched_min: 2000       # C2 pairs per matched stratum (PA>PA, AP>AP)
+  c2_mismatched_min: 500     # C2 pairs per mismatched stratum (PA>AP, AP>PA)
+  mscxrt_mismatched_min: 100 # MS-CXR-T pairs per mismatched transition
+  c2_overall_min: 2000       # C2 pairs overall
+  n2_precision_min: 0.8
+out_counts: reports/tables/e2_0_counts.csv
+out_quality: reports/tables/e2_0_quality.csv
+out_decision: reports/tables/e2_0_decision.md

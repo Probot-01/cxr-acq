@@ -1,0 +1,69 @@
+# Template for the Paper 2 part of prereg.yaml (C15), as read by src/cxr/paper2/prereg.py.
+# T4.J1 owns the real file (configs/prereg.yaml). Values marked PLAN come from the methodology
+# (Document 2, Section 6); values marked SET must be decided and signed off before G-P4.
+code_commit: SET            # git sha of the confirmatory runs
+split_hash: SET             # data/processed/split/split.sha256
+paper2:
+  seed: 0                   # PLAN: default seed
+  alphas: [0.1, 0.05]       # PLAN: E2.2 at alpha = 0.1 (and 0.05)
+  primary_alpha: 0.1        # PLAN
+  methods:                  # score: how E2.3 reads a continuous change score from C13
+    - {id: ours, label: "Acquisition-conditioned Mondrian", score: margin}
+    - {id: B2.0, label: "Raw threshold", score: delta_s}
+    - {id: B2.1, label: "Unconditional split conformal", score: margin}
+    - {id: B2.2, label: "View-only Mondrian", score: margin}
+    - {id: B2.3, label: "z-diff", score: margin}    # write mu -/+ z*sigma as q_lo/q_hi, Q_k = 0
+    - {id: B2.4, label: "Temporal-encoder probe", score: none}
+  strata: ["PA>PA", "AP>AP", "PA>AP", "AP>PA"]     # PLAN: view-transition strata
+  cross_posture: false      # SET: true reports strata crossed with posture
+  fcr_denominator: all      # SET: all = indeterminate rows count as "no false change"; decided = left out
+  e2_2:
+    populations: [C1, C2, C1+C2]                   # PLAN: C1 and C2 separately and together
+    cp_confidence: 0.95                            # PLAN: one-sided 95% Clopper-Pearson
+    bounds:
+      - {alpha: 0.1, max_upper_bound: 0.12}        # PLAN: H2.2
+      - {alpha: 0.05, max_upper_bound: 0.07}       # SET: not stated in the plan
+  e2_3:
+    benchmarks: [ms_cxr_t, imagenome_gold]         # PLAN
+    primary_benchmark: ms_cxr_t                    # PLAN: H2.3 is stated on MS-CXR-T
+    reference_method: ours
+    comparators: [B2.0, B2.3]                      # PLAN: raw-difference and z-diff baselines
+    ni_margin: 0.03                                # PLAN: H2.3 non-inferiority margin
+    familywise_alpha: 0.05                         # SET
+    bootstrap_n: 2000                              # SET
+    ci_level: 0.95                                 # SET
+    risk_coverage_points: 20                       # SET (display only)
+  e2_4:
+    method: ours
+    strata: ["PA>PA", "AP_erect>AP_erect", "AP_supine>AP_supine", "PA>AP_supine", "AP_supine>PA",
+             "PA>AP_erect", "AP_erect>PA", "AP_erect>AP_supine", "AP_supine>AP_erect"]
+    tolerance_without_recal: 0.05                  # PLAN: H2.4 alpha + 0.05
+    criterion: point                               # SET: point estimate or upper bound
+    cp_confidence: 0.95
+  e2_5:                     # N3 cues and N5 claim check (T6.A1)
+    method: ours                                   # PLAN: claims checked against our C(x)
+    auroc_threshold: 0.7                           # PLAN: H2.5
+    auroc_criterion: point                         # SET: point estimate or lower CI bound above 0.7
+    zone_rule: all                                 # SET: zone-unspecified claim flagged if inside C(x) in all zones (or any)
+    benchmark: ms_cxr_t                            # PLAN: enrichment of expert-stable among flagged claims
+    bootstrap_n: 2000                              # SET
+    ci_level: 0.95                                 # SET
+  e2_8:                     # change graph (T5.A3, T6.A4); leave out if G0 failed. T4.A4 writes a proposal:
+    models: [A, B, C, D, control]                  #   reports/tables/t4a4_prereg_graph.yaml
+    candidates: [C, D]                             # PLAN: C or D can be kept
+    base: A                                        # PLAN
+    rule_model: B                                  # PLAN
+    control: control                               # PLAN: parameter-matched no-edge control
+    seeds: [0, 1, 2]                               # PLAN: three seeds
+    seed_aggregation: mean_prob                    # SET: average the seeds' probabilities, or seed0
+    benchmarks: [ms_cxr_t, imagenome_gold]         # PLAN
+    keep_rule_labels: pooled                       # SET: keep rule on both benchmarks pooled, or primary only
+    recall_tolerance: 0.03                         # PLAN: keep rule
+    beat_b: ci                                     # SET: "beats B" by CI excluding zero, or point estimate
+    gain_metrics: [fpr, macro_f1]                  # PLAN: false progression or macro-F1
+    bootstrap_n: 2000                              # SET
+    ci_level: 0.95                                 # SET
+    graph_config_sha256: SET_AT_T4J1               # SET: sha256 of configs/paper2/graph.yaml used in T4.A4
+    checkpoints_dir: models/paper2/graph           # frozen T4.A4 checkpoints
+    edge_types: [bilateral, neighbour, finding]    # PLAN
+    temporal: true                                 # PLAN: temporal relation in the node input

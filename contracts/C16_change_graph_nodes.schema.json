@@ -1,0 +1,148 @@
+{
+  "contract": "C16",
+  "name": "change_graph_nodes",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "pair_id",
+    "node_id"
+  ],
+  "columns": [
+    {
+      "name": "pair_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "node_id",
+      "dtype": "int",
+      "nullable": false,
+      "description": "0-based index of the node within its pair's graph"
+    },
+    {
+      "name": "finding",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "pleural_effusion",
+        "consolidation",
+        "atelectasis",
+        "lung_opacity",
+        "pulmonary_oedema",
+        "pneumothorax",
+        "nodule_mass",
+        "enlarged_cardiac_silhouette"
+      ]
+    },
+    {
+      "name": "zone",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "RUZ",
+        "RMZ",
+        "RLZ",
+        "RCP",
+        "LUZ",
+        "LMZ",
+        "LLZ",
+        "LCP",
+        "CS"
+      ]
+    },
+    {
+      "name": "s0",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "s1",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "delta_s",
+      "dtype": "float",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "q_lo",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "q_hi",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "E",
+      "dtype": "float",
+      "nullable": true,
+      "description": "conformity score max(q_lo - delta_s, delta_s - q_hi)"
+    },
+    {
+      "name": "p_plus",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "p_minus",
+      "dtype": "float",
+      "nullable": true,
+      "description": ""
+    },
+    {
+      "name": "prior_state",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "POS",
+        "NEG",
+        "UNC",
+        "UNM"
+      ]
+    },
+    {
+      "name": "quality_ok",
+      "dtype": "bool",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "label",
+      "dtype": "string",
+      "nullable": true,
+      "description": "training/eval label; null = unlabelled node",
+      "allowed": [
+        "worsened",
+        "improved",
+        "no_change",
+        "stable"
+      ]
+    },
+    {
+      "name": "label_source",
+      "dtype": "string",
+      "nullable": true,
+      "description": "",
+      "allowed": [
+        "imagenome",
+        "c2_stable",
+        "expert"
+      ]
+    }
+  ]
+}

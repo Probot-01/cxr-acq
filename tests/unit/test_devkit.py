@@ -11,6 +11,7 @@ from cxr.shared.devkit import (
     build_nih_tables,
     build_synthetic_reports,
     build_taix_tables,
+    fill_nih_geometry,
     sample_patient_subset,
 )
 
@@ -152,3 +153,29 @@ def test_required_report_cases_exist_with_mapping() -> None:
     assert not any(w in text for w in ("heart", "cardiac", "cardiomegaly", "mediastin", "no "))
     assert mapping["state"].value_counts().to_dict() == {s: 25 for s in REPORT_STATES}
     assert set(mapping["phrase_type"]) == {"standard", "resolved"}
+
+
+def test_fill_nih_geometry_sets_size_and_pixel_aspect() -> None:
+    nih = _sample_nih_df().assign(
+        **{
+            "OriginalImage[Width": [2500, 3056, 2048],
+            "Height]": [2048, 2544, 2048],
+            "OriginalImagePixelSpacing[x": [0.168, 0.139, 0.143],
+            "y]": [0.168, 0.139, 0.143],
+        }
+    )
+    images, _, _ = build_nih_tables(nih)
+    taix, _, _ = build_taix_tables(_sample_taix_df())
+    chexmask = pd.DataFrame(
+        {"Image Index": ["00000001_000.png", "00000001_001.png"], "Height": [1024, 1024], "Width": [1024, 1024]}
+    )
+    out = fill_nih_geometry(pd.concat([images, taix], ignore_index=True), chexmask, nih)
+    a = out.set_index("dicom_id")
+    assert a.loc["nih:00000001_000", ["rows", "cols"]].tolist() == [1024, 1024]
+    assert abs(a.loc["nih:00000001_000", "pixel_aspect"] - 2048 / 2500) < 1e-9
+    # no CheXmask row: size stays 0 and aspect is unknown
+    assert a.loc["nih:00000002_000", "rows"] == 0
+    assert pd.isna(a.loc["nih:00000002_000", "pixel_aspect"])
+    # other sources untouched, aspect NaN (read as square pixels downstream)
+    assert (a.loc[a.index.str.startswith("taix:"), "rows"] == 0).all()
+    assert a.loc[a.index.str.startswith("taix:"), "pixel_aspect"].isna().all()
