@@ -9,7 +9,7 @@ inputs:                                       # same Paper 2 input table as B2.0
   acq: data/processed/acq/acq.parquet
   zones: data/processed/zones/zones.parquet
   labels: data/processed/labels/labels_n1.parquet
-  stable_pairs: data/processed/stable/stable_pairs.parquet
+  stable_pairs: data/processed/paper2/stable_pairs.parquet
   score_col: prob
   descriptors: [g_insp, g_rot, lung_ratio, lung_area, rca]
 relations: data/interim/imagenome/relations.csv     # ImaGenome comparison relations (T3.A3 format)
@@ -33,5 +33,5 @@ thresholds:
 decision_config: configs/paper2/t4a2_decision.yaml   # absent thresholds (new / resolved)
 predict_splits: [val]                         # add test only after G-P4 (needs CXR_UNLOCK_TEST)
 model_out: models/paper2/b24_probe.pkl
-decisions_out: data/processed/p2/decisions/b2_4_{split}.parquet
+decisions_out: data/processed/paper2/decisions/b2_4_{split}.parquet
 reports_dir: reports/tables

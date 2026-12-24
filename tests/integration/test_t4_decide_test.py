@@ -11,7 +11,7 @@ import yaml
 
 from cxr.shared.io import read_table, split_hash
 from tests.p2_eval_synth import METHODS, prereg_dict
-from tests.synthetic_t4 import write_contract_tables
+from tests.synthetic_t4 import FINDINGS, write_contract_tables
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -42,7 +42,9 @@ def setup(tmp_path_factory):
     assert r.returncode == 0, r.stderr[-3000:]
     a2 = yaml.safe_load((ROOT / "configs/paper2/t4a2_decision.yaml").read_text())
     a2.update(inputs=inputs, reference_model="models/ref.pkl", n_min=30, decisions_out="out/c13_val.parquet",
-              also_decide={})
+              also_decide={},
+              # set but inactive: the test run refuses unset values (no width check, no score-based absence)
+              w_max={f: 1e6 for f in FINDINGS}, absent_threshold={f: -1e6 for f in FINDINGS})
     (tmp / "a2.yaml").write_text(yaml.safe_dump(a2))
     pre = prereg_dict("nogit", h)
     pre["paper2"]["methods"] = [{"id": m, "score": s} for m, s in METHODS if m != "B2.4"]
@@ -66,14 +68,14 @@ def test_rehearsal_on_val_and_lock(setup):
     val_pairs = set(pairs.loc[pairs["subject_id"].isin(val_subj), "pair_id"])
     for m in ("ours", "b2_0", "b2_1", "b2_2", "b2_3"):
         for a in (0.1, 0.05):
-            c = read_table("p2_decisions", tmp / f"data/processed/p2/decisions/{m}_a{a}_rehearsal_val.parquet",
+            c = read_table("p2_decisions", tmp / f"data/processed/paper2/decisions/{m}_a{a}_rehearsal_val.parquet",
                            current_split_hash=h)
             assert set(c["pair_id"]) == val_pairs
     # ours at 0.1 equals the T4.A2 val decisions (same frozen path)
     r = _run("t4a2_decision.py", "a2.yaml", tmp)
     assert r.returncode == 0, r.stderr[-3000:]
     a = read_table("p2_decisions", tmp / "out/c13_val.parquet", current_split_hash=h)
-    b = read_table("p2_decisions", tmp / "data/processed/p2/decisions/ours_a0.1_rehearsal_val.parquet",
+    b = read_table("p2_decisions", tmp / "data/processed/paper2/decisions/ours_a0.1_rehearsal_val.parquet",
                    current_split_hash=h)
     key = ["pair_id", "finding", "zone"]
     m = a.merge(b, on=key, suffixes=("_a", "_b"))
@@ -81,13 +83,26 @@ def test_rehearsal_on_val_and_lock(setup):
     # stricter level: fewer changes for ours; B2.0 / B2.3 have no p-values and Q_k = 0
     ch = s.assign(chg=s[["worse", "new", "improved", "resolved"]].sum(axis=1)).set_index(["method", "alpha"])["chg"]
     assert ch[("ours", 0.05)] <= ch[("ours", 0.1)]
-    b0 = read_table("p2_decisions", tmp / "data/processed/p2/decisions/b2_0_a0.1_rehearsal_val.parquet",
+    b0 = read_table("p2_decisions", tmp / "data/processed/paper2/decisions/b2_0_a0.1_rehearsal_val.parquet",
                     current_split_hash=h)
     assert b0["p_plus"].isna().all() and (b0["Q_k"] == 0).all()
     # test without the unlock is refused
     r = _run("t4_decide_test.py", "dec.yaml", tmp)
     assert r.returncode != 0
-    assert not (tmp / "data/processed/p2/decisions/ours_a0.1.parquet").exists()
+    assert not (tmp / "data/processed/paper2/decisions/ours_a0.1.parquet").exists()
+
+
+def test_test_run_refuses_unset_thresholds(setup):
+    tmp, _, _ = setup
+    good = (tmp / "a2.yaml").read_text()
+    a2 = yaml.safe_load(good)
+    a2.update(w_max={f: None for f in a2["w_max"]})
+    (tmp / "a2.yaml").write_text(yaml.safe_dump(a2))
+    try:
+        r = _run("t4_decide_test.py", "dec.yaml", tmp, unlock=True)
+    finally:
+        (tmp / "a2.yaml").write_text(good)
+    assert r.returncode != 0 and "w_max not set" in r.stderr
 
 
 def test_confirmatory_test_run_feeds_e22(setup):
@@ -96,7 +111,7 @@ def test_confirmatory_test_run_feeds_e22(setup):
     assert r.returncode == 0, r.stderr[-3000:]
     r2 = _run("t4_decide_test.py", "dec.yaml", tmp, unlock=True)
     assert r2.returncode != 0 and "already has a confirmatory run" in r2.stderr
-    decs = [{"method": m, "alpha": a, "path": f"data/processed/p2/decisions/{m.lower().replace('.', '_')}_a{a}.parquet"}
+    decs = [{"method": m, "alpha": a, "path": f"data/processed/paper2/decisions/{m.lower().replace('.', '_')}_a{a}.parquet"}
             for m, _ in METHODS if m != "B2.4" for a in (0.1, 0.05)]
     e22 = {"prereg": "prereg.yaml", "split": str(paths["split"]), "split_hash": "split.sha256",
            "pairs": str(paths["pairs"]), "stable_pairs": str(paths["stable_pairs"]), "decisions": decs}

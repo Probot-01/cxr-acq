@@ -10,7 +10,7 @@ inputs:
   score_col: prob
   labels: data/processed/labels/labels_n1.parquet     # C06 (prior / current state)
   zones: data/processed/zones/zones.parquet           # C07 (mask quality)
-  stable_pairs: data/processed/stable/stable_pairs.parquet   # C11 (C2 rows = "stable" labels)
+  stable_pairs: data/processed/paper2/stable_pairs.parquet   # C11 (C2 rows = "stable" labels)
   relations: data/interim/imagenome/relations.csv     # T3.A3 input: prior_study, current_study, finding, zone, relation
   decisions:                                          # C13 of the calibrated rule (T4.A2, also_decide: fit)
     fit: data/processed/paper2/C13_p2_decisions_fit.parquet

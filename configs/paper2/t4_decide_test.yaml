@@ -6,6 +6,6 @@ prereg: configs/prereg.yaml
 decision_config: configs/paper2/t4a2_decision.yaml
 methods: [ours, B2.0, B2.1, B2.2, B2.3]
 uncalibrated_abstain: [mask_failure]     # B2.0 and B2.3 abstain only for these reasons (TO DECIDE at G-P4)
-out_pattern: data/processed/p2/decisions/{method}_a{alpha}.parquet   # names used by configs/paper2/t5a*.yaml
+out_pattern: data/processed/paper2/decisions/{method}_a{alpha}.parquet   # names used by configs/paper2/t5a*.yaml
 summary: reports/tables/t4_test_decisions.csv
 runs_dir: runs

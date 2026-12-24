@@ -11,7 +11,7 @@ inputs:
   acq: data/processed/acq/acq.parquet
   zones: data/processed/zones/zones.parquet
   labels: data/processed/labels/labels_n1.parquet
-  stable_pairs: data/processed/stable/stable_pairs.parquet
+  stable_pairs: data/processed/paper2/stable_pairs.parquet
   score_col: prob
   descriptors: [g_insp, g_rot, lung_ratio, lung_area, rca]
 reference_model: models/paper2/t4a1_reference.pkl

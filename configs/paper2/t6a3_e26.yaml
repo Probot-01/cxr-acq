@@ -2,7 +2,7 @@
 # perturbation is its own config in configs/paper2/e2_6/. Expert labels are the E2.3 file.
 prereg: configs/prereg.yaml
 decision_config: configs/paper2/t4a2_decision.yaml
-labels: data/processed/p2/change_labels_gold.parquet
+labels: data/processed/paper2/change_labels_gold.parquet
 perturbations:
   - configs/paper2/e2_6/descriptor_noise.yaml
   - configs/paper2/e2_6/descriptor_noise_both.yaml

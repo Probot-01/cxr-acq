@@ -25,7 +25,8 @@
 - Strata are view transitions (crossed with posture where >= n_min patients), pooled over findings,
   as written in the methodology; `strata_by_finding: true` calibrates per finding instead. To decide.
 - `w_max` and the S4 `absent_threshold` are not set (configs/paper2/t4a2_decision.yaml): no width check
-  and "new"/"resolved" come only from NEG report states until they are. w_max is suggested from val
+  and "new"/"resolved" come only from NEG report states until they are. scripts/t4_decide_test.py
+  refuses the test split while either is unset (2026-12-24). w_max is suggested from val
   change labels (`val_change_labels`, rule 2 x median |delta_s| of labelled changes, TO VALIDATE).
 - Known absent: report NEG, or report UNM and score below the absent threshold. A POS or UNC report
   blocks "new"/"resolved" even when the score is low (stricter than the plan's wording).
@@ -55,8 +56,8 @@ Written before T2.B1 (zones) and T1.B1 (report reader) exist; tested on invented
 - Audit unit is (pair, finding), not pair. Final precision = adjudicated mark, else the readers' common mark;
   per-reader precision and Cohen's kappa are also reported.
 - C1 rows use `c1_valid_zones` (finding -> zones) in n2.yaml; replace with the valid (f, r) list after T1.B2.
-- C11 path differs between configs: T3 and T2.A2 use data/processed/paper2/stable_pairs.parquet, T4 uses
-  data/processed/stable/, T5 uses data/processed/p2/. Align before the first real run.
+- C11 path aligned (2026-12-24): every Paper 2 table lives in data/processed/paper2/, checked by
+  tests/unit/test_config_paths.py.
 
 ## T4.A3, T4.A4, T5.A3, T6.A1, T6.A3, T6.A4, T7.A1 (written on stand-in inputs, 2026-12-17)
 No real data has been run. Open method questions are listed for the point where the project reaches them.
