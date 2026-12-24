@@ -45,3 +45,27 @@ Verified on `Data_Entry_2017_v2020.csv` (112,120 rows, 30,805 patients):
 - **Synthetic reports:** 100 reports, 25 per state POS/NEG/UNC/UNM, with `categories.csv`. UNM is distinct from NEG (UNM never mentions the finding). "Effusions have resolved." is NEG with `phrase_type=resolved`; C06 is unchanged.
 - **`zones.parquet` fully validated** (C07 contract per 50,000-row batch, 1,009,080 rows, 112,120 images x 9 zones, no duplicate keys); file not rewritten.
 Sign-off: decisions above given by KVS (2026-12-19); implementation awaiting KVS review.
+
+## D-T1B1-1 (2026-12-25) N1 labels clauses, not whole sentences
+- Plan: main3.pdf T1.B1 says CheXbert runs per sentence.
+- Change: sentences with several clauses are labelled clause by clause. Single-clause sentences are unchanged.
+- Reason: one sentence can give different states for the same finding on different sides.
+- Risk: CheXbert may be less accurate on short text. To be measured in T1.B2.
+Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+## D-T1B1-2 (2026-12-25) N1 leaves out test patients until G-P4
+- Plan: main3.pdf T1.B1 says to run on all MIMIC reports. Its rule 5 says nothing touches test patients before G-P4, except to count them.
+- Change: N1 skips test patients and never opens their reports until G-P4. C06 is then rerun with them.
+- Reason: rule 5, and the same practice as scripts/t2a1_acquisition.py.
+- Effect: C06 has no rows for test patients until the rerun.
+- Open: T1.B2 needs gold patients who are in the test split. KVS and Saad still have to agree how, with the mentor if needed.
+Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+## D-T1B1-3 (2026-12-25) A finding without its own location shares the side of its list
+- Plan: main3.pdf T1.B1 says an unlocalised mention goes to all valid zones.
+- Change: in "Left lower lobe atelectasis and effusion", the effusion takes the left side only, with zone_inferred=True.
+- Limits: side only, never the level. Never for pulmonary_oedema or the heart. A finding with its own location is not affected.
+- Reason: spreading to both sides would add a probably false label on the other side.
+- Check: every use is counted, for T1.B2.
+- Not yet seen by Saad: the same rule when the location comes last ("Atelectasis and effusion at the left base").
+Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
