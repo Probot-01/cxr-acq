@@ -1,0 +1,12 @@
+# Parameter-matched no-edge control (T4.A4, H2.7): model C's architecture, trained and applied with no edges.
+name: control
+kind: gnn
+no_edges: true
+hidden_grid: [32, 64]
+dropout: 0.1
+lr: 0.003
+weight_decay: 0.0001
+batch_pairs: 256
+max_epochs: 60
+patience: 8
+class_weights: true

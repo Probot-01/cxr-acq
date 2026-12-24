@@ -1,0 +1,18 @@
+# T3.A3 change-graph feasibility (graph gate G0). Reuses the T3.A1 inputs and its counts table.
+seed: 0
+paper: p2
+experiment: G0
+splits: [fit, val]
+pairs: data/processed/manifest/pairs.parquet
+split: data/processed/split/split.parquet
+stable_pairs: data/processed/paper2/stable_pairs.parquet
+zones: data/processed/zones/zones.parquet
+# CSV made on the approved machine: prior_study, current_study, finding, zone (empty if unmappable), relation
+relations: data/interim/imagenome/comparison_relations_zones.csv
+e2_0_counts: reports/tables/e2_0_counts.csv
+g0:
+  split: fit
+  min_worsened: 500   # TO VALIDATE (Document 3, T3.A3)
+  min_improved: 500   # TO VALIDATE
+out_counts: reports/tables/graph_counts.csv
+out_paragraph: reports/tables/graph_g0.md

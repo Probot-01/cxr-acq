@@ -13,10 +13,18 @@ dependencies = [
   "pyarrow>=15",
   "pydantic>=2.6",
   "pyyaml>=6",
+  # Paper 2 reference and conformal step (T4.A1, T4.A2)
+  "lightgbm>=4.3",
+  "scikit-learn>=1.4",
+  "scipy>=1.11",
+  "statsmodels>=0.14",
+  # Paper 2 figures (T5) and the change graph / temporal probe (T4.A3, T4.A4, T5.A3, T6.A4)
+  "matplotlib>=3.8",
+  "torch>=2.2",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5", "pre-commit>=3.7"]
+dev = ["pytest>=8", "ruff>=0.5", "pre-commit>=3.7", "pydicom>=2.4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

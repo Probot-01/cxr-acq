@@ -1,0 +1,8 @@
+# E2.6: scorer swap. One file per scorer; the reference is refitted with the frozen T4.A1 parameters.
+# Planned scorers: s0 (this file, logit units), Paper 1 hybrid p* from C12, BioViL-T, TILA if weights exist.
+name: scorer_swap_s0_logit
+kind: scorer_swap
+scores: data/processed/scores/scores.parquet
+score_col: logit
+absent_threshold: {}             # S4 absent thresholds are in prob units; none apply in logit units
+description: s0 in logit units

@@ -1,0 +1,36 @@
+# T6.A4 change-graph edge ablation, subgroups, disagreement review (implementation plan, T6.A4).
+# Evaluation paths come from the E2.8 config; models, seeds, keep-rule settings from prereg.yaml.
+prereg: configs/prereg.yaml
+e28_config: configs/paper2/t5a3_e28.yaml
+keep_record: reports/tables/e2_8_keep.json          # written by T5.A3
+train_inputs:                                       # fit/val graphs for retraining without one relation
+  split: data/processed/split/split.parquet
+  pairs: data/processed/manifest/pairs.parquet
+  scores: data/processed/scores/scores.parquet
+  score_col: prob
+  labels: data/processed/labels/labels_n1.parquet
+  zones: data/processed/zones/zones.parquet
+  stable_pairs: data/processed/paper2/stable_pairs.parquet
+  relations: data/interim/imagenome/relations.csv
+  decisions:
+    fit: data/processed/paper2/C13_p2_decisions_fit.parquet
+    val: data/processed/paper2/C13_p2_decisions_val.parquet
+train_label_sources: [imagenome, c2_stable]
+acq: data/processed/acq/acq.parquet                 # C10: rotation and inspiration mismatch groups
+ablations:
+  - configs/paper2/e2_8_ablation/no_bilateral.yaml
+  - configs/paper2/e2_8_ablation/no_neighbour.yaml
+  - configs/paper2/e2_8_ablation/no_finding.yaml
+  - configs/paper2/e2_8_ablation/no_temporal.yaml
+mismatch:
+  rotation_quantile: 0.75       # |g_rot(current) - g_rot(prior)| above this quantile of the eval pairs = rotation mismatch
+  inspiration_quantile: 0.75    # same for g_insp
+  min_rows: 200                 # subgroups with fewer stable or labelled rows are labelled exploratory
+n_review: 50                    # largest A-vs-graph disagreements listed for review on the approved machine
+models_out: models/paper2/graph_ablation
+out_table: reports/tables/e2_8_ablation.tex
+out_subgroups: reports/tables/e2_8_subgroups.tex
+out_review: reports/tables/e2_8_review_disagreements.csv
+decisions_md: DECISIONS.md
+numbers: NUMBERS.md
+runs_dir: runs

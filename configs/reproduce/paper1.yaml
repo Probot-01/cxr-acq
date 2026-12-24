@@ -1,0 +1,14 @@
+# T7.A1: Paper 1. The shared data steps are A's; the Paper 1 experiment scripts (E1.x) are KVS's
+# workstream and are listed as pending until they exist. Fill in script/config when they land.
+paper: p1
+description: Paper 1
+numbers: NUMBERS.md
+tolerance: {}            # GPU non-determinism tolerances per number key, TO VALIDATE with KVS
+steps:
+  - {id: t1a1_manifest, script: scripts/t1a1_build_manifest.py, config: configs/shared/manifest.yaml}
+  - {id: t1a1_posture, script: scripts/t1a1_read_posture.py, config: configs/shared/manifest.yaml}
+  - {id: t1a2_split, script: scripts/t1a2_build_split.py, config: configs/shared/split_build.yaml}
+  - {id: t1a2_benchmarks, script: scripts/t1a2_extract_benchmarks.py, config: configs/shared/benchmarks.yaml}
+  - {id: t2a1_acquisition, script: scripts/t2a1_acquisition.py, config: configs/shared/acquisition.yaml}
+  - {id: paper1_experiments, script: scripts/p1_reproduce.py, status: pending,
+     note: "KVS: Paper 1 E1.x steps (scorer, hybrid p* C12, ablations E1.4/E1.5, E1.6)"}

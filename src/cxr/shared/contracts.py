@@ -1,4 +1,4 @@
-"""Interface contracts C01-C14: loading the JSON schemas and validating DataFrames.
+"""Interface contracts C01-C14 and C16: loading the JSON schemas and validating DataFrames.
 
 Each schema in ``contracts/`` lists columns with a dtype (string, int, float, bool,
 date, datetime, list[int], list[string]), a nullable flag and optionally a list of
@@ -148,4 +148,15 @@ def _rule_labels(df: pd.DataFrame) -> list[str]:
     return [f"{n} UNM rows cite sentences (a mention cannot be 'not mentioned')"] if n else []
 
 
-_RULES = {"pairs": _rule_pairs, "p2_decisions": _rule_decisions, "labels_n1": _rule_labels}
+def _rule_graph_edges(df: pd.DataFrame) -> list[str]:
+    n = int((df["src"] == df["dst"]).sum())
+    return [f"{n} self-loops (src == dst)"] if n else []
+
+
+def _rule_graph_nodes(df: pd.DataFrame) -> list[str]:
+    n = int((df["label"].notna() & df["label_source"].isna()).sum())
+    return [f"{n} labelled nodes without a label_source"] if n else []
+
+
+_RULES = {"pairs": _rule_pairs, "p2_decisions": _rule_decisions, "labels_n1": _rule_labels,
+          "change_graph_edges": _rule_graph_edges, "change_graph_nodes": _rule_graph_nodes}

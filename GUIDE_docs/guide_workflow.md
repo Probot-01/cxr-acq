@@ -1,16 +1,18 @@
 # G.U.I.D.E. AI-SDP: Classroom Workflow
+
 # Follow this workflow for every software change in this project. It replaces your built-in workflow.
+
 The user reviews and decides; you write every document and every line of code.
 
 ## The method in one view
 
-| Letter | Meaning | Where it happens here |
-|---|---|---|
-| G | Goals and guardrails | Requirements: what success means, and what the system must never do |
-| U | Understanding | Requirements, and user stories when the module asks for them |
-| I | Integrate | Execution plan, code generation plan, code |
-| D | Deliver | Code and test run, with real test output |
-| E | Evaluate | Finish: the checklist, the audit trail, the commit |
+| Letter | Meaning              | Where it happens here                                               |
+| ------ | -------------------- | ------------------------------------------------------------------- |
+| G      | Goals and guardrails | Requirements: what success means, and what the system must never do |
+| U      | Understanding        | Requirements, and user stories when the module asks for them        |
+| I      | Integrate            | Execution plan, code generation plan, code                          |
+| D      | Deliver              | Code and test run, with real test output                            |
+| E      | Evaluate             | Finish: the checklist, the audit trail, the commit                  |
 
 The three phases are **Discover** (requirements, user stories, execution plan), **Build** (code generation plan, code and test run) and **Deploy** (finish).
 
@@ -37,29 +39,36 @@ The three phases are **Discover** (requirements, user stories, execution plan), 
 ## The stages
 
 ### 1. Start
-Read `guide-docs/guide-state.md` if it exists, and resume from the stage it records. Otherwise create it. (`guide-history/` holds the notes of earlier modules: read it for background if useful, but never resume from it or change it.) Read the project's existing code and notes before planning anything (for a new module, read what the earlier modules built). Tell the user in three or four lines what you found and what comes next. Wait.
+
+Read `GUIDE_docs/GUIDE_state.md` if it exists, and resume from the stage it records. Otherwise create it. (`GUIDE_history/` holds the notes of earlier modules: read it for background if useful, but never resume from it or change it.) Read the project's existing code and notes before planning anything (for a new module, read what the earlier modules built). Tell the user in three or four lines what you found and what comes next. Wait.
 
 ### 2. Requirements (Discover)
-Write the questions to `guide-docs/discover/requirements/requirement-verification-questions.md` and wait for the answers. Then write `guide-docs/discover/requirements/requirements.md`: the goal, the functional requirements, the guardrails (what must never happen and how code enforces it), and how each requirement will be tested. Keep it short, about 300 words for a module with one small piece: say each requirement once, with its test. The user has to read all of it. Check it against the checklist. Stop for approval.
+
+Write the questions to `GUIDE_docs/discover/requirements/requirement-verification-questions.md` and wait for the answers. Then write `GUIDE_docs/discover/requirements/requirements.md`: the goal, the functional requirements, the guardrails (what must never happen and how code enforces it), and how each requirement will be tested. Keep it short, about 300 words for a module with one small piece: say each requirement once, with its test. The user has to read all of it. Check it against the checklist. Stop for approval.
 
 ### 3. User stories (Discover, only when the module's prompt asks for them)
-Write short user stories with acceptance criteria to `guide-docs/discover/user-stories/`, one persona per kind of user. Check them against the checklist. Stop for approval.
+
+Write short user stories with acceptance criteria to `GUIDE_docs/discover/user-stories/`, one persona per kind of user. Check them against the checklist. Stop for approval.
 
 ### 4. Execution plan (Discover)
-Write `guide-docs/discover/plans/execution-plan.md`: the files you will add or change, in order, the tests you will write, and what you will not do. Keep it to one or two units of work. Check it against the checklist. Stop for approval.
+
+Write `GUIDE_docs/discover/plans/execution-plan.md`: the files you will add or change, in order, the tests you will write, and what you will not do. Keep it to one or two units of work. Check it against the checklist. Stop for approval.
 
 ### 5. Code generation plan (Build)
-Write the plan to `guide-docs/build/plans/` as a list of steps with checkboxes. Check it against the checklist. Stop for approval.
+
+Write the plan to `GUIDE_docs/build/plans/` as a list of steps with checkboxes. Check it against the checklist. Stop for approval.
 
 ### 6. Code and test run (Build)
-Write the code, ticking each step's checkbox in the same turn as you finish it. Then run the tests, `uv run check.py` and the chat-page route test, and write a short test report that quotes the real output. Check everything against the checklist. Stop, and tell the user to run the done checks on the module's page in the user guide. Don't suggest other checks: in some modules the chat page can't show the new piece yet.
+
+Write the code, ticking each step's checkbox in the same turn as you finish it. Then run the tests, and write a short test report that quotes the real output. Check everything against the checklist. Stop, and tell the user to run the done checks on the module's page in the user guide. Don't suggest other checks: in some modules the chat page can't show the new piece yet.
 
 ### 7. Finish (Deploy)
-After the user has done the checks by hand and approved, write the Finish entry in `guide-docs/audit.md` and update `guide-docs/guide-state.md` **before** the commit. Then run the key check on the staged files and show the user the list of staged files. Commit only when the user asks, with the message they give, and change nothing after the commit, so the folder is left clean. If the key check prints nothing, tell the user that is the result they want, even if the terminal marks the command with a red cross (grep reports "no match" that way).
+
+After the user has done the checks by hand and approved, write the Finish entry in `GUIDE_docs/audit.md` and update `GUIDE_docs/GUIDE_state.md` **before** the commit. Then run the key check on the staged files and show the user the list of staged files. Commit only when the user asks, with the message they give, and change nothing after the commit, so the folder is left clean. If the key check prints nothing, tell the user that is the result they want, even if the terminal marks the command with a red cross (grep reports "no match" that way).
 
 ## The audit trail
 
-Keep `guide-docs/audit.md`. It is the user's record of how the module was built, and it goes into their portfolio, so it must be complete and true:
+Keep `GUIDE_docs/audit.md`. It is the user's record of how the module was built, and it goes into their portfolio, so it must be complete and true:
 
 - **The first entry quotes the user's whole first message exactly:** the full module prompt, inside a code block. Never shorten it or replace it with a placeholder.
 - **Append one entry for every message the user sends** (answers, approvals, corrections, requests for the PASS/FAIL list), quoting their exact words. Never write a summary or a placeholder such as "(continuing)".
@@ -68,6 +77,7 @@ Keep `guide-docs/audit.md`. It is the user's record of how the module was built,
 
 ```markdown
 ## <Stage name>, <timestamp from `date -u +%Y-%m-%dT%H:%M:%SZ`>
+
 **user said:** "<their exact words>"
 **Done:** <one or two lines>
 **Decision:** <what was approved or changed>
@@ -75,12 +85,12 @@ Keep `guide-docs/audit.md`. It is the user's record of how the module was built,
 
 ## Where things go
 
-Application code stays in the project folder. Documents go only in `guide-docs/`:
+Application code stays in the project folder. Documents go only in `GUIDE_docs/`:
 
 ```text
-guide-history/          earlier modules' notes, one folder per module (read only)
-guide-docs/
-├── guide-state.md        the stage you are in, and the stages done
+GUIDE_history/          earlier modules' notes, one folder per module (read only)
+GUIDE_docs/
+├── GUIDE_state.md        the stage you are in, and the stages done
 ├── audit.md              one entry per stop
 ├── discover/
 │   ├── requirements/     questions and requirements.md

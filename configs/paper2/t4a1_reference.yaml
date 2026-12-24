@@ -1,0 +1,27 @@
+# T4.A1 quantile reference and baselines B2.0-B2.3 (implementation plan, T4.A1).
+seed: 0
+paper: p2
+experiment: T4.A1
+inputs:
+  split: data/processed/split/split.parquet
+  pairs: data/processed/manifest/pairs.parquet
+  retakes: data/processed/manifest/retakes.parquet
+  images: data/processed/manifest/images.parquet
+  scores: data/processed/scores/scores.parquet          # C09, frozen S4 scorer (P2)
+  acq: data/processed/acq/acq.parquet                   # C10
+  zones: data/processed/zones/zones.parquet             # C07
+  labels: data/processed/labels/labels_n1.parquet       # C06
+  stable_pairs: data/processed/paper2/stable_pairs.parquet  # C11 (C1 and C2)
+  score_col: prob
+  descriptors: [g_insp, g_rot, lung_ratio, lung_area, rca]
+alpha: 0.1
+# fixed LightGBM settings, then a small grid chosen on val pinball loss
+lgbm_fixed:
+  n_estimators: 400
+lgbm_grid:
+  num_leaves: [3, 7, 15]
+  learning_rate: [0.03, 0.1]
+  min_data_in_leaf: [100, 200]
+model_out: models/paper2/t4a1_reference.pkl
+table_out: data/processed/paper2/pair_table.parquet
+reports_dir: reports/tables

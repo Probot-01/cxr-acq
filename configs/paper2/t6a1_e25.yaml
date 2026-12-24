@@ -1,0 +1,49 @@
+# T6.A1 / E2.5 (H2.5): N3 positioning cues and N5 change-claim check. Paths and lexicons here;
+# AUROC threshold, zone rule, bootstrap size and CI level come from prereg.yaml (paper2.e2_5).
+# Report text is read on the approved machine only and never written out.
+prereg: configs/prereg.yaml
+split: data/processed/split/split.parquet
+split_hash: data/processed/split/split.sha256
+pairs: data/processed/manifest/pairs.parquet        # C03
+studies: data/processed/manifest/studies.parquet    # C02 (report_path)
+images: data/processed/manifest/images.parquet      # C01 (frontal films of a study)
+acq: data/processed/acq/acq.parquet                 # C10 (g_rot, g_insp)
+report_root: data/raw/mimic-cxr-reports
+n2_config: configs/paper2/n2.yaml                   # reader and finding terms (N1 lexicon) are shared with N2
+decisions: {method: ours, alpha: 0.1, path: data/processed/paper2/decisions/ours_a0.1.parquet}   # C13, primary alpha
+labels: data/processed/paper2/change_labels_gold.parquet   # same expert-label file as E2.3
+n3:
+  sections: [TECHNIQUE, EXAMINATION, FINDINGS]    # PLAN: technique and findings sections
+  whole_report_if_no_sections: true
+  negators: ["no", "not", "without", "none"]
+  negation_window: 3
+  cues:                                            # first version TO VALIDATE
+    ap: ["ap", "a.p.", "anteroposterior", "frontal ap"]
+    portable: [portable, bedside]
+    supine: [supine]
+    semi_upright: [semi-upright, semi upright, semierect, semi-erect]
+    rotated: [rotated, rotation, rotational]
+    low_volumes: [low lung volumes, low lung volume, low volumes, poor inspiration, shallow inspiration,
+                  hypoinflation, poor inspiratory effort, low inspiratory volumes]
+    limited: [limited by, limited due to, limited study, limited exam, limited examination]
+  tests:                                           # descriptor AUROC for its cue (H2.5)
+    - {cue: rotated, descriptor: g_rot, transform: abs}
+    - {cue: low_volumes, descriptor: g_insp, transform: neg}
+n5:
+  worse: [increased, increasing, increase, worse, worsened, worsening, enlarging, enlarged since, larger,
+          progressed, progression, interval increase, more prominent, extending]
+  improved: [decreased, decreasing, decrease, improved, improving, improvement, smaller, resolving, clearing,
+             interval decrease, less prominent, diminished]
+audit:
+  split: val                 # claims sampled for the 100-sentence extraction audit come from this split
+  n: 100
+  seed: 0
+  readers: [saad, kvs]
+  confidence: 0.95
+  precision_min: 0.8         # reported only; the card sets no gate on extraction precision
+out_table: reports/tables/e2_5.tex
+out_claims: reports/tables/e2_5_claims.csv          # identifiers and extracted fields only, no text
+out_audit_sheet: reports/tables/n5_audit.csv        # never overwritten once it exists
+out_audit_metrics: reports/tables/n5_audit_metrics.csv
+numbers: NUMBERS.md
+runs_dir: runs
