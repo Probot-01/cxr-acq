@@ -158,3 +158,9 @@ Status: in progress on t1-b1-n1.
 - Keep "reader: builtin" in n2.yaml until T1.B1 is merged and
   Saad decides to switch.
 - Ask KVS before changing reports_n1.py, zones.yaml or C06.
+
+## Two developers, separate GUIDE records
+- KVS uses GUIDE_docs/ as it is now. Saad uses GUIDE_docs/saad/ with the same layout, including his own GUIDE_state.md and audit.md.
+- First find out who is working: ask, or use git config user.name.
+- Never resume, edit or approve the other developer's task or records.
+- Where this file says "the user", it means the developer running the session.
