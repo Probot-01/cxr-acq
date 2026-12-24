@@ -38,9 +38,31 @@ Overlay of masks on 20 real X-rays: `reports/figures/devrun_nih_overlay.png`.
 The masks line up well, which closes KVS's open alignment item.
 
 T2.A1 acquisition descriptors (`configs/devrun/nih_acquisition.yaml`) ran on 1,525
-films. Its acceptance check failed: mean g_insp is 1.05 on AP and 0.99 on PA, but AP
-should be lower. AP films do have smaller lung area (0.23 vs 0.26) and twice the OOD
-rate (15.6% vs 7.2%). The g_insp definition needs a look before MIMIC.
+films. The first run failed its acceptance check: mean g_insp was 1.05 on AP and 0.99
+on PA, but AP should be lower.
+
+Cause (found 24 Dec): the data, not the formula. NIH resized every original film to
+1024 x 1024. AP originals are mostly landscape (width/height median 1.22, PA 1.00), so
+squashing them to a square stretches them vertically and lung height grows against
+chest width. On 107 patients with both views, AP lung height was 8% taller in pixels
+and chest width 5% narrower than on their own PA film, and g_insp correlated with the
+original aspect ratio (r = 0.58).
+
+Fix: `image_geometry` takes `pixel_aspect` (physical pixel height / width, 1 when the
+image is native) and `descriptors_from_zones` reads it from an optional C01 column.
+Only g_insp mixes rows and columns, so the other descriptors are unchanged. The
+dev-run script fills it from NIH's original size and pixel spacing.
+
+| On 107 same-patient AP/PA pairs | AP minus PA (95% CI) | patients with AP lower |
+|---|---|---|
+| g_insp as before | +0.106 (0.079 to 0.130) | 24% |
+| g_insp with pixel_aspect | -0.068 (-0.085 to -0.050) | 80% |
+| lung height / widest chest width, with pixel_aspect | -0.059 (-0.074 to -0.043) | 82% |
+
+With the fix the check passes: AP 0.889 (n 458) against PA 0.987 (n 1067). The current
+formula holds up on the paired test, and the widest-width variant is no better, so
+the formula stays as it is. MIMIC DICOMs keep their native pixels, so `pixel_aspect`
+is 1 there; any source that resizes images must fill it.
 
 ## 3. Code check
 

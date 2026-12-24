@@ -112,6 +112,13 @@ def main() -> None:
     sub_img = img[img["dicom_id"].isin(keep)].copy()
     sub_img["rows"] = sub_img["dicom_id"].map(hw["Height"]).astype(sub_img["rows"].dtype)
     sub_img["cols"] = sub_img["dicom_id"].map(hw["Width"]).astype(sub_img["cols"].dtype)
+    # NIH resized every original to 1024 x 1024, so a pixel is no longer square (AP originals are
+    # mostly landscape, width/height about 1.22). pixel_aspect = physical pixel height / width.
+    m = meta.assign(dicom_id="nih:" + meta["Image Index"].str.removesuffix(".png")).set_index("dicom_id")
+    # physical height / width of the whole original film, then per pixel of the resized image
+    film = (m["Height]"] * m["y]"]) / (m["OriginalImage[Width"] * m["OriginalImagePixelSpacing[x"])
+    sub_img["pixel_aspect"] = sub_img["dicom_id"].map(film).astype(float) * (
+        sub_img["cols"] / sub_img["rows"]).astype(float)
     sub_stu = stu[stu["study_id"].isin(sub_img["study_id"])]
     sub_pairs = pairs[pairs["subject_id"].isin(sub_img["subject_id"])]
     split_cfg = yaml.safe_load(Path("configs/shared/split.yaml").read_text())

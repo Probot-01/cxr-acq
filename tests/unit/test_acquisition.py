@@ -86,6 +86,12 @@ def test_shorter_lungs_give_lower_g_insp():
     assert _geo(Film(right=(20, 80, 70, 190), left=(120, 180, 70, 190))).g_insp < _geo(Film()).g_insp
 
 
+def test_pixel_aspect_scales_only_g_insp():
+    base, wide = _geo(Film()), _geo(Film(), pixel_aspect=0.8)
+    assert wide.g_insp == pytest.approx(0.8 * base.g_insp)
+    assert (wide.g_rot, wide.lung_ratio, wide.lung_area) == (base.g_rot, base.lung_ratio, base.lung_area)
+
+
 def test_lung_ratio_and_flip():
     film = Film(right=(20, 70, 30, 190), left=(120, 180, 30, 190))  # right lung 50 wide, left 60
     g = _geo(film)

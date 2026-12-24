@@ -158,11 +158,14 @@ _NAN = float("nan")
 
 
 def image_geometry(right: np.ndarray, left: np.ndarray, heart: np.ndarray, height: int, width: int,
-                   midband_frac: float = 0.05) -> Geometry:
+                   midband_frac: float = 0.05, pixel_aspect: float = 1.0) -> Geometry:
     """Descriptors from the segments of the right lung, left lung and heart of one image.
 
     Inputs: segment arrays ``(row, c0, c1)`` (see module docstring); image size in pixels;
-    ``midband_frac``: height of the mid-height band as a fraction of the lung-field height.
+    ``midband_frac``: height of the mid-height band as a fraction of the lung-field height;
+    ``pixel_aspect``: physical height of one pixel divided by its physical width (1 for native
+    images; not 1 when an image was resized to a new aspect ratio, as NIH ChestX-ray14 was resized
+    to 1024 x 1024). Only ``g_insp`` mixes rows and columns, so only it uses ``pixel_aspect``.
     Output: :class:`Geometry`; all ratios are dimensionless. A missing structure gives NaN for the
     descriptors that need it and a ``reason``.
     """
@@ -193,7 +196,7 @@ def image_geometry(right: np.ndarray, left: np.ndarray, heart: np.ndarray, heigh
     w_right, w_left = float((rmax - rmin).mean()), float((lmax - lmin).mean())
     h_right = right[:, 0].max() - right[:, 0].min() + 1
     h_left = left[:, 0].max() - left[:, 0].min() + 1
-    g_insp = ((h_right + h_left) / 2.0) / thor_w
+    g_insp = pixel_aspect * ((h_right + h_left) / 2.0) / thor_w
     lung_ratio = w_right / w_left if w_left > 0 else _NAN
     if not len(heart):
         return Geometry(g_insp, _NAN, lung_ratio, lung_area, "heart mask is empty")
@@ -207,7 +210,8 @@ def descriptors_from_zones(zones: pd.DataFrame, images: pd.DataFrame,
     """Descriptors for every image in ``images`` from its C07 rows.
 
     Inputs: C07 ``zones`` (dicom_id, zone, rca_dice, quality_ok, mask_rle); C01 ``images``
-    (dicom_id, view, posture, rows, cols). Masks are at image size (T2.B1 resamples them).
+    (dicom_id, view, posture, rows, cols, and optionally ``pixel_aspect``, see
+    :func:`image_geometry`; missing means 1). Masks are at image size (T2.B1 resamples them).
     Output: one row per image with dicom_id, view, posture, the five descriptors and ``reason``
     (null when all descriptors were computed). Images without C07 rows get NaN descriptors and
     reason "no zones"; with ``require_quality_ok`` an image with any zone failing quality gets
@@ -216,7 +220,9 @@ def descriptors_from_zones(zones: pd.DataFrame, images: pd.DataFrame,
     st = settings or AcqSettings()
     by_img = {k: g for k, g in zones.groupby("dicom_id", sort=False)}
     out = []
-    for row in images[["dicom_id", "view", "posture", "rows", "cols"]].itertuples(index=False):
+    images = images if "pixel_aspect" in images else images.assign(pixel_aspect=1.0)
+    cols = ["dicom_id", "view", "posture", "rows", "cols", "pixel_aspect"]
+    for row in images[cols].itertuples(index=False):
         rec = {"dicom_id": row.dicom_id, "view": row.view, "posture": row.posture,
                "g_insp": _NAN, "g_rot": _NAN, "lung_ratio": _NAN, "lung_area": _NAN, "rca": _NAN,
                "reason": None}
@@ -236,7 +242,8 @@ def descriptors_from_zones(zones: pd.DataFrame, images: pd.DataFrame,
         right = _union(seg[z] for z in RIGHT_ZONES if z in seg)
         left = _union(seg[z] for z in LEFT_ZONES if z in seg)
         heart = seg.get(HEART_ZONE, np.zeros((0, 3), dtype=np.int64))
-        geo = image_geometry(right, left, heart, h, w, st.midband_frac)
+        aspect = float(row.pixel_aspect) if pd.notna(row.pixel_aspect) else 1.0
+        geo = image_geometry(right, left, heart, h, w, st.midband_frac, aspect)
         rec.update(g_insp=geo.g_insp, g_rot=geo.g_rot, lung_ratio=geo.lung_ratio, lung_area=geo.lung_area,
                    reason=geo.reason)
         out.append(rec)
