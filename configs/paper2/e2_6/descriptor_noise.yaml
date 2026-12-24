@@ -1,0 +1,7 @@
+# E2.6: descriptor noise. sd = level x (sd of the descriptor over cal_p2 films), added per film.
+name: descriptor_noise_eval
+kind: descriptor_noise
+levels: [0.1, 0.25, 0.5, 1.0]   # SET with KVS: plausible measurement error is TO VALIDATE (T2.A1 repeatability)
+repeats: 5
+apply_to: eval                   # noise at decision time, frozen calibration; "both" is the second variant
+description: Gaussian noise on g_insp, g_rot, lung_ratio, lung_area, rca of eval films

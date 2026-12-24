@@ -1,0 +1,5 @@
+# E2.6: AP>AP calibrated on C1 (same-session retakes) only.
+name: c1_only_apap
+kind: c1_only_apap
+apap_stratum: AP>AP
+description: C1-only calibration for AP>AP

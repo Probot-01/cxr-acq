@@ -1,0 +1,11 @@
+# C13 decisions on the test split for ours and B2.0-B2.3 at every prereg alpha (inputs of T5.A1 E2.2,
+# T5.A2 E2.3 and T6.A1 E2.5). Rule settings come from the frozen T4.A2 config; models from the T4.A1
+# bundle (refitted with the frozen parameters at an alpha the bundle was not fitted at).
+# B2.4 decisions are written by scripts/t4a3_b24.py (b2_4_test.parquet).
+prereg: configs/prereg.yaml
+decision_config: configs/paper2/t4a2_decision.yaml
+methods: [ours, B2.0, B2.1, B2.2, B2.3]
+uncalibrated_abstain: [mask_failure]     # B2.0 and B2.3 abstain only for these reasons (TO DECIDE at G-P4)
+out_pattern: data/processed/p2/decisions/{method}_a{alpha}.parquet   # names used by configs/paper2/t5a*.yaml
+summary: reports/tables/t4_test_decisions.csv
+runs_dir: runs

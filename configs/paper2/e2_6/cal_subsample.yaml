@@ -1,0 +1,6 @@
+# E2.6: calibration-size curve; share of cal_p2 patients kept.
+name: cal_subsample
+kind: cal_subsample
+levels: [0.1, 0.25, 0.5, 0.75]
+repeats: 10
+description: subsampled calibration patients (strata below n_min fall back to pooled and decide indeterminate)

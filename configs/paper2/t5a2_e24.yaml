@@ -1,0 +1,14 @@
+# T5.A2 / E2.4. Paths only. Cohort pairs tables need pair_id, subject_id, stratum, unchanged, role (eval|recal).
+prereg: configs/prereg.yaml
+split_hash: data/processed/split/split.sha256
+cohorts:
+  - name: padchest
+    pairs: data/processed/padchest/padchest_pairs.parquet
+    without_recal: {path: data/processed/p2/decisions/padchest_ours_norecal.parquet}
+    with_recal: {path: data/processed/p2/decisions/padchest_ours_recal.parquet}
+  - name: chexpert_plus  # order-only check (no time gap); no recalibration
+    pairs: data/processed/chexpert_plus/chexpert_plus_pairs.parquet
+    without_recal: {path: data/processed/p2/decisions/chexpert_plus_ours.parquet}
+out_table: reports/tables/e2_4.tex
+numbers: NUMBERS.md
+runs_dir: runs

@@ -1,0 +1,9 @@
+# E2.6: changed pairs injected into the stable calibration set [10]; level = share of the final set.
+name: changed_injection
+kind: changed_injection
+levels: [0.05, 0.10, 0.20]       # PLAN
+repeats: 5
+# cal_p2 (pair_id, finding, zone) rows with a known change, made on the approved machine
+# (e.g. ImaGenome worsened/improved relations on cal_p2 pairs). Not a contract.
+changed_rows: data/interim/imagenome/cal_p2_changed_rows.parquet
+description: silver stable labels that are in fact changed

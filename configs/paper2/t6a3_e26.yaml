@@ -1,0 +1,17 @@
+# T6.A3 / E2.6 robustness (+ optional E2.7). Frozen T4.A2 settings and T4.A1 reference; each
+# perturbation is its own config in configs/paper2/e2_6/. Expert labels are the E2.3 file.
+prereg: configs/prereg.yaml
+decision_config: configs/paper2/t4a2_decision.yaml
+labels: data/processed/p2/change_labels_gold.parquet
+perturbations:
+  - configs/paper2/e2_6/descriptor_noise.yaml
+  - configs/paper2/e2_6/descriptor_noise_both.yaml
+  - configs/paper2/e2_6/changed_injection.yaml
+  - configs/paper2/e2_6/cal_subsample.yaml
+  - configs/paper2/e2_6/scorer_swap_logit.yaml
+  - configs/paper2/e2_6/c1_only_apap.yaml
+  # - configs/paper2/e2_6/e2_7_mask_prior.yaml    # E2.7, if time allows
+out_table: reports/tables/e2_6.tex
+out_figure: reports/figures/e2_6.pdf
+numbers: NUMBERS.md
+runs_dir: runs

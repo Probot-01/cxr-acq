@@ -1,0 +1,20 @@
+# Benchmark patient lists for T1.A2 (scripts/t1a2_extract_benchmarks.py). Output paths come from the
+# benchmark_lists of the split-build config. File names follow each dataset's PhysioNet page; check them against
+# your downloads (folder names under data/raw/ are this repository's choice).
+split_build: configs/shared/split_build.yaml
+metadata_csv: data/raw/mimic-cxr-jpg/mimic-cxr-2.0.0-metadata.csv.gz   # only used if a file has dicom ids only
+max_unresolved_rows: 0      # any row whose patient cannot be found stops the run
+rules:
+  subject_columns: [subject_id, patient_id]          # ImaGenome renames subject_id to patient_id
+  path_columns: [path, file_name, image_path, dicom_path]
+  dicom_columns: [dicom_id, image_id]
+sources:
+  ms_cxr:
+    files: [data/raw/ms-cxr/MS_CXR_Local_Alignment_v1.1.0.json]
+  ms_cxr_t:
+    files: [data/raw/ms-cxr-t/MS_CXR_T_temporal_image_classification_v1.0.0.csv]
+  imagenome_gold:
+    files: [data/raw/chest-imagenome/gold_dataset/gold_all_sentences_500pts_1000studies.txt]
+    expected_patients: 500  # the gold set is 500 patients (dataset description)
+  lunguage:
+    files: [data/raw/lunguage/Lunguage.csv]

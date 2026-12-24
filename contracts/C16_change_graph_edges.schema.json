@@ -1,0 +1,46 @@
+{
+  "contract": "C16",
+  "name": "change_graph_edges",
+  "version": "1.0",
+  "owner": "A",
+  "format": "parquet",
+  "split_dependent": true,
+  "primary_key": [
+    "pair_id",
+    "src",
+    "dst",
+    "edge_type"
+  ],
+  "columns": [
+    {
+      "name": "pair_id",
+      "dtype": "string",
+      "nullable": false,
+      "description": ""
+    },
+    {
+      "name": "src",
+      "dtype": "int",
+      "nullable": false,
+      "description": "node_id of the source node"
+    },
+    {
+      "name": "dst",
+      "dtype": "int",
+      "nullable": false,
+      "description": "node_id of the target node"
+    },
+    {
+      "name": "edge_type",
+      "dtype": "string",
+      "nullable": false,
+      "description": "",
+      "allowed": [
+        "bilateral",
+        "neighbour",
+        "finding",
+        "temporal"
+      ]
+    }
+  ]
+}

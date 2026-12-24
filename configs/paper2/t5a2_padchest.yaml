@@ -1,0 +1,11 @@
+# T5.A2 PadChest pair preparation (no fitting). Column names follow the PadChest label CSV;
+# check them against the downloaded file's field description before the first run.
+csv: data/raw/padchest/PADCHEST_chest_x_ray_images_labels_160K_01.02.19.csv
+columns: {image: ImageID, study: StudyID, patient: PatientID, date: StudyDate_DICOM, projection: Projection,
+          labels: Labels, method_label: MethodLabel}
+projection_map: {PA: PA, AP: AP_erect, AP_horizontal: AP_supine}  # lateral and other projections are dropped
+unchanged_label: unchanged
+recal_fraction: 0.5   # share of patients used for label-free recalibration; the rest are evaluated
+salt: padchest-e24-v1
+out: data/processed/padchest/padchest_pairs.parquet
+counts_out: reports/tables/padchest_pair_counts.csv

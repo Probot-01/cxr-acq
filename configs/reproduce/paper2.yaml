@@ -1,0 +1,47 @@
+# T7.A1: Paper 2 from raw data to every table and figure, in order. Run on the approved machine from a
+# fresh clone at the pre-registered commit (configs/prereg.yaml code_commit). Steps with test: true are
+# the confirmatory runs; they need --unlock-test. Human steps (audit sheets, DECISIONS.md records) are
+# not here: their marked sheets and records are inputs that must already be in place.
+paper: p2
+description: Paper 2 (acquisition-conditioned change detection)
+numbers: NUMBERS.md
+tolerance: {}            # glob on number keys -> absolute tolerance, e.g. "e2_8.*": 0.002 (GPU), TO VALIDATE
+steps:
+  - {id: t1a1_manifest, script: scripts/t1a1_build_manifest.py, config: configs/shared/manifest.yaml}
+  - {id: t1a1_posture, script: scripts/t1a1_read_posture.py, config: configs/shared/manifest.yaml}
+  - {id: t1a2_split, script: scripts/t1a2_build_split.py, config: configs/shared/split_build.yaml,
+     note: "must reproduce the pre-registered split hash"}
+  - {id: t1a2_benchmarks, script: scripts/t1a2_extract_benchmarks.py, config: configs/shared/benchmarks.yaml}
+  - {id: t1b1_n1_labels, script: scripts/t1b1_labels.py, status: pending, note: "KVS (T1.B1): N1 reader -> C06"}
+  - {id: t1b2_scorer, script: scripts/t1b2_scores.py, gpu: true, status: pending, note: "KVS (T1.B2): scorer S4 -> C09"}
+  - {id: t2b1_zones, script: scripts/t2b1_zones.py, gpu: true, status: pending, note: "KVS (T2.B1): zones -> C07"}
+  - {id: t2a1_acquisition, script: scripts/t2a1_acquisition.py, config: configs/shared/acquisition.yaml}
+  - {id: t2a2_stable_pairs, script: scripts/t2a2_stable_pairs.py, config: configs/paper2/n2.yaml}
+  - {id: t2a2_audit_score, script: scripts/t2a2_audit.py, config: configs/paper2/n2.yaml,
+     note: "scores the marked reports/tables/n2_audit.csv"}
+  - {id: t3a1_feasibility, script: scripts/t3a1_feasibility.py, config: configs/paper2/feasibility.yaml}
+  - {id: t3a2_measure, script: scripts/t3a2_measure.py, config: configs/paper2/measure.yaml}
+  - {id: t3a3_graph_counts, script: scripts/t3a3_graph_counts.py, config: configs/paper2/graph_counts.yaml}
+  - {id: t4a1_reference, script: scripts/t4a1_reference.py, config: configs/paper2/t4a1_reference.yaml}
+  - {id: t4a2_decision, script: scripts/t4a2_decision.py, config: configs/paper2/t4a2_decision.yaml}
+  - {id: t4_decide_test, script: scripts/t4_decide_test.py, config: configs/paper2/t4_decide_test.yaml, test: true,
+     note: "C13 on test for ours and B2.0-B2.3 at each prereg alpha (inputs of E2.2, E2.3, E2.5)"}
+  - {id: t4a3_b24, script: scripts/t4a3_b24.py, config: configs/paper2/t4a3_b24.yaml, test: true, gpu: true,
+     note: "predicts test only under the lock"}
+  - {id: t4a4_graph, script: scripts/t4a4_graph.py, config: configs/paper2/t4a4_graph.yaml}
+  - {id: t5a1_e22, script: scripts/t5a1_e22.py, config: configs/paper2/t5a1_e22.yaml, test: true,
+     outputs: [reports/tables/e2_2.tex]}
+  - {id: t5a2_e23, script: scripts/t5a2_e23.py, config: configs/paper2/t5a2_e23.yaml, test: true,
+     outputs: [reports/tables/e2_3.tex]}
+  - {id: t5a2_padchest, script: scripts/t5a2_prepare_padchest.py, config: configs/paper2/t5a2_padchest.yaml}
+  - {id: t5a2_e24, script: scripts/t5a2_e24.py, config: configs/paper2/t5a2_e24.yaml, test: true,
+     outputs: [reports/tables/e2_4.tex]}
+  - {id: t5a3_e28, script: scripts/t5a3_e28.py, config: configs/paper2/t5a3_e28.yaml, test: true,
+     note: "only if the graph passed G0"}
+  - {id: t6a1_e25, script: scripts/t6a1_e25.py, config: configs/paper2/t6a1_e25.yaml, test: true,
+     outputs: [reports/tables/e2_5.tex]}
+  - {id: t6a1_audit_score, script: scripts/t6a1_e25.py, config: configs/paper2/t6a1_e25.yaml, args: [--audit-score]}
+  - {id: t6a3_e26, script: scripts/t6a3_e26.py, config: configs/paper2/t6a3_e26.yaml, test: true,
+     outputs: [reports/tables/e2_6.tex]}
+  - {id: t6a4_graph_ablation, script: scripts/t6a4_graph_ablation.py, config: configs/paper2/t6a4_graph_ablation.yaml,
+     test: true, note: "only if the graph passed G0"}

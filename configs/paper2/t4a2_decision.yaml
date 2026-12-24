@@ -1,0 +1,43 @@
+# T4.A2 Mondrian CQR, directional conformal p-values, BH and the six-way decision (implementation plan, T4.A2).
+seed: 0
+paper: p2
+experiment: T4.A2
+inputs:
+  split: data/processed/split/split.parquet
+  pairs: data/processed/manifest/pairs.parquet
+  retakes: data/processed/manifest/retakes.parquet
+  images: data/processed/manifest/images.parquet
+  scores: data/processed/scores/scores.parquet
+  acq: data/processed/acq/acq.parquet
+  zones: data/processed/zones/zones.parquet
+  labels: data/processed/labels/labels_n1.parquet
+  stable_pairs: data/processed/stable/stable_pairs.parquet
+  score_col: prob
+  descriptors: [g_insp, g_rot, lung_ratio, lung_area, rca]
+reference_model: models/paper2/t4a1_reference.pkl
+alpha: 0.1
+n_min: 200
+strata_mode: view_posture        # view transition crossed with posture where >= n_min patients
+strata_by_finding: false         # methodology 6.4 strata are view transitions only; see KNOWN_ISSUES
+q_bh: 0.1
+ood_percentiles: [1.0, 99.0]
+# w_max,f (score units) is set on val (TO VALIDATE). null = no width check yet.
+# Run once with val_change_labels to get suggested values in reports/tables/t4a2_w_max.csv.
+w_max:
+  pleural_effusion: null
+  consolidation: null
+  atelectasis: null
+  lung_opacity: null
+  pulmonary_oedema: null
+  pneumothorax: null
+  nodule_mass: null
+  enlarged_cardiac_silhouette: null
+# S4 absent threshold per finding (score units, same column as inputs.score_col); set after P2.
+absent_threshold: {}
+w_max_factor: 2.0
+val_change_labels: null
+decisions_out: data/processed/paper2/C13_p2_decisions_val.parquet
+# C13 on fit as well: input to the change graph (T4.A4). Fit intervals are in-sample (KNOWN_ISSUES).
+also_decide:
+  fit: data/processed/paper2/C13_p2_decisions_fit.parquet
+reports_dir: reports/tables

@@ -1,0 +1,14 @@
+{
+  "encoder": "microsoft/rad-dino",
+  "seed": 0,
+  "n_train_images": 1904,
+  "n_train_patients": 434,
+  "n_test_images": 1000,
+  "n_test_patients": 162,
+  "shards": {
+    "train": "train-00000-of-00037.parquet",
+    "test": "test-00000-of-00012.parquet"
+  },
+  "n_boot": 1000,
+  "scorer_logit": "logistic probe (grade>=2) stand-in; frozen scorer s4 not yet trained"
+}
