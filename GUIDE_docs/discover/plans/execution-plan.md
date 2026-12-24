@@ -1,39 +1,128 @@
-# T0.B1 Execution Plan: Open-Data Development Kit
+# T1.B1 Execution Plan: Four-State Report Reader N1
 
-## 1. Files to Create or Modify
+Status: DRAFT, waiting for KVS's approval. R1 to R21 are in `../requirements/requirements.md`.
+The T0.B1 version of this file is kept as `t0-b1-execution-plan.md`.
 
-### Create
-- `configs/shared/devkit.yaml` `[AGENT]` — config for input/output paths, seed, subset size (2,000), `rca_dice` threshold (`0.7`), and figure count (`20`).
-- `src/cxr/shared/zones.py` `[AGENT]` — reusable RLE encode/decode + T2.B1 anatomical zone splitting (`RUZ`, `RMZ`, `RLZ`, `RCP`, `LUZ`, `LMZ`, `LLZ`, `LCP`, `CS`) + `quality_ok = rca_dice >= threshold`.
-- `src/cxr/shared/devkit.py` `[AGENT]` — pure functions for NIH & TAIX-Ray metadata conversion (`C01`–`C03`), longitudinal pair ordering, whole-patient seeded subsetting, and counts summary.
-- `scripts/t0b1_devkit.py` `[AGENT]` — CLI entrypoint reading `configs/shared/devkit.yaml`, writing `C01`–`C03` & `C07` via `src/cxr/shared/io.py`, writing `reports/tables/devkit_counts.json`, `reports/figures/devkit_masks.png`, and logging run via `cxr.runs`.
-- `tests/fixtures/reports/` `[AGENT]` — 100 invented synthetic report `.txt` files covering `POS`, `NEG`, `UNC`, `UNM`, laterality, `"unchanged"`, and `"AP portable"`.
-- `tests/unit/test_zones.py` `[AGENT]` — unit tests for RLE round-trip on non-square arrays and T2.B1 zone splitting.
-- `tests/unit/test_devkit.py` `[AGENT]` — unit tests for NIH/TAIX conversion, `nih:`/`taix:` prefixes, null `dt_days`, pair invariants, seeded subset repeatability, and 100 synthetic reports.
-- `tests/integration/test_t0b1_end_to_end.py` `[AGENT]` — end-to-end synthetic fixture test for `scripts/t0b1_devkit.py` (`write_table`/`read_table`, counts, run record).
+In both units the tests are written first. Unit 2 starts only after KVS has seen Unit 1's results.
 
-### Modify
-- `KNOWN_ISSUES.md` `[AGENT]` — document that `C07` is NIH-only in `T0.B1` because CheXmask v1.0.0 does not cover TAIX-Ray.
-- `docs/datasets.md` `[MANUAL - KVS + AGENT]` — record actual versions, licences, and download dates once KVS verifies them.
-- `DECISIONS.md` `[MANUAL - KVS + AGENT]` — record TAIX-Ray licence check (`CC BY 4.0` vs `CC BY-NC 4.0`) once KVS verifies the Hugging Face card.
+## 1. Unit 1: the reader
 
-### Must Remain Unchanged
-- `contracts/*.schema.json` and `contracts/CONTRACTS.md`
-- `src/cxr/shared/io.py`, `src/cxr/runs.py`, `src/cxr/utils.py`, `src/cxr/config.py`
-- Existing `tests/fixtures/*.parquet` and `tests/fixtures/split.sha256`
+Files, in order:
 
-## 2. Execution Sequence
-1. `[MANUAL - KVS]` **M1**: Pre-flight check (confirm `T0.A2` tests pass, check free disk space ~10 GB, confirm OS/tools).
-2. `[AGENT]` Create branch `t0-b1-devkit` (after plan approvals) and write tests first (`test_zones.py`, `test_devkit.py`, `test_t0b1_end_to_end.py`).
-3. `[AGENT]` Implement `configs/shared/devkit.yaml`, `src/cxr/shared/zones.py`, `src/cxr/shared/devkit.py`, `scripts/t0b1_devkit.py`, `tests/fixtures/reports/` (100 synthetic reports), and update `KNOWN_ISSUES.md`.
-4. `[AGENT]` Run `pytest` / `make test` on synthetic fixtures.
-5. `[MANUAL - KVS]` **M2**: Check dataset terms, Hugging Face & Kaggle accounts, and TAIX-Ray licence (`CC BY 4.0` vs `CC BY-NC 4.0`).
-6. `[MANUAL - KVS]` **M3**: Download NIH `Data_Entry_2017.csv` and CheXmask `ChestX-Ray8.csv` only.
-7. `[MANUAL - KVS]` **M4–M6**: Run metadata conversion & subset selection locally, fetch 2,000-image NIH & TAIX-Ray subsets on Kaggle, run `scripts/t0b1_devkit.py` on real data, and bring processed tables + subsets locally.
-8. `[MANUAL - KVS]` **M7**: Visually inspect `reports/figures/devkit_masks.png` (20 images) for alignment, orientation, and patient left/right.
-9. `[MANUAL - KVS]` **M8**: Approve final validation, audit/state update, and commit.
+| # | File | Content |
+|---|---|---|
+| 1 | `configs/shared/zones.yaml` (new) | Valid pairs, zone words, finding words, wording rules, phrases that are not findings, excluded headers, ImaGenome region map, CheXbert condition map. One comment per mapping. |
+| 2 | `configs/shared/n1.yaml` and `n1_synthetic.yaml` (new) | Only the `settings` block for now: backend, path to `zones.yaml`, local CheXbert paths. **Moved here from Unit 2**, because `label_sentence` reads its backend from the run config. |
+| 3 | `tests/unit/test_reports_n1.py` (new) | Reader, wording, zone, aggregation and ImaGenome tests |
+| 4 | `tests/unit/test_reports_n1_chexbert.py` (new) | Loader tests with a tiny invented checkpoint and a stand-in for transformers |
+| 5 | `src/cxr/shared/reports_n1.py` (new) | See below |
 
-## 3. Explicit Exclusions
-- No report reader, stable-pair miner, or positioning-cue lexicon.
-- No MIMIC or credentialed data; no master split (`C05`); no RAD-DINO features (`C08`); no scorer (`C09`); no acquisition descriptors (`C10`); no segmentation model.
+Build order inside `reports_n1.py`:
+1. Settings and `configure(path)`.
+2. `read_report`, `sections`, `sentences`.
+3. Clause splitting, the `patterns` backend, `label_sentence`.
+4. `assign_zone`: paired side and level, then the shared side.
+5. `aggregate`, the ImaGenome override, the counters, and the check that UNM is never written as NEG.
+6. The `chexbert` loader.
 
+Clauses are labelled in batches by one internal function. `label_sentence` uses the same function, so the script and Saad's N2 get the same states.
+
+**Done when:** both test files pass, all 100 T0.B1 reports match `categories.csv`, and ruff is clean.
+
+## 2. Unit 2: the script and the safety tests
+
+Files, in order:
+
+| # | File | Content |
+|---|---|---|
+| 1 | `tests/synthetic_n1.py` (new) | Invented reports with linked C02 and C05 tables and an ImaGenome table. It includes one test patient, one patient missing from C05, and one study per reason for "no rows". Can also write its files to a folder for the synthetic run. |
+| 2 | `tests/integration/test_t1b1_labels.py` (new) | Script, resume, safety and N2 tests |
+| 3 | `configs/shared/n1.yaml` and `n1_synthetic.yaml` (extended) | Run type (real or synthetic), inputs, outputs, shard size, `include_test: false` |
+| 4 | `scripts/t1b1_labels.py` (new) | See below |
+
+Steps of the script:
+1. Check the output paths against the run type.
+2. Remove test patients and subjects missing from C05.
+3. Compare the fingerprint with existing shards.
+4. Label shard by shard. A shard gets its final name only when it is complete.
+5. Merge the shards, check the result and write C06.
+6. Write the distribution table and the run record.
+
+**Done when:** the new tests pass, one synthetic run has written C06 and the distribution table, the full suite still passes, and ruff is clean.
+
+The synthetic run changes two tracked places: a new file in `reports/tables/`, and a new row in `runs/registry.csv`. I will show both before any commit.
+
+## 3. Tests for each requirement
+
+U = `test_reports_n1.py`, C = `test_reports_n1_chexbert.py`, I = `test_t1b1_labels.py`.
+
+| Requirement | Test | File |
+|---|---|---|
+| R1 Functions | Each function; bad bytes; call from another folder; ids count from 0 | U |
+| R2 Valid pairs | Equal to `c1_valid_zones` in `n2.yaml` | U |
+| R3 Rows | 43 rows per read study; invalid zone counted; each "no rows" reason; nothing readable means `failed` | U, I |
+| R4 States | Each quoted sentence; the card's four cases; the 100 reports | U |
+| R5 Negated lists | The two quoted sentences | U |
+| R6 Zones | Each side and level combination; no mixed sides | U |
+| R7 Retrocardiac | Default and right; not a heart mention | U |
+| R8 Aggregation | Every pair of states; ids; flag; both counters (added POS zones, lost heart NEG) | U |
+| R9, R20 ImaGenome | Override by text state; two regions in one zone; unmapped region; the flag | U, I |
+| R10 Sections | Combined headers, wrapped lines, decimals, lists, abbreviations, "___" | U |
+| R11 Backends | Missing weights raise; one-clause sentence passed on unchanged; condition map; backend in the metrics; real run refuses the test double | U, C, I |
+| R12 Script | Test patient's file never opened; locked `include_test`; stop and resume gives the same C06; table has 32 rows | I |
+| R13 Negation scope | Each quoted sentence | U |
+| R14 Paired zones | The three sentences, exact zones | U |
+| R15 Shared side | Effusion, oedema and heart cases; the counter | U |
+| R16 No main sections | Text after "COMPARISON: None."; each listed header; bare header (A11) | U |
+| R17 Unknown subject | File never opened; counted | I |
+| R18 Fingerprint | Each of the five parts changed in turn; the message names it | I |
+| R19 Words | Lingula, "mass effect", vertebral collapse, hydropneumothorax | U |
+| R21 Loader | Nothing imported for `patterns`; code in a checkpoint refused; missing and extra weight names refused; no socket opened | C |
+
+Guardrail tests:
+
+| Guardrail | Test | File |
+|---|---|---|
+| UNM never written as NEG | A bug injected on purpose is caught | U, I |
+| No report text in any output | Fixture sentences are searched for in C06, shards, tables, logs, errors and run records | I |
+| Nothing sent out | The whole script runs with sockets blocked | I |
+| Run types kept apart | Synthetic run refuses `data/processed/`; real run refuses `syn:` and `fx:` ids | I |
+| Config | Unknown key fails; files are ASCII | U |
+| N2 fits | Saad's `make_reader` with reader `n1`; its sentence ids equal those in C06 | I |
+
+While building I run only the new test files. The full suite takes about 12 minutes on this PC, so I run it once at the end of each unit, in parallel parts.
+
+## 4. What stays untouched
+
+- `contracts/`, `io.py`, `runs.py`, `config.py`, `utils.py`.
+- Everything in `src/cxr/paper1/` and `src/cxr/paper2/`, all existing scripts, and all existing configs including `n2.yaml` and `configs/reproduce/`.
+- The 100 T0.B1 reports, all existing fixtures and all existing tests.
+- `pyproject.toml`, `uv.lock`, `environment.yml`.
+
+`DECISIONS.md` and `KNOWN_ISSUES.md` change only at Finish, after KVS has approved the wording.
+
+## 5. What KVS does by hand
+
+| When | Where | Step |
+|---|---|---|
+| Any time | [LOCAL PC] | Read CheXbert's licence and check that it allows this use, including a private upload to Kaggle |
+| After Unit 1 | [LOCAL PC] | Review the word lists and mappings in `zones.yaml` |
+| After Unit 2 | [LOCAL PC] | Open the synthetic C06 and the distribution table |
+| After Finish | [KAGGLE] | CheXbert check, on invented text only (below) |
+| Later | [APPROVED MACHINE] | The real run, after the real C02, the real split hash and the CheXbert check |
+
+**CheXbert check.** I will write the exact steps at Finish in `docs/t1b1_chexbert_check.md`. In outline:
+1. Build a separate Python 3.7 or 3.8 environment for CheXbert's original code. Its torch 1.4.0 has no Linux package for newer Python versions.
+2. Convert the checkpoint if safe loading refuses it (Q6).
+3. Label the same invented sentences with both programs.
+4. Compare. Every label must be identical. If any differs, the status stays NOT VERIFIED.
+
+## 6. Risks
+
+- **The checkpoint may differ from what its public code suggests.** The loader is built from that code and tested with an invented file. Only the Kaggle check can confirm it.
+- **CheXbert may be slow without a GPU.** Saad's N2 calls `label_sentence` for one clause at a time, so it gains nothing from batches. The real speed is unknown until it is measured.
+- **The rules marked TV may be wrong.** T1.B2 measures them. The counters show how often each one matters.
+
+## 7. Not in this plan
+
+Everything in section 7 of `requirements.md`, and user stories, which the task card does not ask for.

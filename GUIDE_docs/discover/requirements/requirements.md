@@ -1,21 +1,151 @@
-# T0.B1 Requirements: Open-Data Development Kit
+# T1.B1 Requirements: Four-State Report Reader N1
 
-## Goal
-Convert open chest X-ray metadata and masks (NIH ChestX-ray14, CheXmask v1.0.0, TAIX-Ray) into schema-valid contract tables (`C01`–`C03`, `C07`) under `data/processed/devkit/`, create reproducible 2,000-image subsets, and generate 100 synthetic clinical reports for downstream development.
+Status: APPROVED by KVS on 25 Dec 2026, with answer A to Q1 to Q4 and the additions D13 to D20. Not approved yet: Q5, Q6 and assumptions A11 to A13, which came up while adding them.
+The T0.B1 version of this file is kept as `t0-b1-requirements.md`.
 
-## Functional Requirements
-1. **Metadata Conversion (`C01`–`C03`)**: `scripts/t0b1_devkit.py` converts NIH (`Data_Entry_2017.csv`) and TAIX-Ray metadata into `C01` (`images`), `C02` (`studies`), and `C03` (`pairs`) via `src/cxr/shared/io.py`. Identifiers use `nih:` and `taix:` prefixes. NIH `study_id` is deterministic (`nih:<patient_id>_fu<follow_up_idx>`); missing `posture`/`view` use `"unknown"`; missing dates/times and NIH `dt_days` are `null`; NIH pairs are ordered by follow-up index within each patient.
-2. **Mask Decoding & Zone Mapping (`C07`)**: Decode CheXmask RLE lung/heart masks for NIH and apply the T2.B1 zone rule (`RUZ`, `RMZ`, `RLZ`, `RCP`, `LUZ`, `LMZ`, `LLZ`, `LCP`, `CS`; `quality_ok = rca_dice >= 0.7`) via a shared helper in `src/cxr/shared/zones.py`. `C07` is NIH-only; record the TAIX-Ray mask gap in `KNOWN_ISSUES.md`.
-3. **Reproducible Subsets**: Sample whole patients using `cxr.utils.set_seed` and the config seed up to 2,000 images per dataset, keeping full-metadata tables separately.
-4. **Synthetic Reports**: Generate 100 invented report texts under `tests/fixtures/reports/` covering `POS`, `NEG`, `UNC`, `UNM`, laterality, `"unchanged"`, and `"AP portable"`.
-5. **Visual Check, Counts & Docs**: Produce `reports/figures/devkit_masks.png` (20 decoded mask overlays), record counts in `reports/tables/devkit_counts.json` (and run record via `cxr.runs`), and record versions, licences, and download dates in `docs/datasets.md` (and TAIX-Ray licence check in `DECISIONS.md`).
+## 1. Goal
 
-## Guardrails
-- All paths, seeds, subset sizes, and thresholds live in config (`configs/shared/devkit.yaml`).
-- Never modify `contracts/`, never invent clinical values, never bypass `CXR_UNLOCK_TEST`, and never commit `data/`.
-- `UNM` is never treated as `NEG`; no pair has `prior_study == current_study` or crosses patients.
+Read a chest X-ray report and write, for each finding and zone, one of four states: present (POS), absent (NEG), uncertain (UNC) or not mentioned (UNM). The output is contract C06. Everything is built and tested on invented reports. The run on real reports is done later by KVS.
 
-## Verification
-- **Unit & Integration (`pytest` / `make test`)**: Synthetic NIH/TAIX fixture conversion (`C01`–`C03`, `C07` round-trip via `write_table`/`read_table`), hand-made non-square RLE decoding, whole-patient subsetting repeatability with same seed, 100 synthetic reports category counts, and counts/run-record output.
-- **Developer-Only (Real Data)**: KVS verifies real-data `C01`–`C03`/`C07` validation output, `devkit_masks.png` alignment/orientation, real counts, and TAIX-Ray licence/download sizes.
+## 2. Requirements
 
+"TV" means TO VALIDATE in T1.B2: the rule is a reasoned choice, not yet checked against expert labels.
+
+| ID | Requirement | How it is tested |
+|---|---|---|
+| R1 (D1) | `reports_n1.py` offers `read_report(path)`, `sections(raw)`, `sentences(text)`, `label_sentence(sentence)`, `assign_zone` and `aggregate`. `read_report` returns raw text and replaces bad bytes. `label_sentence` returns `{finding: state}` and takes the backend from config. The default config is found from the module's own location. A sentence id is the position, from 0, in `sentences(sections(raw))`. | One unit test file per function; a file with bad bytes; a call from another working directory |
+| R2 (D2) | `zones.yaml` holds the 43 valid (finding, zone) pairs, marked PROVISIONAL (section 3). | The table equals `c1_valid_zones` in `n2.yaml` |
+| R3 (D3, Q3, Q4, TV) | Each study whose report was read has one row per valid pair, UNM included. Invalid pairs have no row. A mention whose zones are all invalid is counted and never moved. A study has no rows if its report has no path, is missing, unreadable or empty, or has no usable text (no letters) after section extraction. Each reason is counted. If no report could be read, the run ends as failed. | Exactly 43 rows per read study; "right apical effusion" raises the counter and creates no POS row; one invented study per reason; a run with only unreadable reports has status `failed` |
+| R4 (D4, TV) | "Resolved" is NEG. "Possible" is UNC. "The lungs are clear" is UNM for every finding. "Heart size is normal" is NEG for the heart. A heart-size mention without a judgement is UNC. | One test per sentence, plus the card's four named cases |
+| R5 (D5) | A negation covers its whole list and stops at a contrast word. | "No focal consolidation, pleural effusion, or pneumothorax" gives three NEG; "No pneumothorax, but small left effusion" gives NEG, then POS |
+| R6 (D6, TV) | Zones are set per finding and per clause. Nothing given, side only, or level only: spread over the matching valid zones, `zone_inferred=True`. Side (or "bilateral") with level: `zone_inferred=False`. The heart is always CS with `zone_inferred=False`. | One test per combination; "Small right effusion and left lower lobe atelectasis" keeps its sides apart |
+| R7 (D7, TV) | "Retrocardiac" is LLZ, or RLZ if right, with `zone_inferred=True`. It is one config line. | Both cases; the word never counts as a heart mention |
+| R8 (D8, TV) | POS beats UNC beats NEG; UNM if there is no mention. `sentence_ids` lists only the sentences behind the winning state. `zone_inferred` is False if one of them names the zone. Unlocalised mentions still spread, and the POS zones they add are counted. | Every pair of states; ids and flag for mixed evidence; the counter on a known example |
+| R9 (D9, TV) | ImaGenome rows (`study_id, region, finding, state`) replace text POS or NEG only, never UNC or UNM. If regions share a zone, POS beats NEG. The row gets `source=imagenome` and keeps the text `sentence_ids`. | Invented table covering all four text states, two regions in one zone, and an unmapped region |
+| R10 (D10) | Read FINDINGS and IMPRESSION, including combined headers. If neither exists, read the whole report without INDICATION, HISTORY, COMPARISON, TECHNIQUE and EXAMINATION. Join wrapped lines before splitting. Handle decimals, numbered lists, common abbreviations and "___". | One test per case; a finding named only in HISTORY stays UNM |
+| R11 (D11, Q1) | Backends are `chexbert`, `patterns` and a test double, chosen in config. A real run refuses the test double. Missing weights raise an error, never a fallback. The run metrics record backend name and version. Conditions map as in section 3. The labeller reads one clause at a time, and `label_sentence` merges the clauses in the R8 order. A sentence with one clause is labelled exactly as a whole sentence. | Missing weights raise; the metrics hold the name; the mapping on a fake model's output; the backend receives a one-clause sentence unchanged and once |
+| R12 (D12) | `scripts/t1b1_labels.py` removes test patients with C02 and C05 before opening any report, unless `include_test: true`, which goes through the test lock. It works in shards, resumes, and merges into one C06 file. It writes the label distribution table (`finding, state, n_rows, n_studies, n_zone_inferred`) and records throughput and failures. | The test patient's file is never opened; `include_test: true` raises while locked; a stopped and resumed run gives the same C06 as a full run |
+| R13 (D13) | A negated change is not a negated finding: "No interval change in small right effusion" and "No increase in the right effusion" are POS. "No new consolidation" is NEG (TV). Negation after the finding counts: "Pneumothorax is not seen" and "Effusion is no longer present" are NEG. "Cannot be excluded" and "not excluded" are UNC. | One test per quoted sentence or phrase |
+| R14 (D14) | Side and level stay paired. "Right lower lobe and left upper lobe opacities" is RLZ and LUZ only. "Right middle and lower lobe opacity" is RMZ and RLZ. "Bibasilar opacities, right greater than left" is RLZ and LLZ. | The three sentences, with exact zones |
+| R15 (D15, TV) | A finding without its own location that follows a located finding in the same clause takes the side only, with `zone_inferred=True`. A finding with its own location never takes another one's. This never applies to the heart or to `pulmonary_oedema`, which then counts as unlocalised. Each use is counted. *Open: Q5.* | "Left lower lobe atelectasis and effusion" gives effusion in LLZ and LCP; the same sentence with "edema" gives oedema in all its valid zones; the counter |
+| R16 (D16) | In a report without FINDINGS and IMPRESSION, an excluded section ends at the next header or blank line. The excluded headers are a config list that also has REASON FOR EXAM, CLINICAL INFORMATION and similar forms. | A paragraph without a header after "COMPARISON: None." is read; one test per listed header |
+| R17 (D17) | A study whose subject is not in C05 is never opened, and is counted. | Its file is never opened; the counter |
+| R18 (D18) | A fingerprint is stored with the shards: split hash, input table hash, config hash, backend and code version. If one differs, the script refuses to resume and names it. | Each of the five is changed in turn |
+| R19 (D19) | "Lingula" and "lingular" mean LMZ (TV). A config list holds phrases that are not findings, starting with "mass effect" and vertebral collapse. "Hydropneumothorax" counts as `pleural_effusion` and `pneumothorax`. | One test per word or phrase |
+| R20 (D20) | A row changed by ImaGenome has `zone_inferred=False`, because the region names the zone. | The flag before and after the override |
+| R21 (Q2) | The `chexbert` loader is our own code. It imports torch and transformers only when chosen, and takes checkpoint, tokenizer and model config from local paths, so nothing is downloaded. It loads with `weights_only=True`, and a missing or unexpected weight name is an error. Its status is **NOT VERIFIED**, also in the run metrics, until the check in section 5, item 2 passes. *Open: Q6.* | Using `patterns` imports neither library; a tiny invented checkpoint loads; one with code inside, a missing name and an extra name are each refused; no socket is opened |
+
+**Outputs**
+
+| | Synthetic run | Real run |
+|---|---|---|
+| C06 | `data/interim/t1b1_synthetic/` | `data/processed/labels/labels_n1.parquet` |
+| Distribution table | `reports/tables/synthetic_t1b1_label_distribution.csv` | `reports/tables/t1b1_label_distribution.csv` |
+| Backend | `patterns` | `chexbert` |
+| Split hash | From the synthetic split | From the real C05 |
+
+**Tests across several requirements**
+- All 100 T0.B1 reports against `categories.csv`: finding, state and side. "opacity" means `lung_opacity`. Side is not checked for UNM reports, because the text names no side.
+- Invented studies in `tests/synthetic_n1.py`, with linked C02 and C05 tables, file names without ":", headers, wrapped lines, all zone words and one test patient.
+- Saad's `make_reader` with reader `n1` on the real module, without editing `n2.yaml`. Its sentence ids must match C06.
+
+## 3. Mappings (for `zones.yaml`, each with a comment)
+
+**Valid pairs (PROVISIONAL, 43)**
+
+| Finding | Zones |
+|---|---|
+| pleural_effusion | RLZ, RCP, LLZ, LCP |
+| pneumothorax | all eight lung zones |
+| consolidation, atelectasis, lung_opacity, pulmonary_oedema, nodule_mass | RUZ, RMZ, RLZ, LUZ, LMZ, LLZ |
+| enlarged_cardiac_silhouette | CS |
+
+**Zone words.** They start from the lists in Saad's N5. The readers differ on "retrocardiac" (R7) and on "lingula", which N5 does not have (R19).
+
+| Meaning | Words |
+|---|---|
+| Upper | upper, apical, apex, apices |
+| Middle | mid, middle, perihilar; lingula and lingular also mean left |
+| Lower | lower, base, bases, basal, basilar; bibasilar and bibasal also mean both sides |
+| Costophrenic | costophrenic, cp angle |
+| Side | right, left; bilateral, bilaterally and both mean both sides |
+
+**ImaGenome regions.** Names come from Table 4 of the public PhysioNet page, which lists 29.
+
+| Region | Zone |
+|---|---|
+| right / left upper lung zone, right / left apical zone | RUZ / LUZ |
+| right / left mid lung zone | RMZ / LMZ |
+| right / left lower lung zone | RLZ / LLZ |
+| right / left costophrenic angle | RCP / LCP |
+| cardiac silhouette | CS |
+| the other 18, including "right lung" and "left lung" | not used, counted |
+
+Whole-lung regions are left out because they would mark every zone of a lung as if it had been named.
+
+**CheXbert conditions.** Names and codes come from its public README and `constants.py`: blank is UNM, positive is POS, negative is NEG, uncertain is UNC.
+
+| Condition | Finding |
+|---|---|
+| Pleural Effusion, Consolidation, Atelectasis, Lung Opacity, Pneumothorax | the same finding |
+| Edema | pulmonary_oedema |
+| Lung Lesion | nodule_mass |
+| Cardiomegaly | enlarged_cardiac_silhouette |
+| Pneumonia | not used: a diagnosis, not one of the 8 findings. Counted when no lung finding is named with it. |
+| No Finding | not used: it would turn silence into NEG |
+| Enlarged Cardiomediastinum, Pleural Other, Fracture, Support Devices | not used: not in the finding list |
+
+## 4. Guardrails
+
+| Must never happen | How the code prevents it | Test |
+|---|---|---|
+| UNM written as NEG | An assertion before every C06 write: a row without a supporting mention must be UNM | A bug injected on purpose makes it fail; all 100 reports are checked |
+| Report text in any output | C06 keeps ids only; error messages name the study and the error type, not the text | Fixture sentences are searched for in C06, tables, logs, errors and run records |
+| Report text sent out | No networking imports in the module or the script; `chexbert` reads local files only | Import check; the full run passes with sockets blocked |
+| Synthetic labels in Saad's input path | The config states `synthetic` or `real`. A synthetic run refuses any path under `data/processed/`. A real run refuses `syn:` and `fx:` ids. | Both refusals |
+| Test patients read | R12, R17 | R12, R17 |
+| Old and new shards mixed | R18 | R18 |
+| Hidden settings | Word lists, mappings and paths live only in config; unknown keys are errors | A config with an unknown key fails |
+| Config unreadable on Windows | Config files are ASCII only, because `load_config` uses the system encoding | Every new config file is read as ASCII |
+
+Every run calls `set_seed` and writes a run record. `contracts/`, `io.py`, `runs.py`, `config.py`, Saad's files, the 100 reports and existing fixtures are not edited.
+
+## 5. Developer-only (to be verified by KVS)
+
+1. Read CheXbert's `LICENSE.pdf` and get the weights. I could not read the licence text. The README offers a separate commercial licence.
+2. Verify the `chexbert` backend on Kaggle, on invented text only: our loader and CheXbert's original code must give identical labels. The text includes the wording cases of R4 and R5, to show where CheXbert differs from our rules. I prepare the steps for Finish.
+3. Confirm the real ImaGenome format and its finding names. The public page confirms opacity, atelectasis, pneumothorax and consolidation, but not the names for the other four.
+4. Run on real reports on the approved machine, after the real C02 and split hash exist. Record throughput, failures and peak memory. The merge holds up to about 9.8 million rows.
+5. Check the real C06: the UNM and NEG counts, and that no output contains report text.
+6. Decide whether the real distribution table may be committed. The GitHub repository is public.
+
+## 6. Assumptions
+
+A1 to A10 are approved.
+
+- **A1.** Without other instructions, `label_sentence` uses the real-run config, so it raises an error until the weights exist. Synthetic runs and tests switch config with one extra public function, `configure(path)`. *Reason: forgetting to switch gives an error, not wrong labels.*
+- **A2.** The script's default config is the synthetic one, as in the first task message.
+- **A3.** In D7, "if the sentence says right" is read as "if the clause says right". Otherwise "Retrocardiac opacity and small right effusion" would put the opacity on the right, against D6.
+- **A4.** "Bilateral" without a level counts as side only, so `zone_inferred=True`.
+- **A5.** UNM rows have `zone_inferred=False`, `source=text` and no sentence ids.
+- **A6.** "Heart size is normal. Cardiac silhouette is unchanged." becomes UNC, because D8 lets UNC beat NEG. I follow the rule and count how often it removes a NEG, so that T1.B2 can decide whether a mention without a judgement should override a clear NEG.
+- **A7.** The wording rules in R4 and R5 are guaranteed for `patterns` only. CheXbert may answer differently, and its answers are not corrected.
+- **A8.** `patterns` is our own code in the style of NegBio. The NegBio package is not installed. Its finding terms start from `finding_terms` in Saad's `n2.yaml`.
+- **A9.** A consolidation does not also set `lung_opacity`. Each finding needs its own mention.
+- **A10.** The distribution table always has 32 rows (8 findings by 4 states), zeros included. A study is counted once in each state it has.
+
+A11 to A13 need approval.
+
+- **A11.** In R16, a blank line directly after a bare header does not end the section. Otherwise "HISTORY:", a blank line and "Pneumothorax." would be read as a finding.
+- **A12.** In R18, the code version is a hash of `reports_n1.py` and `t1b1_labels.py`, because the git version shows any uncommitted change only as "-dirty". The input table hash covers C02 and the ImaGenome table. The report files themselves are not hashed.
+- **A13.** "No new or worsening consolidation" is NEG, like "No new consolidation" (TV).
+
+## 7. Not in this task
+
+Validation against gold labels, metrics, the macro-F1 bar, changes to the finding list, zones from masks, N2 itself, model training, any download, and any run on real data.
+
+## 8. Departures from main3.pdf (for Saad's review at G-P1)
+
+1. The card says "CheXbert run locally per sentence". We label each clause (R11).
+2. The card sends an unlocalised mention to all valid zones. R15 sends some of them to one side only.
+3. The card says to run on all MIMIC reports. Test patients are left out by default (R12). T1.B2 needs gold patients who are in the test split.

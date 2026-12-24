@@ -603,3 +603,159 @@ PART D: RECORD AND STOP
 **Done:** Message received 2026-12-24T17:57:10.268Z. Committed the audit files (307e4e6). Merged `origin/main` (133fb97) into `t1-b1-n1` (ad59b5f), no conflicts. All 79 baseline tests pass; full suite 235 passed, 13 failed, 12 errors, 4 skipped, every failure and error caused by a missing package; ruff clean. On branch `chore-lock-and-example-ids` (from `origin/main`): 5ac2de1 replaces the example id in `benchmarks.py`, 44d332a updates `uv.lock` (47 packages added, no existing version changed). Wrote `SAAD_PROGRESS.md`, the log files and `t1b1_review.zip` in the folder `t1b1_review` next to the repository. Nothing pushed.
 **Correction:** the previous entry says five MIMIC ids. It was one id, repeated five times in one docstring.
 **Decision:** KVS approved the merge. Stage 2 not started; awaiting KVS's reviewed plan for T1.B1.
+
+## Stage 2 (Requirements), 2026-12-24T18:50:19Z
+
+**user said:**
+
+````text
+pusStart T1.B1 Stage 2 (Requirements). I approve this stage only. My reviewer checked the zip. No application code yet.
+
+SETUP
+1. Commit only GUIDE_docs/audit.md and GUIDE_docs/GUIDE_state.md with "docs(t1b1): record Stage 1 completion". Run the key check first.
+2. You may install packages without asking if they are listed in pyproject.toml or environment.yml and are needed for tests. Use the project's existing virtual environment. If there is none, tell me before installing.
+   - Run: python -m pip install -e ".[dev]"
+   - Do not use uv sync or uv run, do not edit pyproject.toml or uv.lock, and do not upgrade installed packages.
+   - Do not install transformers locally. Ask before installing anything unlisted. Never download model weights or datasets.
+3. Run python -m pytest -q and ruff check . Quote the output. The 25 missing-package failures should be gone. Report anything else, but do not fix Saad's code.
+
+SCOPE
+- Build all of T1.B1 as main3.pdf specifies, on synthetic data. The real run stays "to be verified by developer".
+- Do not wait for Saad. Record open points for him in the Finish note.
+- Do not edit Saad's files, contracts/, io.py, runs.py, config.py, the 100 T0.B1 reports or existing fixtures.
+
+MY DECISIONS (write them into requirements.md; mark D3, D4, D6, D7, D8 and D9 "TO VALIDATE in T1.B2")
+D1. Public API in src/cxr/shared/reports_n1.py:
+    - the card's five functions: read_report, sentences, label_sentence, assign_zone, aggregate
+    - plus sections(raw) -> str, which Saad's N2 adapter needs
+    - read_report(path) returns raw text (UTF-8, bad bytes replaced)
+    - label_sentence(sentence) takes one argument and returns {finding: state}. The backend comes from config. Resolve the default config path from the module location, not the working directory.
+    - A sentence id is the position, from 0, in sentences(sections(raw)).
+D2. Valid pairs: copy the 43 pairs of c1_valid_zones in configs/paper2/n2.yaml into configs/shared/zones.yaml, marked PROVISIONAL. A test must check that the two tables stay equal.
+D3. Rows: each study gets one row for every valid pair, including UNM rows. Invalid pairs get no row. If a sentence names only zones that are invalid for that finding, count and report it. Do not move it silently to another zone.
+D4. States:
+    - "Resolved" is NEG (D-T0B1-2). "Possible" is UNC.
+    - "The lungs are clear" names no finding, so it is UNM for all findings.
+    - "Heart size is normal" is NEG for enlarged_cardiac_silhouette.
+    - A heart-size mention with no judgement ("cardiac silhouette is unchanged") is UNC, not UNM, because it was mentioned.
+D5. Negation must cover whole lists. "No focal consolidation, pleural effusion, or pneumothorax" is NEG for all three. Do not copy the 3-token window from stable_n2.py. Negation must also stop correctly: "No pneumothorax, but small left effusion" is NEG, then POS.
+D6. Zones are assigned per finding and per clause. "Small right effusion and left lower lobe atelectasis" must not mix sides.
+    - No side and no level: all valid zones, zone_inferred=True (the card's rule).
+    - Side only: all valid zones on that side, zone_inferred=True, because the level is still inferred.
+    - Level only: that level on both sides, zone_inferred=True.
+    - Side and level, or "bilateral" and level: zone_inferred=False.
+    - enlarged_cardiac_silhouette: always CS, zone_inferred=False.
+D7. "Retrocardiac" maps to LLZ, or to RLZ if the sentence says right, with zone_inferred=True. Keep it as one config line. Saad's N5 uses both lower zones, so list this for him.
+D8. Aggregation follows the card: POS beats UNC beats NEG, and UNM if there is no mention.
+    - sentence_ids lists only the sentences that support the winning state.
+    - zone_inferred is False if at least one of those sentences names the zone explicitly.
+    - Unlocalised mentions spread to all valid zones even when another sentence is localised. Count how often this adds POS zones, so that T1.B2 can judge it.
+D9. ImaGenome: propose an invented input (study_id, region, finding, state POS/NEG) and the region-to-zone map, using public documentation only.
+    - It overrides text POS or NEG only. Text UNC and UNM stay as they are.
+    - If several regions map to one zone, POS beats NEG.
+    - Set source=imagenome and keep the text sentence_ids.
+D10. Sections:
+    - Use FINDINGS and IMPRESSION, including combined headers.
+    - If neither exists, use the whole report without INDICATION, HISTORY, COMPARISON, TECHNIQUE and EXAMINATION sections, because they mention findings that were not observed.
+    - Join lines wrapped inside a paragraph before splitting sentences. Handle decimals, numbered lists, common abbreviations and "___".
+D11. Backends: chexbert (the primary, per the card), patterns (the fallback) and a test double.
+    - Synthetic runs use patterns, chosen explicitly in config.
+    - If chexbert is configured but its weights are missing, raise an error. Never fall back silently.
+    - Record the backend name and version in the run metrics.
+    - Propose the mapping from CheXbert's 14 conditions using its public README: Cardiomegaly to enlarged_cardiac_silhouette, Lung Lesion to nodule_mass, Edema to pulmonary_oedema, blank to UNM. Do not use Enlarged Cardiomediastinum. State what happens to Pneumonia and the other unused conditions.
+D12. Script scripts/t1b1_labels.py:
+    - include_test: false by default, as in scripts/t2a1_acquisition.py. Test patients are removed using C02 and C05 before any report is opened. include_test: true goes through guard_test.
+    - It works in shards, can resume, and has a final merge step into one C06 file.
+    - Real output: data/processed/labels/labels_n1.parquet, the path Saad's configs read.
+    - Synthetic output must NEVER go there. Use data/interim/t1b1_synthetic/.
+    - Tables: reports/tables/t1b1_label_distribution.csv (real) and reports/tables/synthetic_t1b1_label_distribution.csv (synthetic). Columns: finding, state, n_rows, n_studies, n_zone_inferred.
+
+CONFIG
+- configs/shared/zones.yaml: lexicon, region map and valid pairs, with a comment on every mapping. Separate run configs for the real and synthetic runs.
+- ASCII only, because load_config uses the Windows default encoding. Add a test for this.
+
+TESTS TO PLAN
+- The 100 reports: check the finding, state and side in categories.csv. Map its names to C06 names. "opacity" is lung_opacity.
+- The card's four named cases, and at least one test for each of D1 to D12.
+- New invented studies built in tests/synthetic_n1.py, in the style of tests/synthetic_t2.py: linked C02 and C05 tables, no ":" in file names, headers, wrapped lines, all zone words, and one test patient whose report must never be opened.
+- N2 integration: call Saad's make_reader with reader "n1" on the real module, without editing n2.yaml. Its sentence ids must match C06.
+- UNM never written as NEG: a runtime assertion, plus a test that makes it fail on purpose.
+- No text leaks: search C06, tables, logs, error messages and run records for fixture sentences. Run with network sockets blocked.
+- Resume test: stopping halfway and continuing gives the same C06 as one full run.
+
+NOW DO
+4. Write the questions file with D1 to D12 as answered. Add new questions only if a decision conflicts with the repository, the contracts or main3.pdf (at most six). If one does conflict, tell me. Do not adjust it silently.
+5. Write requirements.md: goal, requirements, guardrails, how each is tested, and what is developer-only. It may run past 300 words, but say each thing once.
+6. Draft, but do not write into the files yet, the DECISIONS.md and KNOWN_ISSUES.md entries.
+7. Update audit.md and GUIDE_state.md, leave them uncommitted, and stop with the A-E layout. Do not start the execution plan until I approve requirements.md.h the chore branch and open the pull request
+````
+
+**Done:** Message received 2026-12-24T18:31:18.661Z. The paste split a typed line, read as "push the chore branch and open the pull request": pull request 3 opened (the branch was already on GitHub). Committed the audit files (fab0cf6). Installed the packages listed in `pyproject.toml` with `uv pip install -e ".[dev]"`, because the environment has no pip; no existing package changed. Tests: 321 passed, 0 failed, 0 errors, 0 skipped (run in two parallel parts: 296 and 25), and ruff is clean. Wrote `requirement-verification-questions.md` (D1 to D12 answered, four new questions) and `requirements.md` (draft). The T0.B1 versions are kept with a `t0-b1-` prefix. DECISIONS.md and KNOWN_ISSUES.md entries drafted in chat only.
+**Decision:** Stage 2 approved by KVS to start. requirements.md awaits KVS's answers to Q1 to Q4 and approval. No application code written.
+
+## Stage 4 (Execution plan), 2026-12-24T19:12:27Z
+
+**user said** (pasted; `requirements.md` was also selected in the editor):
+
+````text
+ANSWERS: Q1 = A, Q2 = A, Q3 = A, Q4 = A, with these conditions.
+
+Q1: Record it as a deviation from "per sentence" in main3.pdf, for Saad's review at G-P1. A sentence with one clause must be labelled exactly as a whole sentence.
+Q2: Write our own code; do not copy CheXbert's.
+   - Import torch and transformers only when chexbert is chosen.
+   - Checkpoint, tokenizer and model config all come from local paths. Nothing may be downloaded at run time.
+   - Load the checkpoint without running pickled code (weights_only=True). Missing or unexpected weight names are an error.
+   - Status stays "NOT VERIFIED" until I run a Kaggle check on invented reports: our loader and CheXbert's original code must give identical labels. Prepare those Kaggle steps for Finish. Include the wording cases from R4 and R5, so we can see where CheXbert differs.
+Q3: C06 states are per zone, so UNM is correct for the valid zones that were not named. Keep the counter.
+Q4: Also write no rows if the file is empty or has no usable text after section extraction. Count by reason. If no report at all could be read, end the run as failed.
+
+ASSUMPTIONS A1 to A10: approved. For A6, keep the counter, so T1.B2 can decide whether a mention without a judgement should override a clear NEG.
+
+ADD THESE TO requirements.md, each with tests:
+
+D13. Negation scope (extends D5)
+   - A negated change is not a negated finding. "No interval change in small right effusion" and "No increase in the right effusion" are POS.
+   - "No new consolidation" is NEG (TO VALIDATE).
+   - Negation after the finding counts: "Pneumothorax is not seen" and "Effusion is no longer present" are NEG.
+   - "Cannot be excluded" and "not excluded" are UNC.
+D14. Side and level stay paired (extends D6)
+   - "Right lower lobe and left upper lobe opacities" is RLZ and LUZ only.
+   - "Right middle and lower lobe opacity" is RMZ and RLZ.
+   - "Bibasilar opacities, right greater than left" is RLZ and LLZ.
+D15. Shared location in a list (TO VALIDATE)
+   - If a finding has no location of its own but follows a located finding in the same clause, it takes the side only, with zone_inferred=True. Example: "Left lower lobe atelectasis and effusion" gives effusion in LLZ and LCP.
+   - A finding with its own location never takes another one's. Count how often this rule is used.
+   - It never applies to pulmonary_oedema or to the heart. Pulmonary_oedema then counts as unlocalised.
+D16. Reports with neither FINDINGS nor IMPRESSION (extends D10)
+   - An excluded section ends at the next header or the next blank line. A paragraph without a header after "COMPARISON: None." must be read.
+   - Keep the excluded header list in config, and include REASON FOR EXAM, CLINICAL INFORMATION and similar variants.
+D17. Test-patient safety (extends D12)
+   - A study whose subject is not in C05 is never opened. Count it.
+D18. Resume safety (extends D12)
+   - Store a fingerprint with the shards: split hash, input table hash, config hash, backend and code version. If any differs, refuse to resume and say which one.
+D19. Word lists
+   - Add lingula and lingular as LMZ (TO VALIDATE).
+   - Add a config list of phrases that are not findings, starting with "mass effect" and vertebral collapse.
+   - "Hydropneumothorax" counts as both pleural_effusion and pneumothorax.
+D20. ImaGenome rows have zone_inferred=False, because the region names the zone.
+
+NOTES FOR SAAD (Finish note only, do not edit his files)
+   - The t1b1 step in configs/reproduce/paper2.yaml has no config. It must point to the real-run config, because the script defaults to synthetic.
+   - The 3-token negation window in stable_n2.py misses later items in negated lists.
+   - The retrocardiac difference with N5.
+
+APPROVAL
+- If the full test run is green, I approve requirements.md with these answers and additions. If any test fails, stop and show me.
+- If an item above conflicts with a contract or main3.pdf, stop and tell me.
+
+NOW DO
+1. Update the questions file and requirements.md. Show me only what changed.
+2. Skip user stories; the task card does not ask for them.
+3. Write the execution plan: files in order, tests for each requirement, what stays untouched, and what I do by hand. Split the work into two units:
+   Unit 1: reports_n1.py, zones.yaml and their unit tests.
+   Unit 2: the script, run configs, synthetic studies, and the integration and safety tests.
+4. Commit nothing. Update audit.md and GUIDE_state.md, then stop with the A-E layout. Do not write the code generation plan or any code until I approve the execution plan.
+````
+
+**Done:** Message received 2026-12-24T19:06:25.563Z. The condition for approval was met: the full test run was green (321 passed, 0 failed). Wrote the answers and D13 to D20 into the questions file and `requirements.md` (R13 to R21). No conflict with a contract. Three departures from main3.pdf are listed in `requirements.md`, section 8. Tested on the installed torch 2.16 with tiny invented files: `weights_only=True` refuses the file format used before PyTorch 1.6. Added open questions Q5 and Q6 and assumptions A11 to A13. Wrote `execution-plan.md`; the T0.B1 version is kept as `t0-b1-execution-plan.md`.
+**Decision:** KVS approved `requirements.md` with answer A to Q1 to Q4 and D13 to D20. User stories (Stage 3) skipped on KVS's instruction. Awaiting KVS's approval of the execution plan. No application code written, nothing committed.

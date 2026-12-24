@@ -1,51 +1,104 @@
-# T0.B1 Requirement Verification Questions
+# T1.B1 Requirement Verification Questions
 
-*(Note: Q3 from the prompt—how `write_table` handles `split_hash` for unsplit tables—is already answered by `DECISIONS.md` D-P0-2 and `src/cxr/shared/io.py`: `C01`, `C02`, `C03`, and `C07` have `split_dependent: false`, so `write_table` does not require `split_hash`.)*
+Four-state report reader N1. The T0.B1 version of this file is kept as `t0-b1-requirement-verification-questions.md`.
 
-## Q1. How should CheXmask lung/heart masks be mapped to C07 zones?
-`C07_zones.schema.json` only allows the 9 zone names (`RUZ`, `RMZ`, `RLZ`, `RCP`, `LUZ`, `LMZ`, `LLZ`, `LCP`, `CS`) and never allows raw lung/heart names.
-- A. **(Recommended)** Apply the T2.B1 zone rule to NIH CheXmask lung/heart masks inside `T0.B1` (using a shared helper) so `C07` is populated with valid zones. *Reason: `C07` cannot be populated with valid rows without splitting the lungs into zones.*
-- B. Store raw structure masks outside `C07` (e.g., `data/interim/devkit/`) and defer `C07` to `T2.B1`.
-- C. Store only `CS` (heart) in `C07` and defer lung zones.
-- D. Other (please describe).
+## Part 1. Already answered by KVS (D1 to D12, 25 Dec 2026)
 
-[Answer]:Apply the T2.B1 zone rule to NIH CheXmask lung/heart masks inside `T0.B1` (using a shared helper) so `C07` is populated with valid zones. *Reason: `C07` cannot be populated with valid rows without splitting the lungs into zones.*
+| ID | Topic | Answer in one line |
+|---|---|---|
+| D1 | Public functions | The card's five functions plus `sections(raw)`; `label_sentence` takes one argument; a sentence id is a position from 0 |
+| D2 | Valid pairs (G1) | The 43 pairs of `c1_valid_zones`, PROVISIONAL, kept equal by a test |
+| D3 | Rows | One row per study and valid pair, including UNM; invalid pairs get no row and are counted |
+| D4 | States (G2, G3) | Resolved is NEG, possible is UNC, clear lungs are UNM, normal heart size is NEG, heart size without a judgement is UNC |
+| D5 | Negation | Covers whole lists and stops at "but" |
+| D6 | Zones (G5) | Per finding and per clause; `zone_inferred` is False only when side and level are both given, or for CS |
+| D7 | Retrocardiac | LLZ, or RLZ if right, with `zone_inferred=True` |
+| D8 | Aggregation (G5) | POS beats UNC beats NEG; unlocalised mentions still spread, and are counted |
+| D9 | ImaGenome (G4) | Invented input; overrides text POS and NEG only |
+| D10 | Sections (G8) | FINDINGS and IMPRESSION; otherwise the whole report without history-type sections |
+| D11 | Backends (G2) | `chexbert`, `patterns` and a test double; never a silent fallback |
+| D12 | Script (G7, G9) | `scripts/t1b1_labels.py`, test patients left out by default, shards, resume, merge |
 
-## Q2. How should we handle TAIX-Ray not being covered by CheXmask?
-- A. **(Recommended)** Keep `C07` NIH-only for `T0.B1` and record the gap in `KNOWN_ISSUES.md`. *Reason: CheXmask v1.0.0 only provides masks for ChestX-ray14, not TAIX-Ray.*
-- B. Generate placeholder/empty `C07` rows for TAIX-Ray.
-- C. Defer `C07` completely until a segmentation model is available.
-- D. Other (please describe).
+G6 (sentence ids) is answered by the C06 contract: a list of integers.
 
-[Answer]:Keep `C07` NIH-only for `T0.B1` and record the gap in `KNOWN_ISSUES.md`. *Reason: CheXmask v1.0.0 only provides masks for ChestX-ray14, not TAIX-Ray.*
+D13 to D20 were added by KVS on 25 Dec 2026 with the answers below. They are written out once, in requirements.md, as R13 to R20.
 
-## Q3. How should missing fields and un-downloaded image metadata be stored in C01–C03?
-(NIH has no `study_id`, `posture`, `study_date`, `study_time`; TAIX-Ray may lack `view`; full-metadata tables may include rows whose images are not downloaded.)
-- A. **(Recommended)** Use deterministic synthetic `study_id` for NIH (e.g., `nih:<patient_id>_fu<follow_up_idx>`), `"unknown"` for missing `posture`/`view` (never assuming AP), `null` for missing dates/times, and `0` / `""` (or `null` if nullable) for `rows`/`cols`/`path` on non-downloaded images. *Reason: Keeps `C01`–`C03` schema-valid without inventing clinical values.*
-- B. Drop non-downloaded images from `C01`–`C03` completely (only write subset tables).
-- C. Require image headers to be read for all rows before writing `C01`.
-- D. Other (please describe).
+## Part 2. Questions
 
-[Answer]:Use option A, following the actual schema's data types and nullable rules. Never invent missing clinical information.
+Q1 to Q4 came from conflicts between a decision and the repository, a contract or main3.pdf. Q5 and Q6 came up while adding D13 to D20 and are still open.
 
-## Q4. How should the 2,000-image NIH and 2,000-image TAIX-Ray subsets be sampled?
-- A. **(Recommended)** Seeded sampling of whole patients (via `cxr.utils.set_seed` and config seed) up to 2,000 images, while keeping full-metadata tables separately. *Reason: Whole-patient sampling preserves longitudinal pairs within each patient and is reproducible.*
-- B. Seeded random sampling of individual images up to 2,000 images.
-- C. Take the first 2,000 rows in file order.
-- D. Other (please describe).
+### Q1. Does the labeller read whole sentences or clauses?
 
-[Answer]:Use seeded, reproducible sampling of whole patients, up to 2,000 images per dataset. Keep full metadata tables separately and record the sampling seed.
+**Conflict:** main3.pdf says "CheXbert run locally per sentence". D6 assigns zones per clause. In "Small right effusion, no left effusion", a sentence-level labeller can give only one state for effusion, so one side would be wrong.
 
-## Q5. Where should the real-data subsetting and script execution run?
-- A. **(Recommended)** Run subset selection and image fetching on Kaggle (where NIH/TAIX-Ray can be accessed without filling local disk), then keep a local copy of the 2,000-image subsets and processed tables. *Reason: Respects the ~20 GB local disk limit while keeping the same config-driven script.*
-- B. Run everything locally on the laptop.
-- C. Run metadata conversion locally and image subsetting on Kaggle.
-- D. Other (please describe).
+- A. **(Recommended)** Label each clause. `label_sentence` still accepts a full sentence and merges its clauses (POS beats UNC beats NEG). *Reason: states and zones then come from the same piece of text, and Saad's N2 already calls `label_sentence` on clauses.*
+- B. Label the whole sentence, as the card says, and use clauses only for zones.
+- C. `patterns` labels clauses; `chexbert` labels whole sentences.
+- D. Label the sentence, and label its clauses only when they name the same finding more than once.
+- Other (please describe).
 
-[Answer]:Use option C. Perform metadata conversion locally and image subsetting on Kaggle, provided dataset availability and storage are verified first. Keep final subsets and processed tables locally.
+Cost of A: CheXbert's README describes whole reports as input, so clauses are further from what it was made for. T1.B2 would measure this.
 
-## Assumptions
-1. `tests/fixtures/` already contains `C01`–`C13` parquets; we will not overwrite existing fixture files, and will add 100 synthetic reports under `tests/fixtures/reports/`.
-2. The classroom-only checks (`uv run check.py`, chat-page route test) do not apply to this repository; `pytest` / `make test` will be used instead.
-3. No application code or branch creation (`t0-b1-devkit`) will happen until requirements, execution plan, and code generation plan are approved.
+[Answer]: A. Recorded as a departure from main3.pdf, for Saad's review at G-P1. A sentence with one clause must be labelled exactly as a whole sentence.
 
+### Q2. How should the `chexbert` backend run the model?
+
+**Conflict:** CheXbert's `requirements.txt` pins torch 1.4.0 and transformers 2.5.1. Our `environment.yml` has Python 3.11 and `pytorch>=2.3`. CheXbert's own code and our environment cannot share those versions.
+
+- A. **(Recommended)** Write our own small loader that uses our torch and transformers, imported only when `chexbert` is chosen. *Reason: one environment, and no report text is written to temporary files.* I can test it here only with a fake model. You would try the real weights on Kaggle with invented reports, after checking the licence.
+- B. Run CheXbert's own `label.py` in a separate environment. It reads and writes CSV files that contain report text, so those files must stay on the approved machine and be deleted afterwards.
+- C. Build only the interface and the missing-weights error now. Add the loader when you have the weights and the licence.
+- D. Put CheXbert's old versions into our environment. This would break the pinned setup.
+- Other (please describe).
+
+[Answer]: A. Our own code, not a copy. torch and transformers are imported only for `chexbert`. All files are local. `weights_only=True`. A missing or unexpected weight name is an error. NOT VERIFIED until our loader and CheXbert's original code give identical labels on Kaggle.
+
+### Q3. What if a report names a finding only in zones that are not valid for it?
+
+**Conflict:** main3.pdf says "UNM if no mention". With D3, "right apical effusion" gives no valid zone, so every effusion row of that study becomes UNM although effusion **was** mentioned.
+
+- A. **(Recommended)** Keep D3: the rows are UNM, and the run reports how many studies and findings are affected. *Reason: it is the choice you made, it never invents a location, and the count shows whether it matters.*
+- B. Write UNC in all valid zones with `zone_inferred=True`, meaning "mentioned, place unclear".
+- C. Give the mention's state to all valid zones with `zone_inferred=True`.
+- D. Write no rows for that finding in that study. Saad's code reads a missing row as UNM, so the effect there is the same as A.
+- Other (please describe).
+
+[Answer]: A. States are per zone, so UNM is correct for the valid zones that were not named. Keep the counter.
+
+### Q4. What about a study with no readable report?
+
+**Conflict:** D3 gives "each study" one row per valid pair. In C02, `report_path` can be null, and a file can be missing. UNM means "the report does not mention it", which is not true when there is no report.
+
+- A. **(Recommended)** Write no rows for that study and count it by reason (no path, file missing, unreadable). *Reason: C06 then only holds statements about reports that were read.*
+- B. Write UNM rows for every valid pair.
+- C. Stop the run at the first unreadable report.
+- D. Skip studies without a path, but stop if a path is given and the file is missing.
+- Other (please describe).
+
+[Answer]: A. Also no rows for an empty file or no usable text after section extraction. Count by reason. If no report could be read, the run ends as failed.
+
+### Q5. What if the shared location comes after the list?
+
+**Gap:** D15 covers a finding that *follows* a located one. In "Atelectasis and effusion at the left base", the location comes last. Atelectasis has no location of its own and follows nothing, so it would be POS in all six of its zones, including the right lung.
+
+- A. **(Recommended)** Use D15 in both directions: atelectasis takes the side only (LUZ, LMZ, LLZ) with `zone_inferred=True`. *Reason: the same caution as D15, and it keeps the finding out of the wrong lung.*
+- B. Give the earlier finding the full location: atelectasis in LLZ with `zone_inferred=False`.
+- C. Leave it unlocalised: all six zones, `zone_inferred=True`, counted.
+- Other (please describe).
+
+[Answer]:
+
+### Q6. What if safe loading refuses the official CheXbert file?
+
+**Fact:** with our installed torch 2.16, `weights_only=True` refuses files in the format used before PyTorch 1.6. I tested this with a tiny invented file. CheXbert was built with torch 1.4.0, so its file probably has that format. I cannot check without the file.
+
+- A. **(Recommended)** If it is refused, convert it once on Kaggle: load it there, save only the weights in the new format, and record the SHA-256 of both files. Our loader then reads only the converted file, still with `weights_only=True`. *Reason: this runs the file's pickled code once, where there is no patient data, and the comparison with CheXbert's original code has to load that file there anyway.*
+- B. Allow `weights_only=False` in our loader. The pickled code would then run on the machine that holds the real reports.
+- C. Stop using `chexbert` if the file is refused, and choose `patterns` explicitly for the real run.
+- Other (please describe).
+
+[Answer]:
+
+## Part 3. Assumptions
+
+They are listed once, in requirements.md, section 6.
