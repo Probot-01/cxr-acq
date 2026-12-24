@@ -1,6 +1,6 @@
 # T1.B1 Code Generation Plan: Four-State Report Reader N1
 
-Status: DRAFT, waiting for KVS's approval. No application code is written before that.
+Status: APPROVED by KVS on 25 Dec 2026, with the change to A14. Unit 1 is being built; Unit 2 needs a new approval.
 Requirements R1 to R30 and assumptions A1 to A17 are in `../../discover/requirements/requirements.md`. The file list is in `../../discover/plans/execution-plan.md`.
 
 **How each step works:** write the tests and see them fail, write the code, run only the tests named in the step, then tick the box. After two failed fixes I stop and look for the cause again. If a step needs a decision that is not in the requirements, I stop and ask.
@@ -27,39 +27,39 @@ In `scripts/t1b1_labels.py`: `main(config)`, as in `scripts/t2a1_acquisition.py`
 
 ## 2. Unit 1: the reader
 
-- [ ] **1.1 Settings and word lists** (R2, R11, A1; guardrail "Config")
+- [x] **1.1 Settings and word lists** (R2, R11, A1; guardrail "Config")
   - Tests: 43 pairs equal `n2.yaml`; an unknown key fails; files are ASCII; every mapping has a comment; the default config is found from another folder.
   - Code: `zones.yaml`; the `settings` block of `n1.yaml` and `n1_synthetic.yaml`; `configure`.
-- [ ] **1.2 Invented MIMIC-layout reports** (R23)
+- [x] **1.2 Invented MIMIC-layout reports** (R23)
   - Tests: at least 20 reports; each listed layout feature occurs in at least one of them.
   - Code: first part of `tests/synthetic_n1.py`. The layout comes from the public parser. All text is invented.
-- [ ] **1.3 Reading and sections** (R1, R10, R16, R22, R23, A11, A14, A15)
-  - Tests: bad bytes; every listed header; combined headers; empty exam title; the five sections that are not read; text after "COMPARISON: None."; bare header; unlisted header; both line endings.
+- [x] **1.3 Reading and sections** (R1, R10, R16, R22, R23, A11, A14, A15)
+  - Tests: bad bytes; every listed header; combined headers; empty exam title; the five sections that are not read; text after "COMPARISON: None."; bare header; every sub-heading; unlisted header, counted; both line endings.
   - Code: `read_report`, `sections`.
-- [ ] **1.4 Sentences** (R1, R10)
+- [x] **1.4 Sentences** (R1, R10)
   - Tests: decimals, numbered lists, abbreviations, "___", wrapped lines; ids count from 0.
   - Code: `sentences`.
-- [ ] **1.5 Clauses and wording** (R4, R5, R13, R19, R25, A8, A9, A13)
+- [x] **1.5 Clauses and wording** (R4, R5, R13, R19, R25, A8, A9, A13)
   - Tests: every quoted sentence in these requirements, and the card's four cases.
   - Code: clause splitting and the `patterns` backend.
-- [ ] **1.6 `label_sentence`, backend choice and cache** (R1, R11, R26, A1, A7)
+- [x] **1.6 `label_sentence`, backend choice and cache** (R1, R11, R26, A1, A7)
   - Tests: a one-clause sentence reaches the backend unchanged and once; clauses merge as POS, UNC, NEG; missing weights raise; same results with and without the cache; the cache limit.
   - Code: `label_sentence`, the backend switch, the test double, the cache.
-- [ ] **1.7 Zones** (R6, R7, R14, R15, R19, R24, A3, A4, A17)
+- [x] **1.7 Zones** (R6, R7, R14, R15, R19, R24, A3, A4, A17)
   - Tests: every side and level combination; the quoted sentences with exact zones; each location word that sets no zone; both directions of the shared side; a finding without a word of ours.
   - Code: `assign_zone`.
-- [ ] **1.8 Aggregation and ImaGenome** (R3, R8, R9, R20, A5, A6; guardrail "UNM never written as NEG")
+- [x] **1.8 Aggregation and ImaGenome** (R3, R8, R9, R20, A5, A6; guardrail "UNM never written as NEG")
   - Tests: every pair of states; sentence ids; the flag; each counter; override by text state; unmapped region; 43 rows; the UNM check fails on a bug injected on purpose.
   - Code: `aggregate` and the check.
-- [ ] **1.9 The 100 T0.B1 reports** (R1 to R8)
+- [x] **1.9 The 100 T0.B1 reports** (R1 to R8)
   - Test: finding, state and side for all 100 against `categories.csv`.
   - Code: none planned. If a report fails, I fix the rule, never the report.
-- [ ] **1.10 CheXbert loader** (R11, R21)
+- [x] **1.10 CheXbert loader** (R11, R21)
   - Tests: `patterns` imports neither torch nor transformers; a tiny invented checkpoint loads; code inside, a missing name, an extra name and the old file format are each refused; the condition map on a fake output; no socket opened; status NOT VERIFIED.
   - Code: the loader. I write it from the weight names and steps seen in CheXbert's public code, without copying it. transformers is replaced by a stand-in, because it is not installed here.
-- [ ] **1.11 Close Unit 1**
+- [x] **1.11 Close Unit 1**
   - Run both new test files, ruff, and the full suite in parallel parts. Show the real output and every word list. **Stop.**
-- [ ] **1.12 KVS [LOCAL PC]:** review `zones.yaml` and the results, then approve Unit 2.
+- [x] **1.12 KVS [LOCAL PC]:** review `zones.yaml` and the results, then approve Unit 2.
 
 ## 3. Unit 2: the script and the safety tests
 

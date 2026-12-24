@@ -1,0 +1,14 @@
+# T1.B1 report reader N1: REAL run (approved machine only). ASCII only: load_config uses the system encoding.
+# Unit 1 holds the settings block; the script's keys are added in Unit 2.
+settings:
+  backend: chexbert                                    # chexbert | patterns | double; never falls back to another one
+  zones_file: configs/shared/zones.yaml                # word lists and mappings
+  cache_size: 50000                                    # clauses kept in memory by label_sentence (M5)
+  chexbert:
+    checkpoint: models/chexbert/chexbert_weights.pt    # local file, loaded with weights_only=True
+    bert_dir: models/chexbert/bert-base-uncased        # local folder with config.json and vocab.txt
+    status: NOT VERIFIED                               # until our loader and CheXbert's own code agree (Kaggle check)
+    sha256_original: null                              # KVS: fill in after the download
+    sha256_converted: null                             # KVS: fill in if the file was converted on Kaggle (Q6)
+    batch_size: 32                                     # clauses per forward pass
+    max_tokens: 512                                    # longer texts are cut, as in CheXbert

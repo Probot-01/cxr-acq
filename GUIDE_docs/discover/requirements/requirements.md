@@ -1,6 +1,6 @@
 # T1.B1 Requirements: Four-State Report Reader N1
 
-Status: APPROVED by KVS on 25 Dec 2026, with answer A to Q1 to Q6, assumptions A1 to A13, and the additions D13 to D20 and M1 to M9. Not approved yet: assumptions A14 to A17, which came up while adding M1 to M9.
+Status: APPROVED by KVS on 25 Dec 2026, with answer A to Q1 to Q6, assumptions A1 to A17, and the additions D13 to D20 and M1 to M9. KVS changed A14: known sub-headings do not end a section. After the review of Unit 1 (25 Dec 2026) KVS added R31 to R38 and approved the open choices.
 The T0.B1 version of this file is kept as `t0-b1-requirements.md`.
 
 ## 1. Goal
@@ -35,7 +35,7 @@ Read a chest X-ray report and write, for each finding and zone, one of four stat
 | R20 (D20) | A row changed by ImaGenome has `zone_inferred=False`, because the region names the zone. | The flag before and after the override |
 | R21 (Q2) | The `chexbert` loader is our own code. It imports torch and transformers only when chosen, and takes checkpoint, tokenizer and model config from local paths, so nothing is downloaded. It loads with `weights_only=True`, and a missing or unexpected weight name is an error. Its status is **NOT VERIFIED**, also in the run metrics, until the check in section 5, item 2 passes. The real config records the SHA-256 of the original and the converted checkpoint (Q6). | Using `patterns` imports neither library; a tiny invented checkpoint loads; one with code inside, a missing name and an extra name are each refused; no socket is opened |
 | R22 (M1) | Header names follow the public MIMIC-CXR section parser (MIT licence, credited in `zones.yaml`). Its code and its table of study ids are not copied. FINDINGS also covers its misspellings and exam titles such as "CHEST, TWO VIEWS", "PA AND LATERAL CHEST" and "PORTABLE CHEST". IMPRESSION also covers CONCLUSION, combined headers and its misspellings. An exam title with no text under it is ignored. WET READ, ADDENDUM, NOTIFICATION, RECOMMENDATIONS and COMMENT are not read, and reports that have them are counted. This extends R10 and R16. | Every listed header; an empty exam title; a finding named only in WET READ stays UNM; the counter |
-| R23 (M2) | Layout: lines may start with a space, a line holding only spaces is blank, and Windows and Linux line endings both work. "FINAL REPORT" and "___" in place of names, dates and ages are handled. | At least 20 invented reports with this layout; the same report with both line endings gives the same result |
+| R23 (M2) | Layout: lines may start with a space, a line holding only spaces is blank, and Windows and Linux line endings both work. "FINAL REPORT" and "___" in place of names, dates and ages are handled. Sub-headings follow A14. | At least 20 invented reports with this layout; the same report with both line endings gives the same result |
 | R24 (M3) | A config list holds location words that do not describe a finding and so never set a zone: "mid SVC", "lower SVC", "right IJ", "right PICC", "right atrium", "upper abdomen", "thoracic spine", "status post right upper lobectomy". | One test per phrase; "Right PICC tip in the lower SVC without pneumothorax" is NEG for pneumothorax, unlocalised |
 | R25 (M4) | Requests are not findings: "Recommend CT to exclude nodule" and "to assess for effusion" are UNC (TV). "Previously seen right effusion has resolved" is NEG on the right. | The three quoted phrases |
 | R26 (M5) | Each unique clause is labelled once per shard and the result is reused. `label_sentence` keeps a limited cache in memory. Clause text is never written to disk. | Same results with and without the cache; the backend is called once per unique clause; the cache stays within its limit |
@@ -43,6 +43,14 @@ Read a chest X-ray report and write, for each finding and zone, one of four stat
 | R28 (M7) | `pilot_studies` in the real config runs a seeded sample from the fit split only, into its own folder, never to `labels_n1.parquet`. It prints counts only: reports per section type, "no rows" by reason, states per finding, every counter, reports per second. It lists study ids for KVS to read by hand. | Only fit studies are opened; the same seed gives the same sample; the final path is refused; no report text in the output |
 | R29 (M8) | Dataset name and version are in the real config, the fingerprint (R18) and the run record. | A real config without them fails; both appear in the run record |
 | R30 (M9) | Real tables and registry rows are not committed until KVS and Saad decide, because the GitHub repository is public. | No automated test. At Finish I list every file to be committed. |
+| R31 (F1, TV) | A part without its own finding word takes the finding of the part before it, with its own state and side, and never changes that part. The finding word is added to the clause in memory, so both backends can read it (D-T1B1-1). | "Small right effusion, none on the left" is POS right, NEG left; the test double receives "no effusion on the left." |
+| R32 (F2) | "Large", "enlarged", "dilated" or "normal" counts for the heart only if it describes the heart. | "Heart size is unchanged, with a large right effusion" is UNC for the heart |
+| R33 (F3) | A normal statement about one lung, or a statement about another structure, does not give its side to a finding. | "Small left effusion with clear right lung" is left only |
+| R34 (F4, TV) | A finding directly before "versus", "vs" or "or" is UNC, also if the other option is not one of the 8 findings. | "Right base atelectasis vs infection" is UNC |
+| R35 (F5) | Finding names used as headings are sub-headings, and count only if the text behind them speaks about that finding. RIGHT LUNG and LEFT LUNG are sub-headings that give the side to every sentence under them. This is the only exception to "a heading never sets a zone". After an unlisted heading, a known sub-heading continues the section. | "PNEUMOTHORAX: None." is NEG; "PNEUMOTHORAX: The lungs are clear." is UNM; one report with four headings |
+| R36 (F6) | A FINDINGS or IMPRESSION header without text counts as absent. If neither has text, R16 applies. | Empty headers in three combinations |
+| R37 (F7, TV) | "Interval clearing of" a finding is UNC. "Partial clearing" and "is clearing" are POS. "If any" and "if present" are UNC. "Infiltrate" counts as `lung_opacity`. | One test per phrase |
+| R38 (F8) | Mirror test: swapping left and right in the text swaps the zones. Exception: retrocardiac without a side. Added-text test: adding "Right lung clear", "No fracture" or a heart statement changes no other finding. | More than 1,000 invented sentences, as a new sentence and after a comma |
 
 **Outputs**
 
@@ -147,9 +155,7 @@ A1 to A13 are approved.
 - **A12.** In R18, the code version is a hash of `reports_n1.py` and `t1b1_labels.py`, because the git version shows any uncommitted change only as "-dirty". The input table hash covers C02 and the ImaGenome table. The report files themselves are not hashed.
 - **A13.** "No new or worsening consolidation" is NEG, like "No new consolidation" (TV).
 
-A14 to A17 need approval.
-
-- **A14.** An upper-case header that is in no list ends the section before it. Its text is read only in a report without FINDINGS and IMPRESSION, and such headers are counted. Excluded names are checked before exam titles, so "INDICATION FOR CHEST RADIOGRAPH" is not read.
+- **A14.** Known sub-headings inside FINDINGS or IMPRESSION, such as LUNGS, PLEURA, HEART and BONES, do not end the section. Their text is read and the heading word is kept with it. The list is in `zones.yaml`. A heading alone is not a finding, and it never sets a zone: "PLEURA: Normal." is UNM for effusion, and "HEART: Normal." is NEG for the heart. Any other upper-case header that is in no list ends the section before it. Its text is read only in a report without FINDINGS and IMPRESSION. These headers are counted, so the pilot shows whether the list is too short. Finding names and RIGHT LUNG or LEFT LUNG follow R35. Excluded names are checked before exam titles, so "INDICATION FOR CHEST RADIOGRAPH" is not read.
 - **A15.** The public parser files the misspelling "NDICATION" under IMPRESSION. That looks like a mistake for INDICATION, so we do not read it.
 - **A16.** The real config starts with `pilot_studies: 200`, so the first real run is always a pilot. KVS sets it to 0 for the full run. The study ids go to a file in the pilot folder, `data/interim/t1b1_pilot/`, and never to the screen, the run record or git.
 - **A17.** CheXbert can report a finding that our word list does not see, for example effusion from "blunting of the left costophrenic angle". The finding then takes the clause's location if there is exactly one. Otherwise it counts as unlocalised. Each case is counted (TV).
@@ -167,4 +173,5 @@ KVS relayed Saad's approvals on 25 Dec 2026. The entries are in `DECISIONS.md`.
 | The card says "CheXbert run locally per sentence". We label each clause (R11). | D-T1B1-1 | Approved |
 | The card says to run on all MIMIC reports. Test patients are left out until G-P4 (R12). T1.B2 needs gold patients who are in the test split; how is still open. | D-T1B1-2 | Approved |
 | The card sends an unlocalised mention to all valid zones. R15 sends some of them to one side only. | D-T1B1-3 | Approved, except the backward direction, which Saad has not seen |
+| CheXpert's phrase list puts "airspace disease" under lung opacity; we keep it as consolidation, as in `n2.yaml`, so patterns and CheXbert may disagree (TV). "Infiltrate" is `lung_opacity` here but is missing in N2's `finding_terms`. | None yet | Not seen yet |
 | The card names only FINDINGS and IMPRESSION. We also read CONCLUSION and the text under exam titles (R22). | None yet | Not seen yet |

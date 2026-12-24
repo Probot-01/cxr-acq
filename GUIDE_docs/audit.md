@@ -866,3 +866,136 @@ PART C: NEXT STAGE
 **Done:** Message received 2026-12-24T19:45:36.060Z. Part A: committed the GUIDE documents (2d34533). Pull request 3 had been merged, so `origin/main` was 1db9322. On `docs-n1-decisions` (from `origin/main`): added D-T1B1-1 to D-T1B1-3 to `DECISIONS.md`, and sections 11 and 12 to KVS's existing `CLAUDE.md`, whose 129 lines are kept (064c86b). Merged into `t1-b1-n1` (316e568), no conflicts. Not pushed. Part B: M1 to M9 are R22 to R30 in `requirements.md` and in the execution plan. No conflict with a contract. New assumptions A14 to A17. Part C: wrote `GUIDE_docs/build/plans/t1-b1-code-gen-plan.md`.
 **Not as asked:** the tree was not fully clean after the first commit. `.gitignore` had an edit that Claude did not make (the `CLAUDE.md` line removed), and `CLAUDE.md` was untracked. The `.gitignore` edit is still uncommitted. `CLAUDE.md` has 160 lines, not under 70, because all existing content was kept.
 **Decision:** KVS approved the execution plan with changes, A11 to A13, and answer A to Q5 and Q6. KVS relayed Saad's approval of D-T1B1-1 to D-T1B1-3. Awaiting KVS's approval of the code generation plan and A14 to A17. No application code written.
+
+## Stage 6 (Code and test run, Unit 1), 2026-12-24T21:03:07Z
+
+**user said** (pasted; `t1-b1-code-gen-plan.md` was open in the editor):
+
+````text
+I approve the code generation plan, A15, A16 and A17, and A14 with the change in Part B. Do Part A, then Unit 1.
+
+PART A: CLAUDE.md AND .gitignore
+CLAUDE.md stays shared and public, with all its current content. Saad and I will both follow it. Do not move anything to CLAUDE.local.md.
+1. On t1-b1-n1, run the key check and commit only the changed GUIDE_docs files: "docs(t1b1): MIMIC requirements and code generation plan".
+2. git switch docs-n1-decisions. The .gitignore edit should carry over. If git refuses, stop and tell me. Do not stash.
+3. Check CLAUDE.md before it goes public. Tell me if it holds local paths, email addresses, keys or anything personal. If it does, stop.
+4. Add this short section to CLAUDE.md:
+   ## Two developers, separate GUIDE records
+   - KVS uses GUIDE_docs/ as it is now. Saad uses GUIDE_docs/saad/ with the same layout, including his own GUIDE_state.md and audit.md.
+   - First find out who is working: ask, or use git config user.name.
+   - Never resume, edit or approve the other developer's task or records.
+   - Where this file says "the user", it means the developer running the session.
+5. Show the .gitignore diff. It must only remove the CLAUDE.md line. Stage .gitignore and CLAUDE.md, run the key check, and commit: "docs: share CLAUDE.md with both developers"
+6. git fetch origin. Show git log --oneline origin/main..HEAD and git diff --stat origin/main. Only CLAUDE.md, DECISIONS.md and .gitignore may appear.
+   I will push this myself with: git push origin docs-n1-decisions:main
+   Tell me if main has moved, because the push would then be rejected. Do not push.
+7. git switch t1-b1-n1 and merge docs-n1-decisions with a merge commit. On any conflict: git merge --abort, stop, explain, and wait for my yes.
+Then continue with Part B. Do not wait for my push.
+
+PART B: CHANGE TO A14
+- Known sub-headings inside FINDINGS or IMPRESSION do not end the section. Their text is read, and the heading word is kept with it.
+- Put the list in zones.yaml: LUNGS, LUNGS AND PLEURA, PLEURA, PLEURAL SPACES, HEART, CARDIAC, CARDIOMEDIASTINAL SILHOUETTE, MEDIASTINUM, HILA, BONES, OSSEOUS STRUCTURES, SOFT TISSUES, UPPER ABDOMEN, LINES AND TUBES, SUPPORT DEVICES, and close variants.
+- A heading alone is not a finding. "PLEURA: Normal." is UNM for effusion. "HEART: Normal." is NEG for enlarged_cardiac_silhouette.
+- A heading never sets a zone.
+- Any other unlisted upper-case header still ends the section. Count these cases, so the pilot shows whether the list is too short.
+- Add tests with invented reports in step 1.3, and update requirements.md.
+
+PART C: BUILD UNIT 1 (steps 1.1 to 1.11)
+- Follow the plan: failing tests first, then code, then tick the box.
+- I will test the finished reader with invented sentences that you have not seen. So write general rules, and never special-case the quoted examples.
+- If two requirements disagree on a sentence, stop and show me that sentence.
+- Do not start Unit 2. Do not commit Unit 1 code yet.
+- Update audit.md and GUIDE_state.md, then stop after step 1.11 with the A-E layout. Include:
+  * the first failing run and the final passing run (real output)
+  * the full suite and ruff results
+  * the complete zones.yaml
+  * results for the 100 T0.B1 reports, with any mismatch
+  * every case where you had to choose something the requirements do not say
+````
+
+**Done:** Message received 2026-12-24T20:27:36.431Z. Part A: committed the GUIDE documents (ccd70de) on `t1-b1-n1`. `CLAUDE.md` held no local paths, email addresses, keys or personal details. Added the section "Two developers, separate GUIDE records"; the `.gitignore` diff only removes the `CLAUDE.md` line; both committed on `docs-n1-decisions` (3fc0e78). `origin/main` had not moved (1db9322). Merged into `t1-b1-n1` (bc9baad), no conflicts. Not pushed. Part B: A14 and R23 changed in `requirements.md`, `execution-plan.md` and step 1.3 of the plan. Part C: Unit 1 built, steps 1.1 to 1.11. New files: `configs/shared/zones.yaml`, `configs/shared/n1.yaml`, `configs/shared/n1_synthetic.yaml`, `src/cxr/shared/reports_n1.py`, `tests/synthetic_n1.py`, `tests/unit/test_reports_n1.py`, `tests/unit/test_reports_n1_chexbert.py`.
+**Test results:** first run failed as intended (`ModuleNotFoundError: No module named 'cxr.shared.reports_n1'`). Full suite at the end, in two parallel parts: 913 passed (888 and 25), 0 failed, 0 errors, 0 skipped. Ruff clean. The 100 T0.B1 reports: 100 match in finding, state and side.
+**Not verified:** CheXbert was not loaded; its loader was tested with a stand-in for transformers and a tiny invented checkpoint. Accuracy on real reports is not known (T1.B2).
+**Decision:** KVS approved the code generation plan, A15 to A17, and A14 with a change. Unit 1 is not committed. Awaiting KVS's review of `zones.yaml` and the results before Unit 2.
+
+## Stage 6 (Code and test run, review of Unit 1), 2026-12-24T22:05:39Z
+
+**user said** (pasted, with all 1214 lines of `reports_n1.py` selected in the editor):
+
+````text
+My reviewer tested the reader on 67 unseen sentences: 62 correct. Fix the problems below, then commit Unit 1 and continue with Unit 2.
+
+ANSWERS
+- infiltrate, infiltrates and infiltration count as lung_opacity (as in CheXpert's public phrase list). Note for Saad's N2 list.
+- "if any" and "if present" are UNC.
+- Choices 1 to 17 are approved, except 5 (now UNC), 13 (see F6) and 14 (see F5).
+- "airspace disease" stays consolidation, as in n2.yaml. CheXpert's list puts it under lung opacity, so patterns and CheXbert may disagree. Mark it TO VALIDATE.
+
+PART A: FIXES. Write failing tests first. Use general rules, not special cases for these sentences.
+
+F1. A part without its own finding word ("none on the left", "small on the right")
+    It takes the finding from the part before it, with its own state and side. It must never change the state of the other part.
+    - "Small right pleural effusion, none on the left." right POS, left NEG
+    - "Small right effusion with none on the left." the same
+    - "Effusions: small right, none left." the same
+    - "No effusion on the left, small on the right." left NEG, right POS
+    - "No effusion on the left, but on the right." the same
+    - "The right effusion has decreased while the left has increased." both POS
+    - "Pneumothorax: none." stays NEG on both sides
+    It must work with both backends. If chexbert needs the finding word added to the clause, do that in memory only, and record it with D-T1B1-1.
+
+F2. A judgement must belong to the heart
+    "Large", "enlarged" or "dilated" that describes another noun says nothing about the heart.
+    - "Heart size is unchanged, with a large right effusion." heart UNC
+    - "Heart size is difficult to assess given the large left effusion." heart UNC
+    - "Cardiac silhouette is obscured by large left effusion." heart UNC
+    - "Cardiac silhouette is stable, enlarged pulmonary arteries." heart UNC
+    - "Heart is obscured by a large left effusion." heart UNM
+
+F3. A normal statement about one lung must not give its side to a finding
+    - "Small left pneumothorax, right lung clear." left only
+    - "Small left effusion with clear right lung." left only
+    - "Left effusion and clear right lung." left only
+    - "Moderate right effusion, left lung is well aerated." right only
+    - "Left basilar opacity, right lung clear." LLZ only
+    - "Right lower lobe consolidation, left lung clear." RLZ only
+
+F4. "Versus" or "vs" with a diagnosis outside our list
+    - "Left lower lobe opacity, atelectasis versus pneumonia." atelectasis UNC, opacity POS
+    - "Right base atelectasis vs infection." atelectasis UNC
+
+F5. Headings inside FINDINGS or IMPRESSION (changes choice 14)
+    - Finding names used as headings are sub-headings: PNEUMOTHORAX, PLEURAL EFFUSION, EFFUSION, CONSOLIDATION and so on. Their text is read. "PNEUMOTHORAX: None." is NEG.
+    - RIGHT LUNG and LEFT LUNG are sub-headings, and they do give the side. This is the only exception to "a heading never sets a zone".
+    - After an unlisted heading, a known sub-heading continues the section. At present everything after it is lost.
+    - Test: LUNGS, PNEUMOTHORAX, PLEURA and HEART headings in one report are all read.
+
+F6. A FINDINGS or IMPRESSION header without text counts as absent (changes choice 13)
+    If neither has text, use the rules for reports without them (D16).
+
+F7. "Interval clearing of the consolidation" is UNC (TO VALIDATE). "Partial clearing" and "is clearing" stay POS.
+
+F8. General safety tests over a large set of invented sentences
+    - Mirror test: swapping "left" and "right" in the text must swap the zones in the result. Exception: retrocardiac without a side.
+    - Added-text test: adding "Right lung clear", "No fracture" or a heart statement must not change the other findings. Test it as a new sentence and after a comma.
+    Show me every failure that you cannot fix with a general rule.
+
+PART B: COMMIT UNIT 1
+1. Run the new tests, the 100 reports, the full suite and ruff. Everything must pass, and no older test may be changed without telling me. If anything fails, stop.
+2. Run the key check. Commit the Unit 1 files and the GUIDE_docs changes: "feat(t1b1): four-state report reader N1 (Unit 1)". Nothing else may be staged. Do not push.
+
+PART C: UNIT 2
+3. Unit 1 is approved once Part B is green. Go on with steps 2.1 to 2.11 without waiting for me.
+4. Everything stays synthetic and on this PC. Stop if memory passes 2 GB.
+5. Do not commit Unit 2. Stop after step 2.11 with the A-E layout. Include:
+   - a table of F1 to F8 with the real results
+   - the test, ruff and full-suite output
+   - the synthetic distribution table and all counters
+   - the timing and memory result, and the estimate for the full run
+   - the exact paths of reports_n1.py, zones.yaml and t1b1_labels.py, so I can upload them
+   - what KVS does next, each step marked [LOCAL PC], [KAGGLE] or [APPROVED MACHINE]
+````
+
+**Done:** Message received 2026-12-24T21:41:41.582Z. Part A: tests for F1 to F8 written first in the new file `tests/unit/test_reports_n1_review.py`; most failed as intended. Then general rules in `reports_n1.py` and new word lists in `zones.yaml`. F1 to F8 and the answers are R31 to R38 in `requirements.md`. The addition of the finding word is noted under D-T1B1-1 in `DECISIONS.md` (not staged, because the commit is limited to Unit 1 files and GUIDE_docs). No older test was changed. A comparison with the reviewed version on 400 sentences showed 6 differences, all asked for.
+**Test results:** full suite in two parallel parts: 1028 passed (1003 and 25), 0 failed, 0 errors, 0 skipped. Ruff clean. The 100 T0.B1 reports match. The mirror test and the added-text test pass on more than 1,000 sentences.
+**Decision:** KVS approved choices 1 to 17 except 5, 13 and 14 (changed), approved Unit 1 once Part B is green, and approved starting Unit 2 (steps 2.1 to 2.11) without waiting. KVS authorised this commit. Not pushed.

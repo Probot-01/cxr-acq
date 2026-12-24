@@ -82,7 +82,7 @@ U = `test_reports_n1.py`, C = `test_reports_n1_chexbert.py`, I = `test_t1b1_labe
 | R18 Fingerprint | Each of the six parts changed in turn; the message names it | I |
 | R19 Words | Lingula, "mass effect", vertebral collapse, hydropneumothorax | U |
 | R21 Loader | Nothing imported for `patterns`; code in a checkpoint refused; missing and extra weight names refused; no socket opened | C |
-| R22 Headers | Every listed header; empty exam title; WET READ and the other four not read; the counter; unlisted header (A14); "NDICATION" (A15) | U |
+| R22 Headers | Every listed header; empty exam title; WET READ and the other four not read; the counter; sub-headings and unlisted headers, counted (A14); "NDICATION" (A15) | U |
 | R23 Layout | The 20 or more invented reports; leading spaces; both line endings; "FINAL REPORT"; "___" | U |
 | R24 Words that set no zone | Each phrase; the PICC sentence | U |
 | R25 Requests | The three quoted phrases | U |

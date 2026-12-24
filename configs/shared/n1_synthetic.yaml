@@ -1,0 +1,6 @@
+# T1.B1 report reader N1: SYNTHETIC run (invented reports only). ASCII only.
+# Unit 1 holds the settings block; the script's keys are added in Unit 2.
+settings:
+  backend: patterns                                    # chosen explicitly, not as a fallback
+  zones_file: configs/shared/zones.yaml
+  cache_size: 50000
