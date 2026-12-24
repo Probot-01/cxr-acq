@@ -10,7 +10,7 @@ train_inputs:                                       # fit/val graphs for retrain
   score_col: prob
   labels: data/processed/labels/labels_n1.parquet
   zones: data/processed/zones/zones.parquet
-  stable_pairs: data/processed/stable/stable_pairs.parquet
+  stable_pairs: data/processed/paper2/stable_pairs.parquet
   relations: data/interim/imagenome/relations.csv
   decisions:
     fit: data/processed/paper2/C13_p2_decisions_fit.parquet

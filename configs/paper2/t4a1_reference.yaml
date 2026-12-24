@@ -11,7 +11,7 @@ inputs:
   acq: data/processed/acq/acq.parquet                   # C10
   zones: data/processed/zones/zones.parquet             # C07
   labels: data/processed/labels/labels_n1.parquet       # C06
-  stable_pairs: data/processed/stable/stable_pairs.parquet  # C11 (C1 and C2)
+  stable_pairs: data/processed/paper2/stable_pairs.parquet  # C11 (C1 and C2)
   score_col: prob
   descriptors: [g_insp, g_rot, lung_ratio, lung_area, rca]
 alpha: 0.1

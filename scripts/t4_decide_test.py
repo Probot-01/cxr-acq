@@ -40,7 +40,7 @@ class TestDecisionConfig(BaseModel):
     decision_config: str
     methods: list[str] = Field(default=list(METHODS), min_length=1)
     uncalibrated_abstain: list[str] = ["mask_failure"]
-    out_pattern: str = "data/processed/p2/decisions/{method}_a{alpha}.parquet"
+    out_pattern: str = "data/processed/paper2/decisions/{method}_a{alpha}.parquet"
     summary: str = "reports/tables/t4_test_decisions.csv"
     runs_dir: str = "runs"
 
@@ -54,6 +54,12 @@ def main(config: str, eval_split: str = "test", rerun_reason: str | None = None)
     if set(cfg.uncalibrated_abstain) - {"mask_failure", "ood_descriptor"}:
         raise ValueError("uncalibrated_abstain allows mask_failure and ood_descriptor")
     dcfg = load_config(cfg.decision_config, DecisionConfig)
+    if eval_split == "test":
+        # the test split is used once: refuse to spend it with the val-set thresholds still unset
+        unset = [k for k, v in (("w_max", dcfg.w_max), ("absent_threshold", dcfg.absent_threshold))
+                 if not v or all(x is None for x in v.values())]
+        if unset:
+            raise ValueError(f"{', '.join(unset)} not set in {cfg.decision_config}; set on val first (T4.A2)")
     pre, pre_sha = load_prereg(cfg.prereg)
     ids = {m.id for m in pre.paper2.methods}
     missing = set(cfg.methods) - ids

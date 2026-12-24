@@ -10,8 +10,8 @@ images: data/processed/manifest/images.parquet      # C01 (frontal films of a st
 acq: data/processed/acq/acq.parquet                 # C10 (g_rot, g_insp)
 report_root: data/raw/mimic-cxr-reports
 n2_config: configs/paper2/n2.yaml                   # reader and finding terms (N1 lexicon) are shared with N2
-decisions: {method: ours, alpha: 0.1, path: data/processed/p2/decisions/ours_a0.1.parquet}   # C13, primary alpha
-labels: data/processed/p2/change_labels_gold.parquet   # same expert-label file as E2.3
+decisions: {method: ours, alpha: 0.1, path: data/processed/paper2/decisions/ours_a0.1.parquet}   # C13, primary alpha
+labels: data/processed/paper2/change_labels_gold.parquet   # same expert-label file as E2.3
 n3:
   sections: [TECHNIQUE, EXAMINATION, FINDINGS]    # PLAN: technique and findings sections
   whole_report_if_no_sections: true
