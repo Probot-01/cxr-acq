@@ -1,0 +1,21 @@
+# T5.A3 / E2.8 change graph on test. Paths only: models, seeds, keep rule and bootstrap come from prereg.yaml.
+prereg: configs/prereg.yaml
+split: data/processed/split/split.parquet
+split_hash: data/processed/split/split.sha256
+pairs: data/processed/manifest/pairs.parquet
+scores: data/processed/scores/scores.parquet
+score_col: prob
+labels_n1: data/processed/labels/labels_n1.parquet
+zones: data/processed/zones/zones.parquet
+stable_pairs: data/processed/p2/stable_pairs.parquet
+expert_labels: data/processed/p2/change_labels_gold.parquet    # same file as E2.3
+relations: null                                                # val rehearsal only
+decisions: {method: ours, alpha: 0.1, path: data/processed/p2/decisions/ours_a0.1.parquet}
+graph: configs/paper2/graph.yaml
+decision_config: configs/paper2/t4a2_decision.yaml
+decisions_out: data/processed/paper2/graph_decisions_eval
+out_table: reports/tables/e2_8.tex
+out_comparisons: reports/tables/e2_8_comparisons.tex
+p5_md: reports/phase_reviews/P5.md
+numbers: NUMBERS.md
+runs_dir: runs

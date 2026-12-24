@@ -82,3 +82,23 @@ reg = {"contract": "C14", "name": "run_registry", "version": "1.0", "owner": "bo
               S("scorer_version", nullable=True), S("feature_cache_hash", nullable=True), S("status", allowed=["running", "ok", "failed"]),
               S("config_path"), S("metrics_path", nullable=True)]}
 (out / "C14_run_registry.schema.json").write_text(json.dumps(reg, indent=2) + "\n")
+
+# C16 change graph (T4.A4), two Parquet tables; added 2026-12-17 from the implementation plan, Section 4
+LABELS = ["worsened", "improved", "no_change", "stable"]
+c16 = {
+ "change_graph_nodes": (["pair_id", "node_id"], [
+   S("pair_id"), I("node_id", desc="0-based index of the node within its pair's graph"), S("finding", allowed=F),
+   S("zone", allowed=R), FL("s0"), FL("s1"), FL("delta_s"), FL("q_lo", nullable=True), FL("q_hi", nullable=True),
+   FL("E", nullable=True, desc="conformity score max(q_lo - delta_s, delta_s - q_hi)"),
+   FL("p_plus", nullable=True), FL("p_minus", nullable=True),
+   S("prior_state", allowed=["POS", "NEG", "UNC", "UNM"]), B("quality_ok"),
+   S("label", nullable=True, allowed=LABELS, desc="training/eval label; null = unlabelled node"),
+   S("label_source", nullable=True, allowed=["imagenome", "c2_stable", "expert"])]),
+ "change_graph_edges": (["pair_id", "src", "dst", "edge_type"], [
+   S("pair_id"), I("src", desc="node_id of the source node"), I("dst", desc="node_id of the target node"),
+   S("edge_type", allowed=["bilateral", "neighbour", "finding", "temporal"])]),
+}
+for name, (pk, cols) in c16.items():
+    d = {"contract": "C16", "name": name, "version": "1.0", "owner": "A", "format": "parquet",
+         "split_dependent": True, "primary_key": pk, "columns": cols}
+    (out / f"C16_{name}.schema.json").write_text(json.dumps(d, indent=2) + "\n")

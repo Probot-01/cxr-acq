@@ -49,3 +49,15 @@ downloaded in the last two columns.
   "Effusions have resolved." is NEG with `phrase_type=resolved`: current absence with a historical
   resolution qualifier. C06 is unchanged and has no separate state for it.
 - Raw data stays under `data/raw/` and is never committed.
+
+## PadChest pairs for E2.4 (T5.A2)
+
+`scripts/t5a2_prepare_padchest.py` (config `configs/paper2/t5a2_padchest.yaml`) reads the
+PadChest label CSV and, per patient, orders studies by `StudyDate_DICOM`, keeps one frontal
+image per study (projections PA, AP -> AP_erect, AP_horizontal -> AP_supine; lateral and other
+projections dropped), and forms consecutive pairs. Studies on the same day are not paired. A
+pair is `unchanged` when the current study's `Labels` list contains `unchanged`. Patients are
+split by a salted hash into a recalibration part (`role = recal`, the only data any fit may use
+on PadChest: label-free recalibration) and an evaluation part (`role = eval`). Nothing is fitted
+by the script. Identifiers carry the `padchest:` prefix. Check the CSV column names against
+the field description shipped with the download before the first run.

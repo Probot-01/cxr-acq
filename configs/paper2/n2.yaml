@@ -1,0 +1,113 @@
+# T2.A2 explicit-stable pair miner N2 -> C11, and the N2 precision audit (Document 3, T2.A2;
+# Document 2, Section 6.2). Phrase lists are lower case and matched on word boundaries; longer
+# phrases win over shorter ones that they contain. Lists are a first version TO VALIDATE on the
+# audit sample (KNOWN_ISSUES.md).
+seed: 0
+paper: p2
+experiment: T2.A2
+split: data/processed/split/split.parquet           # C05
+pairs: data/processed/manifest/pairs.parquet        # C03 (test rows are dropped on read)
+studies: data/processed/manifest/studies.parquet    # C02 (report_path)
+retakes: data/processed/manifest/retakes.parquet    # C04 (C1 = accepted retakes)
+images: data/processed/manifest/images.parquet      # C01 (views of retake films for the counts)
+labels: data/processed/labels/labels_n1.parquet     # C06 from T1.B1
+report_root: data/raw/mimic-cxr-reports             # report_path is relative to this (approved machine only)
+# ImaGenome comparison relations, made on the approved machine (same CSV as T3.A3):
+# prior_study, current_study, finding, zone, relation (worsened | improved | no change)
+imagenome_relations: data/interim/imagenome/comparison_relations.csv
+settings:
+  reader: builtin              # n1 once T1.B1's cxr.shared.reports_n1 exists (sentence ids then match C06)
+  whole_report_if_no_sections: true
+  study_scope_requires_mention: true   # a study-wide "no interval change" only covers findings the report mentions
+  negated_no_change_is_change: true    # "no longer stable" counts as a change cue
+  imagenome_blocking_relations: [worsened, improved]
+  c1_valid_zones:              # C1 rows per accepted retake TO VALIDATE against the final F and valid (f, r) of T1.B2
+    pleural_effusion: [RLZ, RCP, LLZ, LCP]
+    consolidation: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]
+    atelectasis: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]
+    lung_opacity: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]
+    pulmonary_oedema: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]
+    pneumothorax: [RUZ, RMZ, RLZ, RCP, LUZ, LMZ, LLZ, LCP]
+    nodule_mass: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]
+    enlarged_cardiac_silhouette: [CS]
+  lexicon:
+    sections: [FINDINGS, IMPRESSION]
+    no_change:
+      - unchanged
+      - no interval change
+      - no significant interval change
+      - no significant change
+      - no change
+      - not significantly changed
+      - without interval change
+      - stable
+      - stably
+      - similar to prior
+      - similar to the prior
+      - similar to previous
+      - similar compared to
+      - similar in appearance
+      - grossly similar
+      - again seen without change
+      - not changed
+    change:
+      - increased
+      - increasing
+      - increase
+      - decreased
+      - decreasing
+      - decrease
+      - worse
+      - worsened
+      - worsening
+      - improved
+      - improving
+      - improvement
+      - new
+      - newly
+      - resolved
+      - resolving
+      - resolution
+      - progressed
+      - progression
+      - enlarging
+      - enlarged since
+      - larger
+      - smaller
+      - interval development
+      - interval increase
+      - interval decrease
+      - changed
+      - change in
+      - developing
+      - cleared
+      - clearing
+    negators: ["no", "not", "without", "none", "never", "no longer", "negative for", "free of"]
+    negation_window: 3
+    clause_splitters: [";", " but ", " however ", " whereas ", " while ", " although "]
+    finding_terms:
+      pleural_effusion: [effusion, effusions, pleural fluid, hydrothorax]
+      consolidation: [consolidation, consolidations, consolidative, airspace disease, air space disease]
+      atelectasis: [atelectasis, atelectatic, collapse]
+      lung_opacity: [opacity, opacities, opacification, opacified]
+      pulmonary_oedema: [edema, oedema, vascular congestion, pulmonary congestion, interstitial congestion]
+      pneumothorax: [pneumothorax, pneumothoraces]
+      nodule_mass: [nodule, nodules, nodular, mass, masses]
+      enlarged_cardiac_silhouette: [cardiomegaly, cardiac silhouette, heart size, cardiac size, heart is enlarged,
+                                    cardiomediastinal silhouette]
+    # structures that are not findings: a no-change clause about them is neither finding- nor study-scoped
+    other_subjects: [mediastinum, mediastinal, hilar, hila, contours, osseous, bones, bony, spine, tube, tubes,
+                     line, lines, catheter, picc, pacemaker, pacer, leads, wires, clips, device, devices,
+                     drain, valve, stent, sternotomy, hardware, port, aorta, aortic, trachea, diaphragm]
+audit:
+  n: 200
+  seed: 0
+  readers: [saad, kvs]
+  confidence: 0.95
+  precision_min: 0.8           # G-P2 blocking threshold and Paper 2 STOP rule
+out: data/processed/paper2/stable_pairs.parquet     # C11 (same path as configs/paper2/feasibility.yaml and measure.yaml)
+out_candidates: reports/tables/t2a2_n2_candidates.csv
+out_counts: reports/tables/t2a2_n2_counts_by_transition.csv
+out_audit_sheet: reports/tables/n2_audit.csv        # never overwritten once it exists
+out_audit_metrics: reports/tables/n2_audit_metrics.csv
+out_audit_by_transition: reports/tables/n2_audit_by_transition.csv

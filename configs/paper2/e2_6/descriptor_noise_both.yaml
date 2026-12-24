@@ -1,0 +1,6 @@
+name: descriptor_noise_both
+kind: descriptor_noise
+levels: [0.1, 0.25, 0.5, 1.0]
+repeats: 5
+apply_to: both
+description: the same noise on calibration and eval films

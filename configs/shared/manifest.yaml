@@ -1,7 +1,8 @@
 # T1.A1 manifest build. Paths are relative to the repository root.
 source: mimic
 metadata_csv: data/raw/mimic-cxr-jpg/mimic-cxr-2.0.0-metadata.csv.gz
-posture_csv: data/interim/mimic_posture_codes.csv   # dicom_id, posture_raw (from DICOM headers); optional
+dicom_root: data/raw/mimic-cxr/files                 # MIMIC-CXR DICOM; read by t1a1_read_posture.py (headers only)
+posture_csv: data/interim/mimic_posture_codes.csv   # dicom_id, posture_raw; written by t1a1_read_posture.py
 report_root: files                                   # MIMIC-CXR layout: files/pXX/p<subject>/s<study>.txt
 out_dir: data/processed/manifest
 retake_max_minutes: 60      # threshold to be checked against the observed distribution (T1.A1 step 3)

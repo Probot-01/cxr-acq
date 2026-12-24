@@ -1,0 +1,29 @@
+# T3.A2 / E2.1 measurement of acquisition-only pseudo-change, and E2.0b (Document 2, Section 6.3).
+# Run only after T3.A1 gave GO or NARROW.
+seed: 0
+paper: p2
+experiment: E2.1
+scorer_version: s4-v1.0          # every C09 row must come from this frozen scorer
+splits: [fit, val, cal_p1, cal_p2]
+images: data/processed/manifest/images.parquet
+pairs: data/processed/manifest/pairs.parquet
+retakes: data/processed/manifest/retakes.parquet
+split: data/processed/split/split.parquet
+stable_pairs: data/processed/paper2/stable_pairs.parquet
+scores: data/processed/scores/scores.parquet
+# E2.0b input made on the approved machine: subject_id, study_order, finding, probe_score, scorer_logit, grade
+taix: data/interim/taix/taix_probe_grades.csv
+settings:
+  logit_clip: [-8.0, 8.0]        # clip(logit) bounds TO VALIDATE with KVS
+  n_boot: 2000                   # patient-cluster bootstrap replicates
+  n_perm: 2000                   # within-patient permutations
+  ci: 0.95
+  min_n: 30                      # cells with fewer pairs get counts only TO VALIDATE
+  band: [0.10, 0.90]             # matched stratum central 80% band (reframing rule)
+  width_quantiles: [0.05, 0.95]  # central 90% width
+  width_ratio_max: 1.5           # reframing rule
+  taix_rho_min: 0.3              # E2.0b: findings with rho <= this are excluded
+out_table: reports/tables/e2_1_measurement.csv
+out_comparisons: reports/tables/e2_1_comparisons.csv
+out_taix: reports/tables/e2_0b_taix.csv
+fig_dir: reports/figures/e2_1

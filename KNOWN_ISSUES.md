@@ -3,12 +3,102 @@
 - C15 `prereg.yaml` schema is written at T4.J1, not in P0.
 - CheXbert weights availability is to be checked in P0 (T1.B1 needs them).
 - `environment.yml` is not yet locked with conda-lock; do this on the approved machine.
-- T1.A1 posture: the script expects data/interim/mimic_posture_codes.csv (dicom_id, posture_raw) read from
-  DICOM headers (PatientOrientationCodeSequence) on the approved machine; that header-reading step is not
-  written yet. Without it, posture is "unknown" for all images.
+- T1.A1 posture: the DICOM header reader is written (`scripts/t1a1_read_posture.py`, reads
+  PatientOrientationCodeSequence with pydicom, stop_before_pixels). It must be run on the approved machine
+  before `t1a1_build_manifest.py`; then check `reports/tables/p1_posture_codes.csv` and add any unmapped codes
+  to `posture_map` in `configs/shared/manifest.yaml` (unmapped codes become "unknown").
 - T1.A1 acceptance on real data (377,110 images, 227,827 studies; 60-minute cut checked on the histogram)
   is to be verified by the developer.
 - T1.A2 needs the four benchmark patient lists in data/interim/benchmarks/ (one raw subject_id per line).
+  Build them with `scripts/t1a2_extract_benchmarks.py` (configs/shared/benchmarks.yaml) on the approved machine.
+  The file names and columns in that config follow the PhysioNet pages; the MS-CXR CSV columns are not
+  documented there, so the config reads the COCO JSON image paths. Check them against the downloads.
+
+## T4.A1 / T4.A2 (Paper 2 reference, conformal decision)
+- Raw LightGBM quantiles under-cover by 2-3 points on synthetic data at n = 5,000 with deeper trees
+  (0.87-0.88 at 90%); shallow trees (num_leaves 3) stay within 2 points, so 3 is in the tuning grid.
+  The Mondrian conformal step restores coverage (tested). Check raw coverage on real val pairs.
+- OOD rule "any descriptor outside the 1st-99th calibration percentile" is applied to 10 columns
+  (g0 and g1 - g0 for five descriptors); on in-distribution synthetic data about 20% of rows become
+  indeterminate for this reason alone. Decide at G-P4 whether to keep it, widen the percentiles
+  (config `ood_percentiles`) or use a joint rule.
+- Strata are view transitions (crossed with posture where >= n_min patients), pooled over findings,
+  as written in the methodology; `strata_by_finding: true` calibrates per finding instead. To decide.
+- `w_max` and the S4 `absent_threshold` are not set (configs/paper2/t4a2_decision.yaml): no width check
+  and "new"/"resolved" come only from NEG report states until they are. w_max is suggested from val
+  change labels (`val_change_labels`, rule 2 x median |delta_s| of labelled changes, TO VALIDATE).
+- Known absent: report NEG, or report UNM and score below the absent threshold. A POS or UNC report
+  blocks "new"/"resolved" even when the score is low (stricter than the plan's wording).
+- B2.0 is fitted and evaluated on val (the plan chooses its threshold on val), so its val coverage is
+  in-sample.
+- `src/cxr/paper2/inputs.py` (T4 input table) overlaps with `src/cxr/paper2/pairs.py` (T3); merge later.
+
+## T2.A1 / T2.A2 (acquisition descriptors C10, stable-pair miner N2 C11)
+Written before T2.B1 (zones) and T1.B1 (report reader) exist; tested on invented stand-ins
+(`tests/synthetic_t2.py`). See `docs/t2_inputs.md`.
+- Confirm with T2.B1: C07 masks are at image size and use CheXmask RLE (1-based starts, row-major;
+  `settings.rle_base` in configs/shared/acquisition.yaml). Right lung = union of R* zones, left = L*, heart = CS.
+- Descriptor definitions the plan leaves open (to decide when real masks exist): mid-height = middle row of
+  both lungs; widths averaged over a band of 5% of lung-field height (`midband_frac`); lung height = vertical
+  extent of each lung, averaged. g_rot > 0 means the heart centroid is towards image right.
+- OOD flag uses all five descriptors including rca ("any descriptor" in the card), so very high rca also flags;
+  a missing descriptor (no zones, mask quality fail) counts as OOD. Interacts with the T4 OOD question above.
+- C10 covers non-test films only until G-P4 (`include_test: true` needs CXR_UNLOCK_TEST); T5 test evaluation
+  needs a re-run then.
+- N2 scope choices: a study-wide "no interval change" only qualifies findings the current report mentions
+  (C06 not UNM; `study_scope_requires_mention`); any study-scoped change phrase blocks all findings; a no-change
+  clause about lines, tubes, mediastinum etc. is ignored. C2 zones = C06 zones with POS/NEG/UNC. All conservative
+  for precision; check on the audit.
+- N2 phrase lists in configs/paper2/n2.yaml are a first version, to tune on the 200-unit audit before G-P2.
+- N2 uses a built-in sentence splitter until T1.B1's `cxr.shared.reports_n1` exists; then set `reader: n1`
+  (needs `sentences()` and `label_sentence()`; API to confirm with KVS) so evidence ids match C06 sentence_ids.
+- Audit unit is (pair, finding), not pair. Final precision = adjudicated mark, else the readers' common mark;
+  per-reader precision and Cohen's kappa are also reported.
+- C1 rows use `c1_valid_zones` (finding -> zones) in n2.yaml; replace with the valid (f, r) list after T1.B2.
+- C11 path differs between configs: T3 and T2.A2 use data/processed/paper2/stable_pairs.parquet, T4 uses
+  data/processed/stable/, T5 uses data/processed/p2/. Align before the first real run.
+
+## T4.A3, T4.A4, T5.A3, T6.A1, T6.A3, T6.A4, T7.A1 (written on stand-in inputs, 2026-12-17)
+No real data has been run. Open method questions are listed for the point where the project reaches them.
+- Dependencies: `torch` and `matplotlib` added to pyproject (matplotlib was already used by the T5 figures but
+  not declared). Change graph is plain PyTorch (no PyTorch Geometric): mean aggregation and a small GAT layer.
+- T4.A2 now also writes C13 for fit (`also_decide`) as input to the change graph. Fit intervals are in-sample
+  (the reference was fitted on fit), so fit evidence is tighter than val/test evidence.
+- C16 change-graph contract (nodes, edges) added; `contracts/` changed for this, as the T4.A4 card needs it.
+- Graph (configs/paper2/graph.yaml): the finding-relation list (oedema with cardiac silhouette, same-zone pairs)
+  is a first version TO VALIDATE with KVS. Temporal relation is a node input (prior state, s0), not an edge.
+- Graph labels: ImaGenome relations plus C2 stable rows; rows where the two disagree are dropped. Stable rows
+  without a C13 decision are dropped in T4.A4.
+- All graph models, including A, get the calibrated evidence as a skip input, so the comparison is about edges.
+- E2.8 choices marked SET in prereg_paper2.template.yaml: seed aggregation (mean_prob vs seed0), keep rule on
+  pooled benchmarks vs primary only, "beats B" by CI or point estimate. Decide at T4.J1.
+- "Calibration before/after the graph" is not computed: the graph does not change the conformal intervals.
+- T4.A3 (B2.4): threshold rule (macro_f1 vs stable_fcr on val) to decide; encoder licences (BioViL-T, RAD-DINO)
+  to verify from the model cards before use; C08 shard layout (header.json beside the .npy files, image-level
+  index) is assumed, not a contract.
+- T6.A1 N3/N5: cue and change-word lexicons are first versions to tune on the 100-claim audit. A claim with no
+  side/level word covers every zone of the finding; prereg `e2_5.zone_rule` (all/any) decides when it is flagged
+  (default all). Mixed-direction clauses are not checked. The odds ratio uses a Woolf CI (0.5 correction on zero
+  cells) and Fisher's p, ignoring patient clustering; the flag rate uses a patient-cluster bootstrap. Added
+  optional `paper2.e2_5` to the prereg schema and template.
+- T6.A3 E2.6: noise levels (multiples of the descriptor sd) are TO VALIDATE against T2.A1 repeatability. Changed-
+  pair injection needs a file of cal_p2 rows with a known change (`changed_rows`, e.g. ImaGenome on cal_p2
+  pairs), not yet made. Scorer swap refits the reference with the frozen T4.A1 parameters and drops the S4
+  absent thresholds (score units differ). Only the s0-logit swap has a config; C12 p*, BioViL-T and TILA scorer
+  files need one config each when they exist.
+- No script yet writes C13 on the test split for ours and B2.0-B2.4 at each alpha (inputs of T5.A1/A2, E2.5).
+  Listed as a pending step in configs/reproduce/paper2.yaml.
+- T7.A1: Paper 1 experiment steps and KVS's B steps are pending in configs/reproduce/. Number-audit tolerances for
+  GPU non-determinism are not set. The repository has no LICENSE file; shareability of weights trained on
+  MIMIC-CXR is TO VALIDATE against the PhysioNet terms.
+- Test-split C13 for ours and B2.0-B2.3 now comes from `scripts/t4_decide_test.py` (one confirmatory run,
+  rehearsal on val). Open: B2.0 and B2.3 are not conformalised and abstain only for mask failure
+  (`uncalibrated_abstain`), while ours/B2.1/B2.2 also abstain for OOD and width; decide at G-P4 whether the
+  baselines get the same abstention set. At an alpha the T4.A1 bundle was not fitted at (0.05), models are
+  refitted with the frozen T4.A1 parameters. T4.A3 must list `test` in `predict_splits` for b2_4_test.parquet;
+  T5 configs now point at that name.
+
+## T0.B1 (open-data dev kit)
 - T0.B1 `C07` zones: CheXmask v1.0.0 covers NIH ChestX-ray14 only, not TAIX-Ray; `C07` in `data/processed/devkit/` is therefore NIH-only.
 - T0.B1 NIH pair order is an assumption: pairs follow `Follow-up #` because NIH has no acquisition dates. The `Image Index` filename suffix differs from `Follow-up #` for 24,106 of 112,120 images (3,154 patients), so 4,479 of 81,315 pairs have a prior filename suffix above the current one. KVS decision (2026-12-19): keep `Follow-up #`; not verified against NIH's official README.
 - T0.B1 TAIX-Ray covers shard 1 of 37 only (`train-00000-of-00037.parquet`, fold 0, 3,719 images, 841 patients). The full dataset is needed later for E2.0b. TAIX has no view column (view is UNKNOWN), one study per image, no study dates and no pairs in the dev kit.

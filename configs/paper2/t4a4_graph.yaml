@@ -1,0 +1,39 @@
+# T4.A4 change graph: C16 builder, models A-D and the no-edge control on fit/val (implementation plan, T4.A4).
+seed: 0
+paper: p2
+experiment: T4.A4
+seeds: [0, 1, 2]                       # three seeds (plan 3.4)
+inputs:
+  split: data/processed/split/split.parquet
+  pairs: data/processed/manifest/pairs.parquet
+  scores: data/processed/scores/scores.parquet        # C09 (s0, s1)
+  score_col: prob
+  labels: data/processed/labels/labels_n1.parquet     # C06 (prior / current state)
+  zones: data/processed/zones/zones.parquet           # C07 (mask quality)
+  stable_pairs: data/processed/stable/stable_pairs.parquet   # C11 (C2 rows = "stable" labels)
+  relations: data/interim/imagenome/relations.csv     # T3.A3 input: prior_study, current_study, finding, zone, relation
+  decisions:                                          # C13 of the calibrated rule (T4.A2, also_decide: fit)
+    fit: data/processed/paper2/C13_p2_decisions_fit.parquet
+    val: data/processed/paper2/C13_p2_decisions_val.parquet
+  decisions_run_id: null
+decision_config: configs/paper2/t4a2_decision.yaml    # absent thresholds come from here (one source)
+graph: configs/paper2/graph.yaml
+edge_types: [bilateral, neighbour, finding]
+temporal: true
+train_label_sources: [imagenome, c2_stable]           # report-derived and expert labels kept apart in eval
+eval_label_sources: [imagenome]
+models:
+  - configs/paper2/graph_models/A.yaml
+  - configs/paper2/graph_models/B.yaml
+  - configs/paper2/graph_models/C.yaml
+  - configs/paper2/graph_models/D.yaml
+  - configs/paper2/graph_models/control.yaml
+strata: ["PA>PA", "AP>AP", "PA>AP", "AP>PA"]
+fcr_denominator: all
+cp_confidence: 0.95
+bootstrap_n: 500                                      # val comparisons only (descriptive)
+ci_level: 0.95
+graph_out: data/processed/paper2/change_graph         # C16 per split: <graph_out>/<split>/{nodes,edges}.parquet
+models_out: models/paper2/graph                       # <models_out>/<model>/s<seed>.pt
+decisions_out: data/processed/paper2/graph_decisions  # C13-format graph decisions on val per model and seed
+reports_dir: reports/tables

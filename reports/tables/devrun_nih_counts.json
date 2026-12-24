@@ -1,0 +1,21 @@
+{
+  "nih_images_all": 112120,
+  "archive_images": 4999,
+  "subset_images": 2000,
+  "subset_patients": 528,
+  "subset_pairs": 1472,
+  "chexmask_rows_found": 2000,
+  "zone_rows": 18000,
+  "quality_ok_images": 1971,
+  "views": {
+    "PA": 1328,
+    "AP": 672
+  },
+  "split": {
+    "fit": 317,
+    "test": 98,
+    "val": 51,
+    "cal_p2": 33,
+    "cal_p1": 29
+  }
+}
