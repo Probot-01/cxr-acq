@@ -545,3 +545,61 @@ Do not start Stage 2. I will come back with a reviewed plan for T1.B1.
 
 **Done:** Message received 2026-12-24T17:48:02.697Z. Committed the two GUIDE files (0fa25da). Fetched origin: `origin/main` is at 133fb97 (pull request #1) and contains all remote branches. Stopped at step 7 before any merge: `src/cxr/shared/benchmarks.py` has five MIMIC ids in a docstring. They are the example ids on PhysioNet's public MIMIC-CXR page (checked on the page). No merge, no SAAD_PROGRESS.md and no review zip.
 **Decision:** Awaiting KVS: merge as it is, or wait for Saad to replace the ids.
+
+## Stage 1 (Start, merge, small fixes, progress report), 2026-12-24T18:05:22Z
+
+**user said:**
+
+````text
+If any step is already done, say so and skip it.
+
+DECISIONS
+- I approve merging origin/main (133fb97) into t1-b1-n1 with the five public example ids. Saad has not used MIMIC data.
+- T1.B1 is built as main3.pdf specifies, on synthetic fixtures only for now. The real-data run stays "to be verified by developer". Methodology, contracts and approval gates do not change.
+- We fix uv.lock and the benchmarks.py docstring ourselves (Part B).
+- t0-b1-image-size.bundle: leave it untouched. Do not unpack, move or delete it. If T1.B1 turns out to need it, ask me first.
+
+PART A: MERGE
+1. Commit only GUIDE_docs/audit.md and GUIDE_docs/GUIDE_state.md on t1-b1-n1 with "docs(t1b1): record sync audit". Run the key check first. The tree must then be clean.
+2. git fetch origin. If origin/main has moved past 133fb97, repeat the data safety and interface checks on the new commits.
+3. git merge --no-ff origin/main -m "Merge origin/main into t1-b1-n1: sync Saad's work before T1.B1"
+   On any conflict: record it, git merge --abort, stop, explain both sides and your proposed resolution, and wait for my yes.
+4. Leave local main alone.
+5. Run python -m pytest -q --continue-on-collection-errors, and ruff check . Use the existing environment. Never use uv run, uv sync or uv add.
+   - Confirm that the 79 baseline tests still pass.
+   - List separately the tests that fail only because a package is missing.
+   - Report any other failure. Do not fix it.
+
+PART B: TWO SMALL FIXES, ON THEIR OWN BRANCH
+6. git switch -c chore-lock-and-example-ids origin/main
+7. benchmarks.py: replace the five MIMIC example ids in the docstring with invented ones.
+   - Keep the same format, but start every 8-digit number with 0 (for example 00000001), so it cannot be a real MIMIC id.
+   - Change the docstring only, no code. First check that no doctest or test depends on those ids.
+   - Repeat the id pattern check on this file. It must find nothing.
+   - Run ruff and the tests for this module. Commit: "docs: replace public MIMIC example ids with invented ids"
+8. uv.lock: run uv lock once, without --upgrade. This resolves versions and does not install packages.
+   - Do not edit pyproject.toml or environment.yml.
+   - Compare old and new lockfiles. List added packages, and any existing package whose version changed.
+   - If an existing version changed, if uv lock fails, or if a new version disagrees with environment.yml, do not commit. Restore only uv.lock with git restore uv.lock, then stop and explain.
+   - Otherwise run uv lock --check, quote the result, and commit: "build: update uv.lock to match pyproject.toml"
+9. Show git log --oneline origin/main..HEAD and git diff --stat origin/main. Only benchmarks.py and uv.lock may appear.
+10. Do not push. Give me the push command and a short pull request title and description for Saad to review.
+11. git switch t1-b1-n1. Do not merge the chore branch into it. We will sync after the pull request is merged.
+
+PART C: PROGRESS REPORT AND ZIP
+12. Do steps 15 to 19 of my sync prompt (SAAD_PROGRESS.md, log files, t1b1_review.zip, zip check), and add to the report:
+   - for each of Saad's tasks: did it run on synthetic fixtures, on open dev-kit data, or not at all, with evidence. If anything contradicts "no MIMIC used", stop and tell me.
+   - which script and input data produced the three CSVs in reports/tables/
+   - which T1.B1 steps can be finished now on synthetic data, and which must wait for MIMIC access or the real split hash
+   - any P2 or later work merged before gates G-P0 and G-P1 were signed
+   - which missing packages T1.B1 itself needs, if any
+13. In the zip: include src/cxr/paper2/baselines.py (false positive). Exclude benchmarks.py and the bundle. Put the function signatures of benchmarks.py in the report, without ids.
+
+PART D: RECORD AND STOP
+14. Append my unrecorded messages to audit.md exactly, update GUIDE_state.md, and leave both uncommitted.
+15. Stop with the A-E layout. Not authorised: push, rebase, reset --hard, stash, clean, branch deletion, package installs, or any commit not named above. Do not start Stage 2.
+````
+
+**Done:** Message received 2026-12-24T17:57:10.268Z. Committed the audit files (307e4e6). Merged `origin/main` (133fb97) into `t1-b1-n1` (ad59b5f), no conflicts. All 79 baseline tests pass; full suite 235 passed, 13 failed, 12 errors, 4 skipped, every failure and error caused by a missing package; ruff clean. On branch `chore-lock-and-example-ids` (from `origin/main`): 5ac2de1 replaces the example id in `benchmarks.py`, 44d332a updates `uv.lock` (47 packages added, no existing version changed). Wrote `SAAD_PROGRESS.md`, the log files and `t1b1_review.zip` in the folder `t1b1_review` next to the repository. Nothing pushed.
+**Correction:** the previous entry says five MIMIC ids. It was one id, repeated five times in one docstring.
+**Decision:** KVS approved the merge. Stage 2 not started; awaiting KVS's reviewed plan for T1.B1.
