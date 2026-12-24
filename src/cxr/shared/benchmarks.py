@@ -27,7 +27,7 @@ PATH_RE = re.compile(r"(?:^|[/\\])p(\d{8})(?:[/\\]|$)")
 
 
 def normalise_subject(raw: object) -> str:
-    """'10000032', '10000032.0', 'p10000032', ' 10000032 ' -> '10000032'; anything else raises ValueError."""
+    """'00000001', '00000001.0', 'p00000001', ' 00000001 ' -> '00000001'; anything else raises ValueError."""
     s = str(raw).strip()
     if s.lower().startswith("p"):
         s = s[1:]
