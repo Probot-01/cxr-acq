@@ -672,6 +672,253 @@ def mirrored(text: str) -> str:
     return re.sub(r"(?<![A-Za-z])(?:" + "|".join(swap) + r")(?![A-Za-z0-9])", lambda m: swap[m.group()], text)
 
 
+# --- random reports and sentences with known labels -----------------------------------------------------------------
+# The expected labels come from the parts that are drawn here, never from the reader. Wordings that the reader is known
+# to get wrong (KNOWN_ISSUES.md, section T1.B1) are left out.
+
+LUNG = ("RUZ", "RMZ", "RLZ", "LUZ", "LMZ", "LLZ")
+ALLOWED = {EFF: ("RLZ", "RCP", "LLZ", "LCP"), CON: LUNG, ATE: LUNG, OPA: LUNG, OED: LUNG, NOD: LUNG,
+           PTX: ("RUZ", "RMZ", "RLZ", "RCP", "LUZ", "LMZ", "LLZ", "LCP")}
+NAMES = {                                        # (one, several); several is None for words without a plural
+    EFF: [("pleural effusion", "pleural effusions"), ("effusion", "effusions")],
+    CON: [("consolidation", "consolidations"), ("airspace disease", None)],
+    ATE: [("atelectasis", None)],
+    OPA: [("opacity", "opacities"), ("infiltrate", "infiltrates"), ("airspace opacity", "airspace opacities")],
+    OED: [("pulmonary edema", None), ("edema", None), ("vascular congestion", None)],
+    PTX: [("pneumothorax", "pneumothoraces")],
+    NOD: [("nodule", "nodules"), ("mass", "masses")]}
+SIZES = {EFF: ["small", "moderate", "large", "trace", "layering"], CON: ["focal", "dense", "patchy", "new"],
+         ATE: ["mild", "linear", "subsegmental", "minimal"], OPA: ["patchy", "hazy", "ill-defined", "new", "vague"],
+         OED: ["mild", "moderate", "new", "asymmetric"], PTX: ["small", "tiny", "moderate", "new"],
+         NOD: ["5 mm", "calcified", "small", "spiculated", "1.2 cm"]}
+HEART_SENTENCES = [
+    ("NEG", "The heart size is normal."), ("NEG", "Heart is normal in size."),
+    ("NEG", "The cardiac silhouette is within normal limits."),
+    ("NEG", "Cardiomediastinal silhouette is unremarkable."),
+    ("POS", "The heart is enlarged."), ("POS", "Mild cardiomegaly."),
+    ("POS", "The cardiac silhouette is moderately enlarged."), ("UNC", "Heart size is borderline."),
+    ("UNM", "The aorta is tortuous."), ("UNM", "")]
+DEVICE_SENTENCES = [
+    "Endotracheal tube tip is 4 cm above the carina.", "Right PICC terminates in the lower SVC.",
+    "Left-sided pacemaker with leads in the right atrium and right ventricle.", "Median sternotomy wires are intact.",
+    "Right internal jugular catheter tip is in the mid SVC.", "The enteric tube courses below the left hemidiaphragm.",
+    "Surgical clips project over the right upper quadrant.", "Left chest tube has been removed."]
+BONE_SENTENCES = [
+    "No acute fracture.", "Old healed left rib fractures.", "Degenerative changes of the thoracic spine.",
+    "No acute osseous abnormality.", "Old right clavicle fracture.", "Mild scoliosis of the thoracic spine."]
+INDICATIONS = ["___-year-old with {a}, rule out {b}.", "Known left lower lobe {a}. Evaluate for right {b}.",
+               "Follow-up of {a} and {b}.", "Large right {a}, no {b}. Fever and cough."]
+LAYOUTS = ["findings", "findings_impression", "numbered", "impression"]
+Labels = dict[tuple[str, str], tuple[str, bool]]         # (finding, zone) -> (state, zone_inferred), without UNM
+
+
+@dataclass(frozen=True)
+class Item:
+    """One finding as drawn: its state, its wording and its zones (zone -> zone_inferred)."""
+
+    finding: str
+    state: str
+    name: str                                    # "effusion"
+    size: str                                    # "small"
+    front: str                                   # place in front of the name: "right lower lobe"
+    behind: str                                  # place behind the name: "in the right lower lobe"
+    zones: dict[str, bool]
+    several: bool                                # "opacities are", "opacity is"
+    single: bool                                 # takes "a" or "an"
+
+    @property
+    def labels(self) -> Labels:
+        return {(self.finding, z): (self.state, i) for z, i in self.zones.items()}
+
+    @property
+    def words(self) -> dict[str, str]:
+        """The pieces for a template: F "small right effusion", B "small effusion on the right", with "a": aF, aB."""
+        f = " ".join(x for x in (self.size, self.front, self.name) if x)
+        b = " ".join(x for x in (self.size, self.name, self.behind) if x)
+        art = {t: ("an " if t[0] in "aeiou" else "a ") + t if self.single else t for t in (f, b)}
+        return {"F": f, "B": b, "aF": art[f], "aB": art[b], "n": self.name, "p": self.behind,
+                "is": "are" if self.several else "is", "has": "have" if self.several else "has"}
+
+
+def _whole(finding: str, sides: str = "RL") -> dict[str, bool]:
+    return {z: True for z in ALLOWED[finding] if z[0] in sides}
+
+
+def _places(finding: str, wide: bool) -> list[tuple[str, str, dict[str, bool], bool]]:
+    """Every place for ``finding`` as (in front, behind, zones, both sides). ``wide`` adds places for one-statement
+    sentences: both sides, two levels, and no place at all."""
+    out = []
+    for side, s in (("right", "R"), ("left", "L")):
+        out.append((side, f"on the {side}", _whole(finding, s), False))
+        out.append((f"{side}-sided", f"in the {side} hemithorax", _whole(finding, s), False))
+        out.append((f"{side} basilar", f"at the {side} base", {s + "LZ": False}, False))
+        if finding == EFF:
+            out.append((side, f"at the {side} costophrenic angle", {s + "CP": False}, False))
+        elif finding == PTX:
+            out.append((f"{side} apical", f"at the {side} apex", {s + "UZ": False}, False))
+        elif finding != OED:
+            for level, z in (("upper", "UZ"), ("lower", "LZ")):
+                out.append((f"{side} {level} lobe", f"in the {side} {level} lobe", {s + z: False}, False))
+                short = f"{s}{level[0].upper()}L"
+                out.append((short, f"in the {short}", {s + z: False}, False))
+            out.append((f"{side} mid lung", f"in the {side} mid lung", {s + "MZ": False}, False))
+            if wide:
+                out.append((f"{side} mid and lower lung", f"in the {side} mid and lower lung",
+                            {s + "MZ": False, s + "LZ": False}, False))
+    if finding not in (EFF, PTX, OED):
+        out.append(("lingular", "in the lingula", {"LMZ": False}, False))
+    if wide:
+        out.append(("bilateral", "bilaterally", _whole(finding), True))
+        out.append(("bibasilar", "at both lung bases", {"RLZ": False, "LLZ": False}, True))
+        out += [("", "", _whole(finding), False)] * 2
+    return out
+
+
+def draw_item(rng: random.Random, finding: str, state: str = "POS", wide: bool = False) -> Item:
+    front, behind, zones, both = rng.choice(_places(finding, wide))
+    one, several = rng.choice(NAMES[finding])
+    if "costophrenic" in behind:
+        front = f"{front} costophrenic angle"
+    plural = both and several is not None
+    return Item(finding, state, several if plural else one, rng.choice([*SIZES[finding], ""]), front, behind, zones,
+                plural, several is not None and not plural)
+
+
+SAY_POS = ["There {is} {aB}.", "There {is} {aF}.", "{B}.", "{F}.", "{F} {is} unchanged.", "{B} {has} increased.",
+           "{F} {has} worsened since the prior study.", "Persistent {F}.", "{F} {is} again seen.",
+           "Interval increase in {F}.", "{B}, similar to prior.", "Again noted {is} {aF}."]
+SAY_UNC = ["Possible {F}.", "Probable {B}.", "There may be {aB}.", "{F} cannot be excluded.", "Questionable {F}.",
+           "Findings are suspicious for {F}.", "{F} {is} possible.", "Findings could represent {F}.",
+           "Cannot exclude {aF}.", "Likely {B}."]
+SAY_NEG = ["No {list}.", "There is no {list}.", "No evidence of {list}.", "No {list} is seen.", "Without {list}.",
+           "There is no evidence of {list}.", "The lungs are clear without {list}.", "No {list} is identified."]
+
+
+def _cap(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def say(rng: random.Random, item: Item) -> str:
+    return _cap(rng.choice(SAY_POS if item.state == "POS" else SAY_UNC).format(**item.words))
+
+
+def say_none(rng: random.Random, names: list[str]) -> str:
+    words = names[0] if len(names) == 1 else f"{names[0]} or {names[1]}" if len(names) == 2 else \
+        ", ".join(names[:-1]) + rng.choice([", or ", " or "]) + names[-1]
+    return rng.choice(SAY_NEG).format(list=words)
+
+
+@dataclass(frozen=True)
+class RandomReport:
+    """An invented report as its parts, so that a test can write it again in another order or form."""
+
+    layout: str
+    indication: str
+    findings: tuple[str, ...]
+    impression: tuple[str, ...]
+    windows: bool
+    capitals: bool
+    width: int
+    labels: Labels
+
+    def raw(self) -> str:
+        number = self.layout == "numbered"
+        blocks = [f"INDICATION:  {self.indication}", "COMPARISON:  ___."]
+        if self.findings:
+            blocks.append("FINDINGS:  " + " ".join(self.findings))
+        if self.impression:
+            blocks.append("IMPRESSION:\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(self.impression, 1)) if number
+                          else "IMPRESSION:  " + " ".join(self.impression))
+        text = layout(*blocks, width=self.width)
+        text = text.upper() if self.capitals else text
+        return text.replace("\n", "\r\n") if self.windows else text
+
+
+def random_reports(seed: int, n: int) -> list[RandomReport]:
+    """0 to 3 present or uncertain findings, a negated list, a heart, a device and a bone sentence. The INDICATION names
+    findings that the report does not have, if there are any left."""
+    rng, out = random.Random(f"reports {seed}"), []
+    for _ in range(n):
+        order = rng.sample(list(ALLOWED), len(ALLOWED))
+        k, m = rng.randint(0, 3), rng.randint(0, 3)
+        items = [draw_item(rng, f, rng.choice(["POS", "POS", "UNC"]), wide=True) for f in order[:k]]
+        absent, free = order[k:k + m], order[k + m:]
+        want: Labels = {}
+        for item in items:
+            want |= item.labels
+        for f in absent:
+            want |= {(f, z): ("NEG", True) for z in ALLOWED[f]}
+        state, heart = rng.choice(HEART_SENTENCES)
+        if state != "UNM":
+            want[(HEART, "CS")] = (state, False)
+        body = [say(rng, i) for i in items]
+        no = [rng.choice(NAMES[f])[0] for f in absent]
+        if no:
+            body.append(say_none(rng, no))
+        body += [heart] if heart else []
+        body += [rng.choice(x) for x in (DEVICE_SENTENCES, BONE_SENTENCES) if rng.random() < 0.6]
+        body = body or ["The lungs are well expanded."]
+        rng.shuffle(body)
+        kind = rng.choice(LAYOUTS)
+        short: list[str] = []
+        if kind in ("findings_impression", "numbered"):
+            short = [say(rng, i) for i in items if rng.random() < 0.7]
+            if no and rng.random() < 0.5:
+                short.append(say_none(rng, no[:1]))
+            short = short or ["No acute cardiopulmonary process."]
+        a, b = (rng.choice(NAMES[f])[0] for f in (free * 2)[:2])
+        why = rng.choice(INDICATIONS).format(a=a, b=b)
+        out.append(RandomReport(kind, why, tuple(() if kind == "impression" else body),
+                                tuple(body if kind == "impression" else short), rng.random() < 0.25, rng.random() < 0.2,
+                                rng.randint(34, 78), want))
+    return out
+
+
+# (pattern, state of A, state of B). {A[F]} and {A[B]} hold a place; {A[n]} is the name alone, so all its zones count.
+TWO_STATEMENTS = [
+    ("{A[B]} and {B[B]}.", "POS", "POS"),
+    ("{A[B]}, {B[B]}.", "POS", "POS"),
+    ("{A[F]} and {B[F]}.", "POS", "POS"),
+    ("{A[F]} with {B[F]}.", "POS", "POS"),
+    ("No {B[n]}, but {A[B]}.", "POS", "NEG"),
+    ("{A[F]}, but no {B[n]}.", "POS", "NEG"),
+    ("There is {A[aB]}; no {B[n]}.", "POS", "NEG"),
+    ("Although there is {A[aB]}, there is no {B[n]}.", "POS", "NEG"),
+    ("There is no {A[n]}; however, there is {B[aB]}.", "NEG", "POS"),
+    ("The {A[n]} has resolved, but {B[B]} persists.", "NEG", "POS"),
+    ("{A[F]} has resolved, but {B[F]} persists.", "NEG", "POS"),
+    ("{A[F]} has increased, while {B[F]} has decreased.", "POS", "POS"),
+    ("{A[F]} is stable and {B[F]} is new.", "POS", "POS"),
+    ("Possible {A[F]} and no {B[n]}.", "UNC", "NEG"),
+    ("{A[B]}, and possible {B[F]}.", "POS", "UNC"),
+    ("{A[F]} has improved; {B[F]} cannot be excluded.", "POS", "UNC"),
+    ("{A[n]} on the {s}, none on the {o}.", "POS", "same"),
+    ("{A[n]} has increased on the {s} and decreased on the {o}.", "POS", "both"),
+]
+
+
+def two_statements(seed: int, per_pattern: int) -> list[tuple[str, str, Labels]]:
+    """(pattern, sentence, labels), each pattern ``per_pattern`` times with two different findings."""
+    rng, out = random.Random(f"sentences {seed}"), []
+    for pattern, sa, sb in TWO_STATEMENTS:
+        for _ in range(per_pattern):
+            f, g = rng.sample(list(ALLOWED), 2)
+            a, b = draw_item(rng, f, sa), draw_item(rng, g, sb)
+            s, o = rng.choice([("right", "left"), ("left", "right")])
+            text = _cap(pattern.format(A=a.words, B=b.words, s=s, o=o))
+            if sb in ("same", "both"):
+                there, other = _whole(f, s[0].upper()), _whole(f, o[0].upper())
+                want = {(f, z): ("POS", i) for z, i in there.items()}
+                want |= {(f, z): ("NEG" if sb == "same" else "POS", i) for z, i in other.items()}
+            else:
+                want = {}
+                for key, item in (("A", a), ("B", b)):
+                    zones = _whole(item.finding) if f"{{{key}[n]}}" in pattern else item.zones
+                    want |= {(item.finding, z): (item.state, i) for z, i in zones.items()}
+            out.append((pattern, text, want))
+    return out
+
+
 # --- linked studies for scripts/t1b1_labels.py (Unit 2) ---------------------------------------------------------
 
 DATASET = "invented reports (tests/synthetic_n1.py)"
