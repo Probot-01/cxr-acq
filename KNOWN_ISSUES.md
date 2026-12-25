@@ -166,16 +166,20 @@ Recorded at the start of the task, 2026-12-25.
 - **Status (2026-12-26):** `check` and `score` are built and tested on invented data only. No real run yet, so N1's real scores
   and the finding list are NOT VERIFIED. The invented reports use wording that N1 reads correctly, so their scores say nothing
   about real reports. The synthetic tables are not in `reports/tables/` (KVS): they contain planted errors.
-- **Before the real run** (`docs/t1b2_real_run.md`): Saad signs D-T1B2-2, the real C02 and C05 exist, the split hash is frozen,
-  and the approved machine is known.
+- **Before the real run** (`docs/t1b2_real_run.md`): the real C02 and C05 exist, the split hash is frozen, and the approved
+  machine is known. D-T1B2-2 is approved (KVS, with Saad's permission, relayed by KVS on 2026-12-26). `rules_signed` stays
+  false in the repository; KVS sets it on the approved machine.
 - `configs/shared/n1_gold_map.yaml` is NOT VERIFIED. The columns of the ImaGenome gold file are not documented, so the first real
   `check` will stop and list them. If the file has another structure, the reading step needs a code change.
 - An unknown section or finding name reads as UNM, and an unknown phrase for "resolved" stays positive. Both count against N1.
   KVS reviews all of them before `score`.
 - G-P1 can be reached on one gold set alone, if the other has no finding with enough gold (D-T1B2-2). The output names it.
 - Zone level: a positive entry for a whole side leaves its zones unscored, so few POS zones may remain.
-- The script notices changes in the rules, seed, backend, split hash, mapping and six code files. It does not notice changes in
-  C02, the gold files, the reports or other code, for example `src/cxr/stats/resampling.py`, which draws the patients for the
-  intervals.
-- For Saad: the ImaGenome paper builds its report level from the last annotation of each place and finding. D-T1B2-2 takes the
-  strongest state, on the gold side and in N1.
+- The script notices changes in the rules, seed, backend, split hash, mapping and seven code files, including
+  `src/cxr/stats/resampling.py`, which draws the patients for the intervals. It does not notice changes in C02, the gold
+  files, the reports or other code, for example `src/cxr/shared/io.py`.
+- **Settled (2026-12-26):** the ImaGenome paper builds its report level from the last annotation of each place and finding.
+  D-T1B2-2 takes the strongest state on both sides, as main3.pdf T1.B1 does. Our numbers are therefore not directly comparable
+  with that paper's report level.
+- A finding with too little gold in both sets stays in F, marked "not validated". KVS confirms this after `check` and before
+  `score`; the script does not ask for it.

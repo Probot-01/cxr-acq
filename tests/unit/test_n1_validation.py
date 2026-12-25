@@ -386,7 +386,7 @@ def test_the_list_holds_no_text():
 @pytest.mark.parametrize("lung,ima,want", [
     ("reaches the bar", "reaches the bar", "keep"), ("reaches the bar", "not enough gold", "keep"),
     ("not enough gold", "below the bar", "remove"), ("below the bar", "reaches the bar", "remove"),
-    ("not enough gold", "not enough gold", "not enough gold")])
+    ("not enough gold", "not enough gold", "keep, not validated")])
 def test_proposal(lung, ima, want):
     t = pd.DataFrame([(s, "study", "bar", PTX, r) for s, r in (("lunguage", lung), ("imagenome", ima))]
                      + [("lunguage", "study", "with_resolved", PTX, ""), ("lunguage", "study", "bar", "all", "")],
@@ -415,6 +415,22 @@ def test_the_text_for_the_decision_names_what_was_measured():
     assert re.search(rf"{EFF}\W+keep", text) and re.search(rf"{PTX}\W+remove", text)
     assert "Sign-off" in text and "not yet" in text and not re.search(r"\d{8}", text)
     assert text.isascii() and "synthetic" in text
+
+
+def test_the_text_for_the_decision_when_gold_is_missing():
+    """D-T1B2-2: too little gold in both sets keeps the finding, "not validated"; one gold set can decide G-P1."""
+    few = {"POS>POS": 7, "NEG>NEG": 41, "UNM>UNM": 33}
+    info = {"round": 1, "run_type": "synthetic", "backend": {"name": "patterns", "version": "1"}, "sha256": {},
+            "split_hash": "bb22", "bar": 0.8, "gate": 0.7, "ci": 0.95, "map_status": "NOT VERIFIED",
+            "statement": v.STATEMENT}
+    lung = table("lunguage", join(cases(ALL_RIGHT, ATE), cases(few, NOD, 700)), min_gold=30).reset_index()
+    ima = table("imagenome", join(cases(few, ATE), cases(few, NOD, 700)), min_gold=30).reset_index()
+    text = v.decision_text(join(lung, ima), info)
+    assert re.search(rf"{NOD} \| keep, not validated \|", text) and re.search(rf"{ATE} \| keep \|", text)
+    assert "imagenome. The other gold set decides alone." in text
+    text = v.decision_text(join(*(table(s, cases(few, NOD, 700), min_gold=30).reset_index()
+                                  for s in ("lunguage", "imagenome"))), info)
+    assert "no value, KVS and Saad decide" in text and "decides alone" not in text
 
 
 def test_one_small_example_from_the_report_to_the_scores(reader):

@@ -1611,3 +1611,23 @@ I approve Unit 2 with the three choices. Do the following, then finish the recor
 
 **Done:** Message received 2026-12-25T20:52:26.040Z. Points 1 to 3 done in `docs/t1b2_real_run.md` and `DECISIONS.md`; D-T1B2-2 stays PROPOSED. The sentence on changes did not fully match the script and was corrected: the rules are fixed from the first run that reads the gold sets, even if it stops; a changed rule needs a new round as well as a new entry; the seed, backend and split are fixed too. Added: what the script enforces and what it does not notice. One new test with three cases for a rule changed after a failed check. All T1.B2 tests passed with the new seeds 9101 and 9102; ruff clean. The full suite was not repeated, because no program code changed after its last run (1,596 passed). `KNOWN_ISSUES.md`, `GUIDE_state.md` and the plan updated. Synthetic tables not copied. Next: key check, then the commit of Unit 2, not pushed.
 **Decision:** Unit 2 approved with the three choices. Commit on `t1-b2-n1-val` approved, no push. Still open: Saad's signature on D-T1B2-2, and the real run (step 3.2).
+
+## Stage 7 (Finish, D-T1B2-2 approved), 2026-12-25T22:04:54Z
+
+**user said:**
+
+````text
+Saad has given me permission to settle D-T1B2-2 and the strongest-state question. Yes, add src/cxr/stats/resampling.py to the watched code files, with a test that uses new inputs. Make the changes below too, then commit on t1-b2-n1-val without pushing.
+
+1. DECISIONS.md, D-T1B2-2:
+   - replace "If no gold set has enough, KVS and Saad decide" with: a finding with not enough gold in both sets stays in F, marked "not validated"; I confirm this after check and before score;
+   - say that the strongest state follows main3 T1.B1 (POS beats UNC beats NEG, UNM if no mention), not the ImaGenome paper's last annotation;
+   - change the six watched code files to seven, including resampling.py;
+   - set the status to APPROVED, replace the sentence that waits for Saad's signature, and write: "Sign-off: KVS (2026-12-25; additions 2026-12-26). Saad: permission given to KVS, relayed by KVS on 2026-12-26." Do not write that Saad signed it himself. TO VALIDATE items stay so.
+2. docs/t1b2_real_run.md: sections 1 and 2 refer to this approval, not to Saad's signature. Add to the section 4 checklist that I confirm the "not validated" findings before score.
+3. KNOWN_ISSUES.md: update the lines about Saad's signature, the ImaGenome "last annotation" question and resampling.py.
+4. Leave rules_signed: false. I change it on the approved machine.
+````
+
+**Done:** Message received 2026-12-25T21:45:06.294Z. Before it, Unit 2 was committed as 00fa1df, not pushed. Points 1 to 4 done. `resampling.py` is the seventh watched code file; tests first (seen failing), with a new invented world (seed 9301) and two changed ways to draw patients. To match the approved rule, the script now proposes "keep, not validated" for a finding with too little gold in both sets, and its messages no longer wait for Saad's signature; only the comment beside `rules_signed` changed, the value is still false. main3.pdf T1.B1 checked: "POS beats UNC beats NEG; UNM if no mention". Full suite: 50 of 50 test files, 1603 passed, 0 failed, with the new seeds 9401 and 9402; ruff clean. Invented data only. Next: key check, then the commit, not pushed.
+**Decision:** D-T1B2-2 APPROVED by KVS, with Saad's permission relayed by KVS. Strongest state kept. Commit on `t1-b2-n1-val` approved, no push. Still open: the real run (step 3.2).

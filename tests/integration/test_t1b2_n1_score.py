@@ -274,7 +274,7 @@ def test_the_chexbert_settings_are_fixed_within_a_round(make):
 
 
 @pytest.mark.parametrize("name", ["n1_validation.py", "t1b1_labels.py", "n1_gold.py", "reports_n1.py", "zones.yaml",
-                                  "t1b2_n1_validation.py"])
+                                  "t1b2_n1_validation.py", "resampling.py"])
 def test_each_code_file_changed_after_the_check_stops(make, monkeypatch, tmp_path, name):
     job.main(make())
     real = job.code_files
@@ -285,6 +285,26 @@ def test_each_code_file_changed_after_the_check_stops(make, monkeypatch, tmp_pat
     monkeypatch.setattr(job, "code_files", lambda cfg: [copy if p.name == name else p for p in real(cfg)])
     with pytest.raises(job.RoundError, match="code_fix_commit"):
         job.main(make(mode="score"))
+
+
+def test_another_way_to_draw_patients_after_the_check_stops_both_modes(make, monkeypatch, tmp_path):
+    """resampling.py makes the intervals. The watched file must be the one the script really uses."""
+    w = build_gold_world(tmp_path / "w", seed=9301)
+    used = Path(sys.modules["cxr.stats.resampling"].cluster_weights.__code__.co_filename)
+    real, text = job.code_files, used.read_text(encoding="utf-8")
+    assert used in real(job.load_config(make(w=w), job.ValidationConfig))
+    job.main(make(w=w))
+    copy = tmp_path / "resampling.py"
+    for old, new in (("rng.multinomial(k,", "rng.multinomial(k - 1,"), ("default_rng(seed)", "default_rng(seed + 1)")):
+        assert text.count(old) == 1
+        copy.write_text(text.replace(old, new), encoding="utf-8")
+        with monkeypatch.context() as patch:
+            patch.setattr(job, "code_files", lambda cfg: [copy if p == used else p for p in real(cfg)])
+            for mode in ("check", "score"):
+                with pytest.raises(job.RoundError, match="code_fix_commit"):
+                    job.main(make(w=w, mode=mode))
+    m = job.main(make(w=w, mode="score"))                      # the unchanged file is accepted
+    assert "resampling.py" in m["sha256"] and len(real(job.load_config(make(w=w), job.ValidationConfig))) == 7
 
 
 def test_a_second_score_stops(score, make, tmp_path):

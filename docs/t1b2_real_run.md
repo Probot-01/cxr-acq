@@ -9,7 +9,8 @@ times are NOT VERIFIED. The rules are in `DECISIONS.md`, D-T1B2-1 and D-T1B2-2.
 
 All of these must be true:
 
-- [ ] D-T1B2-2 is signed by Saad, and `DECISIONS.md` says so.
+- [ ] D-T1B2-2 has the status APPROVED in `DECISIONS.md` on this machine (approved 2026-12-26: KVS, with Saad's permission,
+      relayed by KVS).
 - [ ] The branch with this script is merged or checked out, and `git status` is clean.
 - [ ] `data/processed/manifest/studies.parquet` (C02, T1.A1) and `data/processed/split/split.parquet` (C05, T1.A2) are the
       real tables, and Saad has frozen the split hash.
@@ -27,7 +28,7 @@ In `configs/shared/n1_validation.yaml`, on this machine only. Do not commit thes
 | Key | Value | When |
 |---|---|---|
 | `include_test` | `true` | before the first `check` |
-| `rules_signed` | `true` | after Saad has signed D-T1B2-2 |
+| `rules_signed` | `true` | before `score`; D-T1B2-2 is approved (section 1) |
 | `mode` | `check`, later `score` | `score` only after section 4 |
 
 The numbers under `rules` stay as they are. Changing one needs a new decision entry and a new round.
@@ -82,6 +83,9 @@ is only set aside if the word is listed under `resolved`.
 - [ ] Every row of kind `change` is reviewed, and the phrases that say "completely gone" are in `resolved`. The other rows
       stay in the file after the review. That is correct.
 - [ ] The rows for `normal` are reviewed.
+- [ ] You have confirmed the "not validated" findings: those with `enough gold` NO in **both** gold sets in the last `check`.
+      They stay in F, marked "not validated" (D-T1B2-2). Look at findings just above the minimum too: `score` leaves out
+      reports that cannot be read, so it may count a few studies fewer.
 - [ ] `check` shows the documented numbers (500 and 1,473 studies), or you know why not.
 - [ ] "report file missing" and "not in C02" are close to 0, or you know why not.
 - [ ] `status` in `n1_gold_map.yaml` says that you checked it, with the date.

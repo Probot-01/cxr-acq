@@ -33,6 +33,7 @@ VARIANTS = {"lunguage": ("with_resolved", "without_marked"),            # the ba
             IMAGENOME: ("strict_unc", "with_opacity")}
 ALL = "all"                                            # the row of the overall macro-F1
 REACHED, BELOW, TOO_FEW = "reaches the bar", "below the bar", "not enough gold"
+NOT_VALIDATED = "keep, not validated"                  # the proposal for a finding with too little gold in every set
 EPS = 1e-9                                             # rounding only: a macro-F1 of exactly the bar reaches it
 STATEMENT = ("These scores measure N1 on the report text alone. They do not measure the MIMIC labels after the "
              "ImaGenome override of T1.B1.")
@@ -263,13 +264,14 @@ def _decisive(table: pd.DataFrame) -> pd.DataFrame:
 
 
 def propose(table: pd.DataFrame) -> dict[str, str]:
-    """finding -> "keep", "remove" or "not enough gold". A finding must reach the bar in every gold set that has enough
-    gold for it. This is a proposal: nothing here changes the finding list."""
+    """finding -> "keep", "remove" or NOT_VALIDATED. A finding must reach the bar in every gold set that has enough
+    gold for it; without enough gold in any set it stays, marked. This is a proposal: nothing here changes the finding
+    list."""
     t = _decisive(table)
     out = {}
     for f, results in t[t["finding"] != ALL].groupby("finding", sort=False)["result"]:
         got = set(results)
-        out[f] = "remove" if BELOW in got else "keep" if REACHED in got else TOO_FEW
+        out[f] = "remove" if BELOW in got else "keep" if REACHED in got else NOT_VALIDATED
     return out
 
 
@@ -371,6 +373,6 @@ def decision_text(table: pd.DataFrame, info: Mapping) -> str:
                  + (f"{'reached' if g['reached'] else 'NOT reached'}, {g['value']:.3f} in {g['gold_set']}."
                     if g["value"] is not None else "no value, KVS and Saad decide."))
     if g["without_enough_gold"]:
-        lines.append(f"- Without enough gold for any finding: {', '.join(g['without_enough_gold'])}. KVS and Saad "
-                     "decide.")
+        lines.append(f"- Without enough gold for any finding: {', '.join(g['without_enough_gold'])}. "
+                     + ("KVS and Saad decide." if g["value"] is None else "The other gold set decides alone."))
     return "\n".join([*lines, "Sign-off: KVS: not yet. Saad: not yet.", ""])

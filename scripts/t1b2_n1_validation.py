@@ -34,13 +34,13 @@ from t1b1_labels import INVENTED, PROCESSED, _code, _file_sha, _inside, _sha, _w
 import cxr.shared.n1_gold as n1_gold
 import cxr.shared.n1_validation as v
 import cxr.shared.reports_n1 as n1
+import cxr.stats.resampling as resampling
 from cxr.config import BaseConfig, load_config
 from cxr.runs import end_run, start_run
 from cxr.shared.contracts import get_contract
 from cxr.shared.io import TestLockError, guard_test, read_table, split_hash
 from cxr.shared.leakage import LeakageError, check_benchmarks_in_test
 from cxr.shared.n1_gold import Gold, GoldError
-from cxr.stats.resampling import cluster_weights
 from cxr.utils import set_seed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -113,7 +113,7 @@ class ValidationConfig(BaseConfig):
         if any(marked):
             raise ValueError(f"the result files of a real run must not start with {MARK}")
         if self.mode == "score" and not self.rules_signed:
-            raise ValueError(f"no real score before Saad has signed {RULES_ENTRY} (rules_signed)")
+            raise ValueError(f"no real score: rules_signed is false. KVS sets it for the real run ({RULES_ENTRY})")
         return self
 
 
@@ -128,7 +128,7 @@ def round_dir(cfg: ValidationConfig, number: int | None = None) -> Path:
 def code_files(cfg: ValidationConfig) -> list[Path]:
     """The files that decide a result, besides the config and the mapping."""
     return [Path(n1.__file__), n1.resolve(cfg.settings.zones_file), Path(n1_gold.__file__), Path(v.__file__),
-            Path(__file__), Path(__file__).with_name("t1b1_labels.py")]
+            Path(__file__), Path(__file__).with_name("t1b1_labels.py"), Path(resampling.__file__)]
 
 
 def code_version(cfg: ValidationConfig) -> str:
@@ -360,7 +360,7 @@ def compare(cfg: ValidationConfig, sets: Mapping[str, tuple[Gold, pd.Series]], l
         zones[name] = v.zone_cases(n1_gold.zone_states(gold, pairs, rules.opacity_with), subjects, labels.rows)
         patients = sorted(set(cases[name]["subject_id"]))
         t = v.metric_table(name, cases[name], zones[name], patients,
-                           cluster_weights(np.array(patients, dtype=object), rules.n_boot, cfg.seed),
+                           resampling.cluster_weights(np.array(patients, dtype=object), rules.n_boot, cfg.seed),
                            unc_is_pos=rules.imagenome_unc_is_pos, min_gold=rules.min_gold, bar=rules.bar, ci=rules.ci)
         lost = {f: sum(n for (s, g), n in labels.lost.items() if g == f and s in subjects.index) for f in pairs}
         t["lost_mentions"] = t["finding"].map(lost).where((t["level"] == "study") & (t["rules"] == "bar"))

@@ -168,10 +168,10 @@ def test_a_real_run_keeps_its_local_files_out_of_git(make):
         job.main(make(**REAL | {"work_dir": "reports/t1b2"}))
 
 
-def test_real_scores_need_a_signature_before_any_file_is_opened(make, opened, world, tmp_path):
+def test_real_scores_need_rules_signed_before_any_file_is_opened(make, opened, world, tmp_path):
     cfg = make(**REAL, mode="score")
     opened.clear()
-    with pytest.raises(ValueError, match="D-T1B2-2"):
+    with pytest.raises(ValueError, match="rules_signed is false.*D-T1B2-2"):
         job.main(cfg)
     assert not [p for p in opened if str(world.folder) in p] and not io.UNLOCK_LOG.exists()
 

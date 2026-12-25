@@ -5,7 +5,7 @@ mode: check                                            # check = counts of the g
 round: 1                                               # a new round needs a new decision entry
 round_entry: null                                      # rounds above 1: the id of that entry, for example D-T1B2-3
 code_fix_commit: null                                  # after a bug fix before the first score: its commit, also in DECISIONS.md
-rules_signed: false                                    # KVS sets true after Saad has signed D-T1B2-2; score needs it
+rules_signed: false                                    # D-T1B2-2 is approved; KVS sets true on the approved machine; score needs it
 include_test: false                                    # KVS sets true for the real run (D-T1B2-1)
 seed: 0                                                # for the resamples of patients
 paper: shared

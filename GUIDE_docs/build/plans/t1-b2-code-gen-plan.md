@@ -103,6 +103,8 @@ F1 is 4/5 = 0.800 for POS, 6/8 = 0.750 for NEG and 4/7 = 0.571 for UNM. The macr
 ## 4. Finish
 
 - [x] **3.1** Update `KNOWN_ISSUES.md`, `GUIDE_state.md` and the audit. Run the key check on the staged files. Commit only when KVS asks. Never push.
+- [x] **F7** (26 Dec 2026) `src/cxr/stats/resampling.py` is the seventh watched code file.
+- [x] **F8** (26 Dec 2026) D-T1B2-2 approved: a finding with too little gold in both sets is proposed as "keep, not validated"; messages and guide no longer wait for Saad's signature.
 - [ ] **3.2 KVS [APPROVED MACHINE], later:** the real run, with `docs/t1b2_real_run.md`.
 
 ## 5. Commands
