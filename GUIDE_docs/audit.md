@@ -1588,3 +1588,26 @@ In Unit 2:
 
 **Done:** Message received 2026-12-25T15:12:50.894Z. Before it, KVS's three test commands had failed with `No module named 'pyarrow'`, because the terminal used Miniconda's Python; with `.venv` the same commands pass. Fixes 1 to 4 done, tests first (22 failing tests seen, then all green): 172 unit and 52 integration tests with the new seeds 6301 and 6302. Points 5 and 6 are F5 and F6 in `t1-b2-code-gen-plan.md`. Next: key check, commit of Unit 1 (not pushed), then Unit 2.
 **Decision:** Unit 1 approved with fixes. Commit of Unit 1 approved, no push. Unit 2, steps 2.1 to 2.9, approved; stop after step 2.9.
+
+## Stage 6 (Code and test run, Unit 2 finished), 2026-12-25T15:43:18Z
+
+**user said:** no new message. This entry closes the work approved in the entry before ("build Unit 2 (steps 2.1 to 2.9)").
+
+**Done:** Unit 1 with fixes 1 to 4 committed as 3a50034 after a clean key check, not pushed. Unit 2, tests first: `src/cxr/shared/n1_validation.py`, mode `score` in `scripts/t1b2_n1_validation.py`, `docs/t1b2_real_run.md`, `tests/unit/test_n1_validation.py`, `tests/integration/test_t1b2_n1_score.py`. F5: `n1_validation.py`, `t1b1_labels.py` and the split hash are fixed between check and score. F6: the guide makes the review of every unknown section and finding name a condition for `score`. Full suite: 50 of 50 test files, 1,596 passed, 0 failed, with the new seeds 8101 and 8102; one more test added afterwards and run with its file (60 passed); ruff clean; 24 of 24 deliberate errors found. On 1,978 invented studies `score` took 30 to 56 seconds and at most 385 MB. Invented data only; nothing written to `reports/tables/`.
+**Decision:** None yet. Awaiting KVS's review of the results on invented data (step 2.10), whether the synthetic tables go to `reports/tables/`, and approval of the Finish stage with the commit of Unit 2.
+
+## Stage 7 (Finish), 2026-12-25T20:59:01Z
+
+**user said:**
+
+````text
+I approve Unit 2 with the three choices. Do the following, then finish the records (step 3.1) and commit on t1-b2-n1-val without pushing.
+
+1. docs/t1b2_real_run.md, section 4: reviewing the "change" rows is required before score. Add it to the checklist.
+2. docs/t1b2_real_run.md, section 6: only the script's own messages are free of ids. An unexpected Python error may show ids or report words, so it is never copied, sent or pasted into an AI service.
+3. DECISIONS.md, D-T1B2-2 (stays PROPOSED): add the split hash rule and choices 1 and 2. For choice 2, say plainly that G-P1 can be reached on one gold set alone. Check that the sentence on what may change after check matches the script, including the bug fix before the first score.
+4. Do not copy the synthetic tables to reports/tables/.
+````
+
+**Done:** Message received 2026-12-25T20:52:26.040Z. Points 1 to 3 done in `docs/t1b2_real_run.md` and `DECISIONS.md`; D-T1B2-2 stays PROPOSED. The sentence on changes did not fully match the script and was corrected: the rules are fixed from the first run that reads the gold sets, even if it stops; a changed rule needs a new round as well as a new entry; the seed, backend and split are fixed too. Added: what the script enforces and what it does not notice. One new test with three cases for a rule changed after a failed check. All T1.B2 tests passed with the new seeds 9101 and 9102; ruff clean. The full suite was not repeated, because no program code changed after its last run (1,596 passed). `KNOWN_ISSUES.md`, `GUIDE_state.md` and the plan updated. Synthetic tables not copied. Next: key check, then the commit of Unit 2, not pushed.
+**Decision:** Unit 2 approved with the three choices. Commit on `t1-b2-n1-val` approved, no push. Still open: Saad's signature on D-T1B2-2, and the real run (step 3.2).

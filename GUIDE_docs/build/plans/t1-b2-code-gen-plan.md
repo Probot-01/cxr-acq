@@ -68,50 +68,52 @@ F1 is 4/5 = 0.800 for POS, 6/8 = 0.750 for NEG and 4/7 = 0.571 for UNM. The macr
 - [x] **F2** In mark columns, "0", "false" and "no" mean not marked. Nowhere else: "no" is a state in ImaGenome.
 - [x] **F3** `n1_gold_map.yaml`: "bibasal" wherever "bibasilar" is.
 - [x] **F4** `check` also writes to the local file how often each other-finding name occurs at each place.
-- [ ] **F5** (in Unit 2) `n1_validation.py` and `scripts/t1b1_labels.py` count as code, and the split hash is fixed within a round.
-- [ ] **F6** (in Unit 2) The guide says: before `score`, KVS reviews every unknown section and finding name, because those entries read as UNM and count against N1.
+- [x] **F5** (in Unit 2) `n1_validation.py` and `scripts/t1b1_labels.py` count as code, and the split hash is fixed within a round.
+- [x] **F6** (in Unit 2) The guide says: before `score`, KVS reviews every unknown section and finding name, because those entries read as UNM and count against N1.
 
 ## 3. Unit 2: scoring, and `score`
 
-- [ ] **2.1 Scores** (R9, R13, R15)
+- [x] **2.1 Scores** (R9, R13, R15)
   - Tests: the worked example above; gold UNC left out of the bar and reported; UNC predicted by N1 in each gold set; a state that N1 never gives; swapped NEG and UNM score lower; the overall value with one finding left out.
   - Code: `count_tables`, `scores`.
-- [ ] **2.2 Intervals** (R12)
+- [x] **2.2 Intervals** (R12)
   - Tests: equal to a slow direct calculation on a small example; when the studies of a patient share the same error, the interval is wider than for the same studies from different patients; same seed, same result; a resample without a state.
   - Code: `intervals`, using `cluster_weights`.
-- [ ] **2.3 Rules and enough gold** (R10, R11)
+- [x] **2.3 Rules and enough gold** (R10, R11)
   - Tests: each rule with both scores worked out by hand; the note at lung opacity; 29, 30 and 31 studies, counted after setting aside.
   - Code: the bar, the scores without each rule, "not enough gold".
-- [ ] **2.4 N1 on the gold studies** (R6, R8, R15)
+- [x] **2.4 N1 on the gold studies** (R6, R8, R15)
   - Tests: every row has source `text`; other reports are never opened; one study per reason for "no readable report"; "Small effusion in the right upper lung." is lost and counted; the counts per finding add up to N1's own counter.
   - Code: `label_gold_studies`, using the existing functions of N1.
-- [ ] **2.5 Zone level** (R14)
+- [x] **2.5 Zone level** (R14)
   - Tests: zones that are not scored never count; the precision split by `zone_inferred`, worked out by hand; no recall or F1 in the split.
   - Code: the zone tables, with the functions of 2.1 and 2.2.
-- [ ] **2.6 Disagreements and proposal** (R17, R18)
+- [x] **2.6 Disagreements and proposal** (R17, R18)
   - Tests: more than 50 planted; the order and the ties; 25 for each gold set and the fill-up; no text; "remove" if one gold set with enough gold is below the bar; "not enough gold" if none has enough; exactly 0.80 stays.
   - Code: `disagreements`, `propose`.
-- [ ] **2.7 `score`** (R16, R19, G4, G8, G9, G11)
+- [x] **2.7 `score`** (R16, R19, G4, G8, G9, G11)
   - Tests: all 8 findings for both gold sets; hashes, round, backend and the text-only statement; each row of the table "What may change"; `rules_signed: false` stops before any file is opened; a second `score` stops; a planted crash shows no score, on the screen or in the run record; no text or id outside the local files; `zones.yaml` unchanged; a planted weak finding is proposed for removal.
   - Code: second part of the script.
-- [ ] **2.8 Guide for the real run**
+- [x] **2.8 Guide for the real run**
   - Code: `docs/t1b2_real_run.md`: what must be ready, how to set and remove `CXR_UNLOCK_TEST`, both modes, what may be sent back to me, what must not be committed, and the empty form for the error notes.
-- [ ] **2.9 Close Unit 2**
+- [x] **2.9 Close Unit 2**
   - Run the new tests with new seeds, the full suite in parallel parts, and ruff. Measure time and memory on 2,000 invented studies. Show the results from the temporary folder and every success criterion with its evidence. **Stop.**
-- [ ] **2.10 KVS [LOCAL PC]:** review the results on invented data, and say whether the synthetic tables should go to `reports/tables/`.
+- [x] **2.10 KVS [LOCAL PC]:** review the results on invented data, and say whether the synthetic tables should go to `reports/tables/`. Approved 26 Dec 2026; the tables are not copied.
 
 ## 4. Finish
 
-- [ ] **3.1** Update `KNOWN_ISSUES.md`, `GUIDE_state.md` and the audit. Run the key check on the staged files. Commit only when KVS asks. Never push.
+- [x] **3.1** Update `KNOWN_ISSUES.md`, `GUIDE_state.md` and the audit. Run the key check on the staged files. Commit only when KVS asks. Never push.
 - [ ] **3.2 KVS [APPROVED MACHINE], later:** the real run, with `docs/t1b2_real_run.md`.
 
 ## 5. Commands
 
 ```powershell
+# "python" is the project's Python: .\.venv\Scripts\python.exe on KVS's PC
 $env:PYTHONPATH="src"; $env:MPLBACKEND="Agg"
 python -m pytest tests/unit/test_n1_gold.py                        # Unit 1
 python -m pytest tests/unit/test_n1_validation.py                  # Unit 2
-python -m pytest tests/integration/test_t1b2_n1_validation.py      # both units
+python -m pytest tests/integration/test_t1b2_n1_validation.py      # check, the lock and the refusals
+python -m pytest tests/integration/test_t1b2_n1_score.py           # score
 $env:N1_TEST_SEEDS="7 8 9"                                         # adds new seeds; remove it afterwards
 python -m ruff check src tests scripts
 ```

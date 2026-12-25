@@ -360,6 +360,16 @@ def test_a_fix_after_a_failed_check_needs_its_note_too(make, monkeypatch):
         job.main(make())
 
 
+@pytest.mark.parametrize("change", [{"rules": {"gate": 0.65}}, {"rules": {"list_size": 40}}, {"seed": 9}])
+def test_a_rule_changed_after_a_failed_check_stops_too(make, change):
+    """D-T1B2-2, "Changes": the rules are fixed from the first run that reads the gold sets, even if it stops there."""
+    m = broken_map(make, lambda m: m["imagenome"]["columns"].update(state=None))
+    with pytest.raises(job.GoldError):
+        job.main(make(gold_map=str(m)))
+    with pytest.raises(job.RoundError, match="new decision entry and a new round"):
+        job.main(make(**change))
+
+
 def test_code_version_sees_every_file_that_decides(make, tmp_path, monkeypatch):
     cfg = job.load_config(make(), job.ValidationConfig)
     before = job.code_version(cfg)

@@ -3,7 +3,7 @@
 - **Active Task:** T1.B2 — Validation of N1 and confirmation of the finding list (S2)
 - **Developer:** KVS (reviewer: Saad)
 - **Branch:** `t1-b2-n1-val`, created from `origin/main` (27a1620)
-- **Current Stage:** Stage 6 (code and test run). Unit 1 (reading the gold sets, and `check`) is approved by KVS with fixes F1 to F4 and committed. Unit 2 (scoring, and `score`) is approved, steps 2.1 to 2.9 of `build/plans/t1-b2-code-gen-plan.md`, with F5 and F6; stop after step 2.9. Nothing is pushed.
+- **Current Stage:** Stage 7 (Finish), step 3.1 done. Unit 1 is committed (3a50034). Unit 2 is approved by KVS (2026-12-26) and committed together with this file. Nothing is pushed. **Next: step 3.2, the real run by KVS on the approved machine**, with `docs/t1b2_real_run.md`. T1.B2 is not complete before that: there is no real score and no signed finding list yet.
 - **Stages Completed:**
   - Stage 1 — Start (approved by KVS, 2026-12-25)
   - Stage 2a — Questions (answered by KVS, 2026-12-25: A to Q1 to Q6)
@@ -11,8 +11,9 @@
   - Stage 3 — User stories: skipped on KVS's instruction
   - Stage 4 — Execution plan (approved by KVS with four changes, 2026-12-25)
   - Stage 5 — Code generation plan (approved by KVS, 2026-12-25)
+  - Stage 6 — Code and test run (Unit 1 approved with fixes, 2026-12-25; Unit 2 approved, 2026-12-26)
 - **Carry into the requirements (KVS, 2026-12-25):** apply the test lock explicitly (`split_df`, plus an own check for C06, which has no `subject_id`), with D-T1B2-1 as the only exception; only counts in error messages, never patient ids; a config entry for the ImaGenome gold attributes file; real-run outputs and registry rows stay out of commits until KVS approves them; backend `patterns`, named in the results.
-- **For Saad when he signs D-T1B2-2 (found 2026-12-25):** the ImaGenome paper builds its own report level from the *last* annotation of each place and finding. Our rule takes the strongest state, on the gold side and in N1. No change made.
+- **For Saad before D-T1B2-2 is signed:** the entry got additions on 2026-12-26 (marked entries, G-P1 on one gold set alone, split hash, what the script enforces). Found 2026-12-25: the ImaGenome paper builds its own report level from the *last* annotation of each place and finding. Our rule takes the strongest state, on the gold side and in N1. No change made.
 - **Upstream sync:** pull request 4 (T1.B1) was merged into `origin/main` on 2026-12-25 (27a1620). The files are the same as in 50a402f. Local `main` (3e5b123) has diverged from `origin/main`; left alone.
 - **Test command (PowerShell):** `$env:PYTHONPATH="src"; $env:MPLBACKEND="Agg"; python -m pytest`. On this PC run it in parts: 8 GB RAM.
 - **Data:** no real data is in use. Work is on invented data only.
