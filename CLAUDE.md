@@ -63,6 +63,8 @@ Treat its example as an example, not as project requirements.
 
 - Run relevant tests yourself.
 - Start with targeted tests and small samples.
+- Do not test only with the same samples: add new variations in
+  every round, with recorded seeds.
 - Never claim success without actual execution.
 - Quote real command output.
 - Preserve relevant error messages.
@@ -139,7 +141,9 @@ When resuming:
 
 ## 12. N1 report labels (T1.B1, owner KVS)
 
-Status: in progress on t1-b1-n1.
+Status: reader and script are built and tested on invented reports
+(branch t1-b1-n1, not merged). No real run yet; CheXbert is NOT
+VERIFIED. Open points: KNOWN_ISSUES.md, section T1.B1.
 
 - D-T1B1-1: labels are made per clause, not per whole sentence.
 - D-T1B1-2: C06 has no test patients until G-P4. Missing test

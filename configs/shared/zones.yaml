@@ -1,0 +1,361 @@
+# T1.B1 report reader N1: every word list and mapping. Owner: KVS. ASCII only.
+# All lists are a first version TO VALIDATE in T1.B2. Phrases are lower case and match whole words;
+# "..." in a phrase stands for up to three words. Quote "no" and "on": YAML reads them bare as false and true.
+
+# ---------------------------------------------------------------------------------------------
+# Zones
+# ---------------------------------------------------------------------------------------------
+# PROVISIONAL (D2): copied from c1_valid_zones in configs/paper2/n2.yaml; a test keeps both equal.
+valid_pairs:
+  pleural_effusion: [RLZ, RCP, LLZ, LCP]                             # fluid collects low in the chest
+  consolidation: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]                      # lung tissue
+  atelectasis: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]                        # lung tissue
+  lung_opacity: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]                       # lung tissue
+  pulmonary_oedema: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]                   # lung tissue
+  pneumothorax: [RUZ, RMZ, RLZ, RCP, LUZ, LMZ, LLZ, LCP]             # anywhere along the lung edge
+  nodule_mass: [RUZ, RMZ, RLZ, LUZ, LMZ, LLZ]                        # lung tissue
+  enlarged_cardiac_silhouette: [CS]                                  # heart only
+
+level_zones:
+  upper: {right: RUZ, left: LUZ}                                     # upper third
+  middle: {right: RMZ, left: LMZ}                                    # middle third
+  lower: {right: RLZ, left: LLZ}                                     # lower third
+  costophrenic: {right: RCP, left: LCP}                              # costophrenic angle
+
+level_words:                                                         # start: the level words of Saad's N5
+  upper: [upper, apical, apex, apices]                               # upper zone
+  middle: [mid, middle, midlung, midzone, perihilar]                 # middle zone; midlung and midzone added
+  lower: [lower, base, bases, basal, basilar]                        # lower zone
+  costophrenic: [costophrenic, cp angle, cp angles]                  # costophrenic angle
+
+side_words:
+  right: [right]                                                     # patient's right; also "right-sided"
+  left: [left]                                                       # patient's left; also "left-sided"
+  both: [bilateral, bilaterally, both]                               # both sides
+
+side_level_words:                                                    # one word that gives side and level
+  bibasilar: [both, lower]                                           # as in N5
+  bibasal: [both, lower]                                             # as in N5
+  biapical: [both, upper]                                            # added, same pattern as bibasilar
+  lingula: [left, middle]                                            # D19, TO VALIDATE; not in N5
+  lingular: [left, middle]                                           # D19, TO VALIDATE; not in N5
+  rul: [right, upper]                                                # right upper lobe, abbreviated; added
+  rml: [right, middle]                                               # right middle lobe, abbreviated; added
+  rll: [right, lower]                                                # right lower lobe, abbreviated; added
+  lul: [left, upper]                                                 # left upper lobe, abbreviated; added
+  lll: [left, lower]                                                 # left lower lobe, abbreviated; added
+
+# D7: always zone_inferred=True. N5 uses both lower zones instead (note for Saad).
+retrocardiac: {words: [retrocardiac], zone: LLZ, zone_if_right: RLZ}
+
+# Words that may stand between two parts of one location ("right upper AND lower LOBES").
+location_links: [and, or, nor, to, of, the, in, at, "on", as, well, lung, lungs, lobe, lobes, lobar, zone, zones, field,
+                 fields, side, sided, region, regions, area, areas, aspect, portion, segment, segments, hemithorax,
+                 angle, angles, sulcus, sulci, anterior, posterior, lateral, medial, both]
+# A side followed by one of these is complete: in "right lung and left base" the right side has no level.
+whole_side_nouns: [lung, lungs, hemithorax, side, chest, hemidiaphragm]
+
+# M3: words that look like a location but do not say where a finding is. They never set a zone.
+no_zone_phrases:
+  - mid svc
+  - lower svc
+  - right ij
+  - right picc
+  - right atrium
+  - upper abdomen
+  - thoracic spine
+  - status post right upper lobectomy
+  - or both                                                          # "effusion, atelectasis or both"
+# M3, general form: a side or level word directly in front of one of these belongs to it, not to a finding.
+no_zone_nouns: [svc, ij, jugular, subclavian, picc, line, lines, catheter, port, port-a-cath, pacemaker, pacer, tube,
+                tubes, drain, pigtail, lead, leads, wire, wires, clip, clips, atrium, ventricle, abdomen, spine,
+                vertebra, vertebral, neck, rib, ribs, clavicle, shoulder, humerus, scapula, breast, axilla, arm,
+                bronchus, lobectomy, pneumonectomy, mastectomy, thoracotomy, resection, quadrant, kidney]
+
+# ---------------------------------------------------------------------------------------------
+# Findings
+# ---------------------------------------------------------------------------------------------
+finding_terms:                                                       # start: finding_terms of Saad's n2.yaml
+  pleural_effusion: [effusion, effusions, pleural fluid, hydrothorax, hydropneumothorax]            # D19: also a pneumothorax
+  # TO VALIDATE: CheXpert's public phrase list puts "airspace disease" under lung opacity, so CheXbert may differ
+  consolidation: [consolidation, consolidations, consolidative, airspace disease, air space disease] # as in n2.yaml
+  atelectasis: [atelectasis, atelectases, atelectatic, collapse, collapsed]                         # atelectases, collapsed added
+  lung_opacity: [opacity, opacities, opacification, opacifications, opacified,                      # plural added
+                 infiltrate, infiltrates, infiltration]             # added, as in CheXpert's public phrase list
+  pulmonary_oedema: [edema, oedema, vascular congestion, pulmonary congestion, interstitial congestion] # as in n2.yaml
+  pneumothorax: [pneumothorax, pneumothoraces, hydropneumothorax]                                   # D19: also an effusion
+  nodule_mass: [nodule, nodules, nodular, mass, masses]                                             # as in n2.yaml
+  enlarged_cardiac_silhouette: [cardiomegaly, enlarged heart, cardiac enlargement, heart enlargement] # words that already mean enlarged
+
+# D19: phrases that contain a finding word but are not that finding.
+not_findings:
+  - mass effect
+  - vertebral collapse
+  - vertebral ... collapse
+  - collapse of ... vertebra
+  - collapse of ... vertebral
+  - collapsed vertebra
+  - collapsed vertebral
+  - pericardial effusion                                             # added: fluid around the heart, not the lung
+  - joint effusion                                                   # added
+  - soft tissue edema                                                # added
+  - subcutaneous edema                                               # added
+
+# The heart needs a judgement: the word "heart" alone says nothing about its size (D4, Part B of A14).
+heart:
+  finding: enlarged_cardiac_silhouette
+  # these words are about size or outline: without a judgement they are UNC (D4)
+  size_subjects: [heart size, cardiac size, size of ... heart, heart silhouette, cardiac shadow, cardiac ... silhouette,
+                  cardiac ... silhouettes, cardiac ... contour, cardiac ... contours, cardiomediastinal ... silhouette,
+                  cardiomediastinal ... silhouettes, cardiomediastinal ... contour, cardiomediastinal ... contours]
+  # these words count only together with a judgement or a "no change" word
+  plain_subjects: [heart, cardiomediastinum]
+  # sub-headings that stand for the heart when a judgement follows ("HEART: Normal.")
+  headings: [heart, heart size, cardiac, cardiac silhouette, cardiomediastinal silhouette, cardiomediastinum,
+             heart and mediastinum, heart/mediastinum]
+  not_subjects: [heart failure, heart border, heart borders, heart valve, heart rate, heart transplant, heart disease]
+  enlarged: [enlarged, enlargement, large, dilated]
+  normal: [normal, unremarkable]                                     # "upper limits of normal" also counts as normal
+  unclear: [borderline]                                              # UNC
+  no_change: [unchanged, stable, similar, not changed, no change, without change, larger, smaller]   # UNC
+  # F2: "enlarged" speaks about the heart only if it ends the statement or one of these words follows
+  followers: [and, or, but, with, without, in, for, by, from, since, compared, "on", at, to, given, due, despite, as, than,
+              size, sized, limits, range, appearance, configuration, contour, contours, heart, cardiac, is, are, again,
+              today, now, currently, unchanged, stable, similar, however, although, while, when, allowing, which, that]
+  # a judgement after one of these is about something else, unless a verb follows ("given the large effusion")
+  other_topic: [with, without, by, given, due, despite, because, from, behind, near]
+
+# ---------------------------------------------------------------------------------------------
+# Wording rules (patterns backend)
+# ---------------------------------------------------------------------------------------------
+wording:
+  # words that start a new clause
+  contrast: [but, however, although, even though, though, whereas, while, except, except for, other than, apart from,
+             aside from, with the exception of]
+  # a part that starts with one of these and names no finding only says where: "In the right upper lobe, there is ..."
+  place: [in, at, "on", within, over, along, throughout]
+  # H2: a location behind a finding and one of these belongs to that finding, also if another finding follows
+  place_of_finding: [at, in, of, "on", over]
+  # H2: "right mid and lower lung representing atelectasis": these link the finding in front to the one behind
+  linking: [representing, represents, represent, representative of, reflecting, reflects, reflect, suggesting, suggests,
+            suggestive of, indicating, indicates, indicative of, favoring, favors, favored, compatible with, consistent with,
+            due to]
+  # finite verbs: two parts of a sentence that each have one are two clauses
+  verbs: [is, are, was, were, has, have, had, remains, remain, persists, persist, appears, appear, shows, show,
+          demonstrates, demonstrate, reveals, reveal, may, might, can, could, cannot, should, would, projects,
+          terminates, ends]
+  plural_verbs: [are, were, have, remain, persist, appear, show, demonstrate]
+  # a part that starts with one of these has no subject of its own and stays with the part before it
+  no_subject: [it, they, this, these, which, that, one, now, currently, also, then, since, subsequently, again, still,
+               largely, completely, nearly, almost, otherwise, not, no longer]
+  # after a negated or doubtful finding, a list item that starts with one of these is a new statement
+  restart: [small, tiny, trace, large, minimal, mild, moderate, severe, marked, persistent, stable, unchanged, residual, new,
+            increased, decreased, worsening, improved, improving, patchy, linear, subsegmental, enlarged, normal, there,
+            a, an, the]
+
+  # D5, D13: these negate every finding after them in the clause
+  negation_before: ["no", without, w/o, neither, nor, never, negative for, free of, clear of, absence of, lack of,
+                    resolution of, complete clearing of, not show, not demonstrate, not reveal, not have, not represent, not suggest,
+                    not indicate, not consistent with, not a, not an, not any, not due to]
+  # D4: "resolved right effusion"
+  resolved_before: [resolved]
+  # D13: these negate the finding before them; "not" + a word of `seen` is added by the code
+  negation_after: [resolved, cleared, has disappeared, have disappeared, absent, excluded,
+                   ruled out, is negative,
+                   not recurred, not recur, not developed, not reaccumulated]
+  # "Pneumothorax: none." is NEG; after a comma "none" starts a part of its own (F1)
+  none: [none]
+  # with "not" at the end of a clause they negate it: "the right does not"
+  short_verbs: [does, do, did, is, are, was, were, has, have]
+  seen: [seen, identified, present, evident, visualized, visualised, visible, noted, detected, appreciated,
+         demonstrated, apparent, found, observed, shown, recognized]
+  # "not previously seen" speaks about the older film, not about this one
+  earlier: [previously, earlier, before, on prior, on the prior, on previous, on the previous, in the prior]
+
+  # D13: a negated change is not a negated finding ("no interval change in", "no increase in")
+  change: [change, changes, changed, increase, increased, increasing, decrease, decreased, decreasing, progression,
+           progressed, improvement, improved, improving, worsening, worsened, worse, enlargement, enlarging, growth,
+           grown, difference, smaller]
+  # "previously enlarged, now normal": the judgement behind one of these words counts
+  now: [now, currently, today]
+  enlarge: [enlargement, enlarging]                                  # for the heart these words are the finding itself
+  # G7, TO VALIDATE: a finding heading followed only by one of these (and a comparison with an older film) is UNC
+  no_change: [unchanged, stable, similar, "no ... change", "no ... changes", not ... changed, without ... change]
+  no_change_followers: [from, since, to, as, versus, vs, compared, in comparison, in size, in appearance, in extent,
+                        in the interval]
+  # G6, TO VALIDATE: "edema, worse on the right" compares two places; it does not say that the left is free
+  compared: [worse, worst, more, greater, greatest, larger, largest, smaller, smallest, less, most severe,
+             most pronounced, most prominent, most marked, most extensive, most conspicuous, most confluent, most dense,
+             most notable, most evident, most apparent]
+  # H1, TO VALIDATE: with a verb ("opacity is worse in the left lower lobe") the place does limit the finding, except for
+  # these findings and for a finding with one of the words in `widespread` in front of it
+  compared_always: [pulmonary_oedema]
+  widespread: [diffuse, widespread, multifocal]
+  # H1, TO VALIDATE: for these the place always limits the finding, with or without a verb
+  compared_never: [pneumothorax, nodule_mass]
+  # not a comparison of places: "more likely on the right", "larger than before at the left base"
+  not_compared: [likely, probably, possibly, than, compared, since, from, versus, vs]
+  # "no new ..." and "no new or worsening ..." stay NEG (D13, A13, TO VALIDATE)
+  new: [new]
+  # words that may stand between "no" and the word it belongs to
+  fillers: [significant, significantly, interval, appreciable, appreciably, substantial, substantially, definite,
+            definitely, convincing, obvious, overall, gross, grossly, further, other, any, major, marked, markedly,
+            notable, notably, relevant, clear, clearly, evidence of, evidence for, sign of, signs of, much, been, yet,
+            short-term, additional, really, completely, entirely, fully, longer, complete]
+  # "not resolved", "partially resolved": the finding is still there
+  still_present: [not, "no", partially, partly, incompletely, nearly, almost, largely, mostly, partial, incomplete, near]
+  resolved: [resolved, resolution, cleared, clearing]
+
+  # D13: doubt that beats a negation; these stand after or before the finding
+  not_excluded_after: [not excluded, not be excluded, cannot be excluded, can not be excluded, not entirely excluded,
+                       not be entirely excluded, cannot be entirely excluded, not be ruled out, cannot be ruled out,
+                       not ruled out, difficult to exclude, hard to exclude]
+  not_excluded_before: [cannot exclude, can not exclude, not exclude, cannot rule out, can not rule out, not rule out,
+                        cannot entirely exclude, difficult to exclude, hard to exclude, with or without]
+  # M4: a request is not a finding: UNC (TO VALIDATE)
+  requests: [to exclude, exclude, to rule out, rule out, r/o, to assess for, assess for, to evaluate for, evaluate for,
+             evaluation for, evaluation of, to evaluate, look for, to look for, to ensure, to document, to confirm]
+  # G2, TO VALIDATE: these say that the finding is already known, so the request says nothing against it: POS
+  follow_up: [further evaluate, further evaluation of, further characterize, further characterization of, further assess,
+              further assessment of, better evaluate, better characterize, better assess, follow up of, followup of]
+  # ... and so does a request about its change: "to document resolution of the consolidation"
+  follow_up_requests: [document, ensure, confirm, assess, assess for, evaluate, evaluate for, show, demonstrate, until,
+                       follow up to, followup to]
+  follow_up_change: [resolution of, clearing of, improvement of, improvement in, stability of]
+  # H3, TO VALIDATE: so does a request about "the", "this" or "known" finding: "evaluation of the nodule"
+  follow_up_if_known: [evaluate, evaluation of]
+  known_words: [the, this, known]
+  # "to further evaluate the lungs for a nodule" is a question again
+  follow_up_not: [for, presence]
+  # D4: doubt before the finding
+  uncertain_before: [possible, possibly, probable, probably, likely, unlikely, suspected, suspicious for, suspicion of,
+                     suspicion for, suggest, suggests, suggesting, suggestive of, concerning for, concern for,
+                     worrisome for, question of, questionable, uncertain, equivocal, may, might, could, presumed,
+                     presumably, potential, potentially, consider, versus, vs, history of,
+                     clearing of]                                    # F7, TO VALIDATE; "partial clearing" stays POS
+  # D4: doubt after the finding; only at the end of the clause or in front of one of `followers`
+  uncertain_after: [possible, possibly present, likely, likely present, unlikely, probable, suspected, questioned,
+                    questionable, uncertain, equivocal, may be present, might be present, could be present,
+                    not well seen, not well evaluated, not well visualized, if any, if present]
+  if_any: [if any, if present]                                       # also UNC directly in front of the finding
+  # F4: "atelectasis versus pneumonia" is UNC, but "larger versus prior" compares two films
+  versus: [versus, vs]
+  prior: [prior, previous, last, earlier, old, before, comparison, ___]
+  followers: [in, at, "on", given, today, currently, now, by, from, but]
+  # "likely unchanged": the doubt is about the comparison, not about the finding
+  doubt_about_other: [unchanged, stable, similar, chronic, old, increased, decreased, larger, smaller, worse, improved]
+
+# F1: a part without its own finding word ("none on the left", "small on the right", "the left has increased") takes
+# the finding of the part before it. It may hold only the words below, location words, and the lists `verbs`, `seen`
+# and `place` above. Any other word means that the part speaks about something else.
+ellipsis:
+  one: [one, ones]                                                   # "a small one on the right"
+  # at least one of these (or a verb, "none", "no", or a contrast word in front) makes it a statement
+  statement: [small, tiny, trace, large, minimal, mild, moderate, severe, marked, minor, persistent, stable, unchanged,
+              residual, new, increased, decreased, increasing, decreasing, worsening, worsened, improving, improved,
+              resolving, resolved, larger, smaller, worse, better, similar, possible, possibly, probable, probably, likely,
+              suspected, questionable, equivocal, excluded, absent, cleared, also, only]
+  glue: [a, an, the, "no", not, longer, be, been, being, to, still, now, again, too, if, any, slightly, mildly, moderately,
+         markedly, minimally, significantly, interval, ruled, out, side, sided, does, do, did]
+  # a part that starts with one of these only describes the finding before it ("bilateral, larger on the left")
+  describing: [larger, smaller, greater, more, less, worse, worst, better, most, mostly, mainly, predominantly, especially,
+               particularly, similar]
+  # "left lung unchanged" speaks about the lung; "none in the left lung" is about the finding
+  not_subjects: [lung, lungs, hemithorax, chest, hemidiaphragm, angle, angles, sulcus, sulci, apex, apices, base, bases,
+                 field, fields]
+  # G1: "effusion on the left and right hemidiaphragm is elevated": the second half speaks about something else
+  other_subjects: [hemidiaphragm, hemidiaphragms, diaphragm]
+# F3: in a part without a finding, a location next to one of these belongs to a normal statement ("right lung clear")
+# G1: the last two are not normal, but they speak about the lung itself in the same way
+normal_words: [clear, normal, unremarkable, aerated, expanded, inflated, sharp, intact, preserved, negative, hyperinflated,
+               hyperexpanded]
+
+# A location stands directly in front of a finding unless one of these is in between.
+phrase_breakers: [and, or, nor, with, without, in, at, of, "on", to, from, by, for, due, near, along, over, within, into,
+                  is, are, was, were, has, have, had, there, but, than, seen, noted, may, might, could, which, that,
+                  obscuring, obscures, obscured, overlying, involving, causing, behind]
+
+# ---------------------------------------------------------------------------------------------
+# Report layout
+# ---------------------------------------------------------------------------------------------
+# Header names follow normalize_section_names in txt/section_parser.py of github.com/MIT-LCP/mimic-cxr
+# (MIT License, Copyright (c) 2019 MIT Laboratory for Computational Physiology). The code and its table of
+# study ids are not copied. Names are compared in lower case.
+headers:
+  findings: [findings, finding, reference findings, findins, findindgs, findgings, findngs, findnings, finidngs]
+  impression: [impression, conclusion, conclusions, findings and impression, findings/impression, findings/ impression,
+               impresson, imprression, imoression, impressoin, imprssion, impresion, imperssion, mpression, impession]
+  # A15: the public parser files "ndication" under impression; here it is read as a cut-off "indication"
+  excluded: [indication, indications, idication, ndication, reason for examination, reason for exam, reason for study,
+             reason for the exam, reason, clinical indication, history, clinical history, clinical information,
+             clinical data, patient history, pfi, comparison, comparisons, reference exam, comparison exam,
+             comparison film, comparision, comparsion, comparrison, comparisions, comparison study, technique,
+             examination, exam, type of examination, type of exam, study, procedure, date]
+  # M1: not read, and reports that have them are counted
+  not_read: [wet read, wetread, addendum, notification, recommendations, recommendation(s), recommendation, comment,
+             comments]
+  # part of a longer header name; checked in this order: main sections, not read, excluded, exam titles
+  main_words: [impression, findings]
+  not_read_words: [wet read, addendum, notification, recommendation]
+  excluded_words: [indication, history, comparison, technique, reason for, clinical information, examination]
+  exam_title_words: [chest, portable, pa and lateral, lateral and pa, ap and lateral, lateral and ap, frontal and,
+                     two views, frontal view, pa view, ap view, one view, single view, lateral view, bone window,
+                     frontal upright, frontal semi-upright, ribs, pa and lat]
+  # A14: these do not end FINDINGS or IMPRESSION; the heading word stays with its text
+  sub_headings: [lungs, lung, lungs and pleura, lungs/pleura, lung fields, lung parenchyma, lungs and airways, airways,
+                 pleura, pleurae, pleural spaces, pleural space, pleural surfaces, heart, heart size, cardiac,
+                 cardiac silhouette, cardiomediastinal silhouette, cardiomediastinum, cardiovascular,
+                 heart and mediastinum, heart/mediastinum, mediastinum, mediastinum and hila, mediastinum/hila, hila,
+                 hilum, hila and mediastinum, bones, bone, bones and soft tissues, bones/soft tissues, osseous,
+                 osseous structures, bony structures, soft tissues, soft tissue, upper abdomen, abdomen,
+                 lines and tubes, lines/tubes, tubes and lines, tubes/lines, lines, tubes, support devices,
+                 support lines and tubes, lines and support devices, devices, diaphragm, vasculature,
+                 pulmonary vasculature]
+  # F5: headings made only of finding words and these words are sub-headings too ("PLEURAL EFFUSION", "LUNG NODULES")
+  finding_heading_words: [pleural, pulmonary, lung, focal, and, or]
+  # F5: the only headings that give a side, to every sentence under them
+  side_headings: {right lung: right, left lung: left}
+  # lines without a colon that are only a title
+  ignored_lines: [final report, final addendum, preliminary report]
+
+abbreviations: [dr, mr, mrs, ms, prof, vs, approx, e.g, i.e, cf, fig, st]   # a full stop after these never ends a sentence
+abbreviations_soft: [a.m, p.m, etc, cm, mm]                 # it ends one only in front of a capital letter
+
+# ---------------------------------------------------------------------------------------------
+# Chest ImaGenome regions (D9). Names: Table 4 of physionet.org/content/chest-imagenome/1.0.0/.
+# Regions that are not listed are counted and not used; whole-lung regions are left out on purpose.
+# ---------------------------------------------------------------------------------------------
+imagenome_regions:
+  right upper lung zone: RUZ                                         # same third
+  right apical zone: RUZ                                             # top of the upper third
+  right mid lung zone: RMZ                                           # same third
+  right lower lung zone: RLZ                                         # same third
+  right costophrenic angle: RCP                                      # same place
+  left upper lung zone: LUZ                                          # same third
+  left apical zone: LUZ                                              # top of the upper third
+  left mid lung zone: LMZ                                            # same third
+  left lower lung zone: LLZ                                          # same third
+  left costophrenic angle: LCP                                       # same place
+  cardiac silhouette: CS                                             # same place
+
+# ---------------------------------------------------------------------------------------------
+# CheXbert (D11). Order and class codes: public README and constants.py of stanfordmlgroup/CheXbert.
+# ---------------------------------------------------------------------------------------------
+chexbert_classes: [UNM, POS, NEG, UNC]                               # class index 0 blank, 1 positive, 2 negative, 3 uncertain
+chexbert_conditions:                                                 # model output order; null means not used
+  Enlarged Cardiomediastinum: null                                   # not in the finding list
+  Cardiomegaly: enlarged_cardiac_silhouette                          # D11
+  Lung Opacity: lung_opacity                                         # same finding
+  Lung Lesion: nodule_mass                                           # D11
+  Edema: pulmonary_oedema                                            # D11
+  Consolidation: consolidation                                       # same finding
+  Pneumonia: null                                                    # a diagnosis; counted, see count_condition
+  Atelectasis: atelectasis                                           # same finding
+  Pneumothorax: pneumothorax                                         # same finding
+  Pleural Effusion: pleural_effusion                                 # same finding
+  Pleural Other: null                                                # not in the finding list
+  Fracture: null                                                     # not in the finding list
+  Support Devices: null                                              # not in the finding list
+  No Finding: null                                                   # would turn silence into NEG
+# reports where this condition is POS or UNC while none of these findings is named are counted
+count_condition: {name: Pneumonia, without: [consolidation, lung_opacity]}

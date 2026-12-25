@@ -108,3 +108,47 @@ No real data has been run. Open method questions are listed for the point where 
 - T0.B1 `runs/registry.csv`: the row from the `--taix-only` run has `git_commit` `f2e2ee3-dirty` and a Windows absolute path in `config_path`. Re-record the run after the commit. Whether `runs/registry.csv` should stay tracked (`.gitignore` un-ignores it) is for Saad (owner of `runs.py`).
 - `make` is not available on this machine, so tests were run directly with `PYTHONPATH=src python -m pytest` (the `make test` target is `$(PY) -m pytest`).
 - T0.B1 C01 `rows`/`cols`: NIH rows are filled from CheXmask `Height`/`Width` (the size the masks are coded at) and get `pixel_aspect` from the original film size in `Data_Entry_2017_v2020.csv` (`fill_nih_geometry`). TAIX rows still have rows = cols = 0 and `pixel_aspect` NaN: the TAIX metadata CSV has no image size. Fill them from the TAIX images before any TAIX run of T2.A1. The existing `data/processed/devkit/` tables need a full re-run of `scripts/t0b1_devkit.py` (not `--taix-only`) to pick this up.
+
+## T1.B1 (report reader N1, C06)
+Built and tested on invented reports only. Every word list and rule marked TO VALIDATE is measured in T1.B2.
+- Pending:
+  1. **CheXbert check.** Clause 5 of CheXbert's `LICENSE.pdf` forbids moving the software to another location without
+     Stanford's written permission, so the weights and the program do not go to Kaggle or Colab. The check may run later on
+     the approved machine, with invented text only and everything downloaded there directly from Stanford, or on Kaggle
+     after written permission. Until then the `chexbert` backend stays NOT VERIFIED. Steps: `docs/t1b1_kaggle_checks.md`.
+     Open for KVS: if the weights are in an old format, loading them can run code hidden in the file. Q6 allowed that only
+     on Kaggle, away from the real reports. The guide stops there until KVS decides again.
+  2. **Backend of the real run.** Before it, KVS and Saad decide: wait for the CheXbert check, or use `patterns`, the
+     fallback named in main3.pdf. Never switch silently.
+  3. **Question for the mentor.** Clause 6 of the licence says that programs based on CheXbert belong to Stanford. Does this
+     concern our own loader, which was written from the public description?
+- C06 has no test patients until G-P4 (D-T1B1-2). How T1.B2 gets gold patients is open.
+- The merge step holds the whole table in memory. Measured by KVS's reviewer on Linux: 8,008,320 invented rows in 120
+  seconds with at most 2.8 GB. With test patients (about 9.8 million rows) expect about a quarter more.
+- Known limits of the `patterns` backend:
+  - "Small on the right. None on the left.": a separate sentence without a finding word is not linked to the one before.
+  - "Small effusion on the right, none on the left or in the lingula" loses the left side.
+  - "Fluid in the fissure" and "blunting of the costophrenic angle" give no finding.
+  - "Opacity at the right base likely representing atelectasis": the atelectasis explains the opacity, but it gets the
+    whole right side with `zone_inferred=True`, not the exact zone. After a place on both sides ("at both bases") it gets
+    both whole lungs. An oedema that explains the opacity gets all six zones (D-T1B1-3).
+  - The place stays with the first finding only directly behind "at", "in", "of", "on" or "over" (H2). In "opacity seen at
+    the right base likely representing atelectasis" (also "is seen at", "within", "projecting over") the place still goes to
+    the atelectasis, and the opacity is spread over all zones.
+  - Two places with only a comma between them: "Opacities in the right base, left mid lung may represent atelectasis" is
+    read as two statements, like "Effusion on the right, left base likely atelectasis" (H2). With "and" it is a list.
+  - "Effusion on the right, lower lobe likely atelectasis" is read as one place, so the effusion gets the right lower zone
+    without the costophrenic angle.
+  - "Perihilar opacities, worse on the right" gives the right zone only: the finding has a level of its own but no side.
+  - H1 (a comparison with a verb limits the finding, with exceptions) is TO VALIDATE. "Effusions are present, larger on the
+    right" has a verb too, so it gives the right side only.
+  - H3 ("evaluation of" and "to evaluate" a known finding is POS) is TO VALIDATE. Without "the", "this" or "known" it stays
+    UNC ("CT to evaluate left upper lobe nodule").
+  - "Evaluation of the lungs shows consolidation", "... shows no consolidation" and "evaluation of the bases is limited due to
+    effusion" are UNC, because "evaluation of" counts as a question. They should be POS, NEG and POS.
+  - "Suspect early left lower lobe consolidation." is POS, should be UNC.
+  - "No pneumothorax status post right thoracentesis." is NEG on the right only, should be NEG on both sides. "No
+    pneumothorax following left lung biopsy." has the same problem.
+- Airspace disease counts as consolidation, as in `n2.yaml`. CheXpert's phrase list puts it under lung opacity, so
+  `patterns` and CheXbert may disagree.
+- On resume, a shard with reports that never existed is read again every time (G4). This only costs time.

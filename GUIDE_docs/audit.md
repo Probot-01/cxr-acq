@@ -50,3 +50,1179 @@ Data: NIH ChestX-ray14 (images and Data_Entry_2017.csv: patient ID, follow-up in
 **Decisions:** D-T0B1-2 in `DECISIONS.md` (sign-off: awaiting KVS review).
 **Open items:** overlay alignment on real NIH X-rays not verified (no images locally); NIH chronology unverified; TAIX covers shard 1 of 37 (full set needed for E2.0b); `runs/registry.csv` row has `f2e2ee3-dirty` and a Windows path, and tracking it is Saad's call; `make` unavailable here.
 **Decision:** Nothing staged or committed; awaiting KVS review.
+
+---
+
+# T1.B1 Four-state report reader N1
+
+## Stage 1 (Start), 2026-12-24T13:41:46Z
+
+**user said:**
+
+````text
+<role>
+Act as a careful Python/ML research engineer pairing with me, KVS (Developer 2, Workstream B), on the cxr-acq research repository, using Claude Code. I am a third-year Computer Engineering student, so explain every important technical choice in plain English as you go: what you chose, what the alternative was, and why. Be precise and conservative. If something is not in the task card or in the repository, ask me. Never guess or invent an API, filename, label rule or number.
+</role>
+
+<context>
+Programme: two chest X-ray papers sharing one infrastructure (S1-S5).
+- Paper 1 (mine, lead author KVS): region-level finding detection using reliability-gated, mention-aware case (kNN) evidence, tested against image-level truth and under deliberately corrupted retrieval.
+- Paper 2 (Saad's): judging change between two films with a no-change reference conditioned on how each film was taken, calibrated per view transition (Mondrian conformal), with an explicit "indeterminate" output.
+
+This task: T1.B1 "Four-state report reader N1" (shared component S2), phase P1 (data foundation), exit gate G-P1.
+
+Why it matters: report labels are the training signal for both papers. "Not mentioned" (UNM) must stay separate from "negative" (NEG). Paper 1's vote excludes unmentioned neighbours (hypothesis H1.3). Paper 2's stable-pair miner N2 never treats silence as stability. A reader that confuses NEG with UNM would bias both papers.
+
+Upstream (all owned elsewhere, may or may not be merged yet):
+- T0.A2 (Saad): repository layout, contracts/, src/cxr/shared/io.py, src/cxr/runs.py, set_seed, test-lock guard.
+- T0.B1 (mine): dev kit and 100 invented synthetic reports in tests/fixtures/reports/ (covering positive, negative, uncertain, not mentioned, laterality, "unchanged", "AP portable").
+- T1.A1 (Saad): manifest and study table C02 (study_id, subject_id, study_datetime, order_in_patient, n_frontal, report_path).
+
+Downstream: T1.B2 (validation of N1 against gold sets, macro-F1 bar, finding-list decision; NOT part of this task), T2.A2 (Saad's N2 miner), T2.B3 (shared scorer), T4.B1 (mention-aware vote).
+
+Data situation: MIMIC credentialed access may still be pending. Until it arrives, everything is built and tested on synthetic fixtures and re-run on MIMIC later by me, on the approved machine only. Open dev-kit data (NIH, TAIX-Ray) has no free-text reports, so the 100 synthetic reports are the only text fixtures.
+</context>
+
+<given>
+Read these before planning. Inspect the real repository and tell me which paths are missing or different. Do not assume any of them exist.
+
+Governance and contracts:
+- AGENT_BRIEF.md, DECISIONS.md, KNOWN_ISSUES.md, CONTRACTS.md, README.md
+- docs/setup.md, docs/data_governance.md, docs/datasets.md
+- contracts/ (JSON schemas). Locate the exact files for C06 labels_n1 and C02 studies; do not guess names.
+
+C06 as described in the plan (the schema file in contracts/ is authoritative; do not change it):
+  study_id, finding, zone, state in {POS, NEG, UNC, UNM}, zone_inferred, source in {imagenome, text}, sentence_ids
+Identifiers carry a source prefix (e.g. mimic:). UNM is never stored as NEG.
+
+Existing code and APIs (verify signatures by reading them):
+- src/cxr/shared/io.py: read_table(name, path), write_table(name, df, path, split_hash). Check how it treats a table that does not depend on the split.
+- src/cxr/runs.py: start_run(cfg), end_run(metrics)
+- cxr.utils.set_seed (confirm the module path)
+- the test-lock guard (CXR_UNLOCK_TEST)
+- src/cxr/shared/manifest.py (T1.A1, may not be merged)
+- src/cxr/shared/reports_n1.py (to be created or extended by this task)
+
+Configuration:
+- configs/shared/ (zones.yaml is created by this task)
+- the config system chosen in T0.A2 (hydra, or YAML + pydantic; see DECISIONS.md)
+- environment.yml, conda-lock.yml, pyproject.toml (pinned; read-only for this task)
+
+Fixtures and tests:
+- tests/fixtures/reports/ (100 synthetic reports)
+- the C02 fixture and any C06 fixture under tests/fixtures/
+- tests/unit/, tests/integration/, the Makefile (make test), the scripts/ naming convention (one entry point per task, e.g. t1a1_build_manifest.py)
+
+Workflow:
+- guide_workflow.md (look at repo root, docs/, .claude/, .kiro/steering/; if you cannot find it, stop and ask me)
+- GUIDE_docs/GUIDE_state.md or guide-docs/guide-state.md (use whichever already exists; never create both; tell me which)
+
+Off-limits: data/raw/, data/interim/, anything under data/processed/ other than the open dev kit, and any real MIMIC, ImaGenome, Lunguage, VinDr, CheXpert or PadChest path.
+</given>
+
+<task>
+Task ID and name: T1.B1 Four-state report reader N1 (S2). Owner: KVS. Branch: t1-b1-n1.
+
+Objective: given a radiology report, produce study-level labels per finding and anatomical zone in four states (POS, NEG, UNC, UNM), written as contract C06.
+
+Fixed vocabulary:
+- Findings F (8): pleural effusion, consolidation, atelectasis, lung opacity, pulmonary oedema, pneumothorax, nodule/mass, enlarged cardiac silhouette.
+- Zones R (9): RUZ, RMZ, RLZ, RCP, LUZ, LMZ, LLZ, LCP, CS.
+
+Pipeline (from the task card; do not change the methodology):
+  section extraction (FINDINGS, IMPRESSION) -> sentence split -> CheXbert run locally per sentence (NegBio patterns as fallback) -> zone lexicon (laterality; upper/mid/lower; base; apex; costophrenic; retrocardiac; "bilateral" maps to both sides; an unlocalised mention maps to ALL valid zones with zone_inferred=True) -> study-level aggregation (POS beats UNC beats NEG; UNM if no mention). For MIMIC, ImaGenome attributes mapped to zones override text-based POS/NEG where present.
+
+Numbered implementation steps:
+1. Preconditions (read-only): confirm I am on branch t1-b1-n1, confirm T0.A2, T0.B1 and T1.A1 outputs exist (or report what is missing), read everything in <given>.
+2. Write configs/shared/zones.yaml: zone lexicon, ImaGenome region-to-zone map, CheXbert-category-to-finding map, valid (finding, zone) pairs, section headers, and any other parameter. Put a comment on every mapping. Validate it with the repo's config system. No thresholds or parameters hard-coded in Python.
+3. Write tests FIRST and show them failing (real output) before implementing:
+   - tests/unit/: one test file for each of read_report, sentences, label_sentence, assign_zone, aggregate. Use the 100 synthetic reports, and include at least: "no pleural effusion"; "effusions have resolved"; "possible small left effusion"; a report that never mentions the heart (must be UNM for CS); "bilateral" handling; unlocalised mention gives zone_inferred=True; the aggregation order POS > UNC > NEG; UNM when there is no mention; an ImaGenome override case using an invented attribute fixture.
+   - tests/integration/: end-to-end on the 100 fixture reports plus the C02 fixture, writing C06 through io.write_table and reading it back through io.read_table.
+4. Implement src/cxr/shared/reports_n1.py with read_report, sentences, label_sentence, assign_zone, aggregate. Keep functions small and pure; docstrings must state inputs, outputs and units. The labeller backend must be swappable (CheXbert with local weights read from config, NegBio-pattern fallback, and a deterministic test double), so ALL fixture tests pass without CheXbert weights and without any network. Never download weights or data at runtime.
+5. Write one entry-point script under scripts/ (proposed name scripts/t1b1_<name>.py, to be confirmed with me) that:
+   - streams reports in chunks (my machine has 8 GB RAM; never load all reports into memory);
+   - is resumable (done-list or shards);
+   - writes C06 via io.write_table;
+   - calls cxr.utils.set_seed and records the run via cxr.runs;
+   - records throughput and failures;
+   - has a fixture mode (default) and a real mode that only I run.
+6. Produce the label distribution table (per finding and state), from fixtures in your tests and from real data when I run it. Path and columns are to be confirmed with me.
+7. Update README.md with how to run the task. Propose DECISIONS.md lines (the mappings, the valid-pair table, the aggregation precedence) for my approval; do not write them without it.
+
+Expected outputs: C06 (fixture version by you, real version by me); src/cxr/shared/reports_n1.py; configs/shared/zones.yaml; unit and integration tests; the entry-point script; the label distribution table per finding and state.
+
+SPEC GAPS: the task card is silent on the points below. Do not guess. In the Requirements stage ask the (at most six) questions that most change what you build, and list the rest as explicit "ASSUMPTION: needs KVS approval" lines in requirements.md.
+ G1. Which (finding, zone) pairs are "valid" (T2.B3 will reuse this definition; a cross-task decision).
+ G2. How CheXbert's output categories map to the 8 findings, especially nodule/mass, pulmonary oedema and enlarged cardiac silhouette; how CheXbert's blank / positive / negative / uncertain map to UNM / POS / NEG / UNC at sentence level. Verify against the public CheXbert documentation.
+ G3. Expected labels for "effusions have resolved" and "possible small left effusion" (the card names these tests but not their expected labels), and whether T0.B1's fixtures carry gold labels.
+ G4. The ImaGenome attribute input format (not a contract C01-C16, no fixture) and what "override where present" means in granularity. You may only propose an invented fixture schema. I verify the real format on the approved machine.
+ G5. The zone_inferred rule when explicit and inferred evidence mix for one (finding, zone).
+ G6. sentence_ids format (must never embed report text).
+ G7. Distribution table path and columns; script name.
+ G8. Behaviour for reports lacking FINDINGS or IMPRESSION sections.
+ G9. How write_table should be called for C06, given that C06 does not depend on the split. Do not modify io.py.
+
+Explicit exclusions (do not do these):
+- Validation against ImaGenome gold or Lunguage, metrics, bootstrap CIs, and the macro-F1 bar (that is T1.B2).
+- Confirming or reducing the finding list F.
+- Zones from CheXmask masks (T2.B1), the N2 stable-pair miner, any model training.
+- Changes to contracts/, io.py, runs.py, pinned dependencies or lockfiles.
+- Any real-data run, any download, any use of the test split.
+- Any feature not named above (suggest it in one line at Finish instead).
+</task>
+
+<rules>
+1. Read the complete task card (this prompt) and every file named in <given> before writing anything.
+2. Do not change anything in contracts/ or any interface without my explicit authorization. A contract change needs both developers' sign-off and a DECISIONS.md line. Use src/cxr/shared/io.py for all table reads and writes.
+3. Synthetic fixtures only. Never request, open, print, paste or process records, reports or images from MIMIC, ImaGenome, Lunguage, VinDr, CheXpert, PadChest or any credentialed dataset. If a command would touch such data, stop and tell me.
+4. Even for invented fixture text, never write report or sentence text to logs, run records, the distribution table or C06. Use sentence_ids only.
+5. UNM is never the same as NEG. UNM is never written as NEG, and this is enforced by a runtime assertion in the code path that builds and writes C06, not only by a test. Any consumer needing a binary label converts explicitly in its own code with a comment; none exists in this task.
+6. All thresholds and parameters (lexicon, mappings, headers, paths to weights, batch sizes) come from configuration files. None are hard-coded.
+7. Seed every random or model operation via cxr.utils.set_seed and the config seed.
+8. Every script that produces a result writes a run record via cxr.runs.
+9. Write tests before implementation. Unit tests in tests/unit/, integration tests in tests/integration/. Show the tests failing first, then passing, with real output.
+10. Preserve test-split locking. This task never reads the test split. Never set CXR_UNLOCK_TEST or add any way around the lock.
+11. Keep functions small and pure where possible. Docstrings state inputs, outputs and units.
+12. Preserve pinned dependency versions and lockfiles. Do not add a package or change a version. NegBio and CheXbert are not in the pinned list, so stop and ask me before adding or importing either as a dependency. If you think a pinned version is wrong, check the package index and tell me; do not trust memory.
+13. Do not expand scope. Anything extra goes in one line at Finish.
+14. Do not fabricate results. Quote only real command output. If you no longer have the output, run the command again. If you cannot run something, say so.
+15. Keys and secrets stay in .env. Never open, print or search .env. Use 127.0.0.1, never localhost. Do not download data or weights. If something must be downloaded, give it to me as a manual step.
+16. Compute limits. My laptop has an Intel CPU, 8 GB RAM and no GPU. Locally you may run only light work: git, ruff, pytest on small fixtures, and tiny scripts. Do not load a transformer model (including CheXbert), install large packages, or start long jobs locally without asking me first. Stream data; never load everything into RAM. Anything heavy becomes a manual step for me with a labelled place to run it:
+    - [LOCAL PC]: light work only.
+    - [KAGGLE]: preferred for CPU-heavy or GPU work, and ONLY on synthetic fixtures or open data (for example, benchmarking CheXbert throughput on the 100 invented reports).
+    - [COLAB]: fallback with the same restriction as Kaggle.
+    - [APPROVED MACHINE]: the only place real MIMIC reports may be read or processed, per docs/data_governance.md.
+    Real MIMIC reports never go to Kaggle, Colab, any cloud notebook, or any online AI service.
+17. Work only on branch t1-b1-n1. If I am on another branch, stop and tell me. Never commit or push unless I ask, with the message I give.
+18. Apply the G.U.I.D.E. rules in <how_we_work>, including the approval gates.
+</rules>
+
+<success_criteria>
+The task is complete only when every criterion below is shown with real output you have just produced. Criteria that need real data are listed as "to be verified by developer"; do not mark them done yourself. These are the four acceptance criteria from the task card, copied exactly:
+"All fixture tests pass; no report text leaves the machine; UNM never written as NEG (asserted); distribution table produced."
+
+C1. All fixture tests pass.
+  - Demonstrate: unit tests for read_report, sentences, label_sentence, assign_zone and aggregate, and an end-to-end integration test on the 100 synthetic reports. They must include "no pleural effusion", "effusions have resolved", "possible small left effusion", and the report that never mentions the heart (UNM for CS).
+  - Command: make test, and pytest on the new unit and integration test files (names proposed in the execution plan; confirm with me), with -v.
+  - Evidence: the pasted pytest summary line (counts of passed, failed, skipped), the per-test names, and the earlier failing run from before implementation.
+  - Developer-only: none for the fixture tests. CheXbert-backend behaviour on real weights is verified by me.
+
+C2. No report text leaves the machine.
+  - Demonstrate (agent, on fixtures):
+    (a) C06 has no free-text column, only sentence_ids;
+    (b) a test scans the C06, the distribution table, the run record and the logs produced from fixtures and finds none of the fixture sentence strings;
+    (c) the integration test passes with network sockets disabled;
+    (d) a static check shows reports_n1.py and the script import no networking or upload libraries.
+  - Evidence: names of those tests and their pasted pass lines.
+  - Developer-only (approved machine): confirm the real run happened only there, no outbound upload occurred, and no output file, log or commit contains report text. Give me exact commands to check this.
+
+C3. UNM never written as NEG (asserted).
+  - Demonstrate: a runtime assertion in the aggregate/write path; a test where a study with no mention gives UNM for every (finding, zone) pair; a test where a deliberately injected bug that would write NEG for empty evidence makes the assertion fail; a check over all 100 fixture reports that every (finding, zone) with no contributing sentence is UNM.
+  - Evidence: test names, pasted pass lines, and the failing line showing the assertion triggers.
+  - Developer-only: re-check the assertion count and the NEG/UNM rows of the real C06 on the approved machine.
+
+C4. Distribution table produced.
+  - Demonstrate: the script produces a per-finding, per-state count table from the fixtures. Path and columns are as agreed with me (gap G7).
+  - Evidence: the command, the file path, and the first lines of the table (counts only, no text).
+  - Developer-only: the real table from all MIMIC reports, plus the recorded throughput and failures (the task card also requires me to run on all MIMIC reports on the approved machine).
+
+Card deliverables to show in addition: C06 (fixture version by you, real version by me); the module and tests; configs/shared/zones.yaml with a comment on every mapping.
+</success_criteria>
+
+<how_we_work>
+Follow the classroom G.U.I.D.E. workflow in guide_workflow.md. It replaces your built-in workflow. The rules below are the essentials. If guide_workflow.md says more, it wins.
+
+Stages. Stop after each stage and wait for my written answer. Never move on by yourself.
+1. Start: read the workflow state file (GUIDE_docs/GUIDE_state.md or guide-docs/guide-state.md; create it only if neither exists), the repository, and every file in <given>. Report in 3-4 lines what you found, which dependencies are present or missing, and what comes next. Wait.
+2. Requirements: write at most six questions to GUIDE_docs/discover/requirements/requirement-verification-questions.md (or the existing equivalent). Each has options A-D plus "Other (please describe)", your recommended option with a one-sentence reason, and an [Answer]: line. Then list your assumptions. After my answers, check they fit as one design (ask one short follow-up if two conflict). Write requirements.md (about 300 words: goal, functional requirements, guardrails and how code enforces them, how each requirement is tested). Stop for approval.
+3. User stories: the task card does not ask for them. Say so explicitly and skip.
+4. Execution plan: write GUIDE_docs/discover/plans/execution-plan.md (files to add or change in order, tests to write, what you will not do). Stop for approval.
+5. Code generation plan: write the checkbox plan under GUIDE_docs/build/plans/. Stop for approval.
+6. Implementation: tests first (show them failing), then code, ticking each checkbox as you finish it. Run light local checks only (rule 16).
+7. Validation: run the required tests and commands (make test, pytest, ruff), then write a short test report quoting real output.
+8. Finish: report actual evidence for each success criterion, mark developer-only criteria as "to be verified by developer", give a short interface-compliance note for Saad's review, and wait for my approval. Update the audit and state files BEFORE any commit. Commit only when I ask, with my message. Run the staged-file key check from guide_workflow.md and show me the staged file list.
+
+No application code before I have approved requirements, execution plan and code generation plan in writing, in this chat.
+
+At EVERY stop, use this exact message layout:
+  A. Where we are: stage name, branch, what is approved so far.
+  B. Checklist: every rule and success criterion relevant to this stage, each as PASS or FAIL with the quoted line or output that proves it (one check per item; "all PASS" is not enough).
+  C. TRACK 1 - AGENT WORK: what I did this stage, and exactly what I will do next once approved.
+  D. TRACK 2 - YOUR MANUAL WORK (KVS): a numbered list. For each step give: the place to run it ([LOCAL PC], [KAGGLE], [COLAB] or [APPROVED MACHINE]), the exact command or click path, what output to expect, and what to bring back to me. If a step cannot run on an Intel 8 GB CPU laptop, say so up front and name the right place.
+  E. What I need from you to continue (approval, answers, or both).
+
+Expected manual/agent split (adapt it to what you actually find):
+- Start. Agent: inspect the repo and report. Manual [LOCAL PC]: create or switch to branch t1-b1-n1; confirm T0.B1 and T1.A1 are merged; tell me which machine is the approved machine and whether CheXbert weights are available under a compatible licence (TO VALIDATE in P0).
+- Requirements. Agent: write the questions and requirements.md. Manual: fill the [Answer]: lines, approve or reject the assumptions, and decide G1 and G2 (they affect T2.B3 later).
+- Plans (execution and code generation). Agent: write them. Manual: read and approve in writing.
+- Implementation and validation. Agent: tests first, implementation, light local test run. Manual [LOCAL PC]: run make test yourself and compare with the pasted output. Optional [KAGGLE, preferred; COLAB fallback]: benchmark CheXbert throughput on the 100 invented fixture reports only, to project the real runtime. Give me the notebook cells and the data to upload, and confirm the weights' licence first.
+- Finish. Manual [APPROVED MACHINE only]: pull the branch; install the environment; place CheXbert weights at the config path; run the script in fixture mode; then run it on all MIMIC reports (streamed, resumable); record throughput and failures from the run record; read io.read_table validation output; run the checks for C2 and C3; check the real distribution table; commit and merge when satisfied; ask Saad to review the merge request for interface compliance; add the agreed lines to DECISIONS.md. Give me every command written out.
+
+Audit trail: keep GUIDE_docs/audit.md as guide_workflow.md describes. The first entry quotes this entire first message exactly, in a code block. Append an entry for every message I send, quoting my exact words. Take every timestamp by running: date -u +%Y-%m-%dT%H:%M:%SZ. Append only.
+
+Start now: in one sentence tell me what you are about to do, then begin stage 1. Suggest anything beyond this task in one line at Finish instead of building it.
+</how_we_work>
+````
+
+**Done:** Read-only inspection of the repository, workflow and state files. Baseline: 79 passed, ruff clean. Reported branch `t0-b1-devkit` instead of `t1-b1-n1`, and eight differences from the task card. This entry was written later, after the branch was corrected.
+**Decision:** Stopped at Stage 1; awaiting KVS.
+
+## Stage 1 (Start follow-up), 2026-12-24T13:52:49Z
+
+**user said:**
+
+````text
+Continue T1.B1, G.U.I.D.E. Stage 1 follow-up. Everything in my first message still applies: no application code before written approvals, real output only, no credentialed data, and the A-E stop layout at every stop.
+
+MY ANSWERS TO YOUR STAGE 1 REPORT
+- Branch: I created t1-b1-n1 from t0-b1-devkit with: git switch -c t1-b1-n1
+- Saad has reviewed t0-b1-devkit and everything on it. I authorise the merge of t0-b1-devkit into main (details in step 5).
+- Approved machine: [KVS: fill in, or leave "not known yet"]
+- CheXbert weights and licence: [KVS: fill in, or leave "not known yet"]
+- I am asking Saad separately about open-data-run and t0-b1-image-size. Do not wait on him.
+
+DO THESE STEPS IN ORDER. Stop after step 9.
+
+1. Check the branch and tree. Run: git branch --show-current and git status --short.
+   - The branch must be t1-b1-n1 and the tree must be clean.
+   - If not, stop and tell me. Do not stash, reset or clean anything.
+
+2. Fetch code only. Run: git fetch origin, then git branch -a and git remote -v.
+   - If the fetch fails (authentication or network), give me the exact command to run myself and stop.
+
+3. Inspect read-only. Compare these refs where they exist: main, origin/main, t0-b1-devkit, origin/t0-b1-devkit, origin/open-data-run, origin/t0-b1-image-size. Run:
+   - git rev-parse for each ref, to see whether local and origin copies differ
+   - git log --oneline main..t0-b1-devkit (what main lacks)
+   - git log --oneline t0-b1-devkit..main and git log --oneline main..origin/main (what t0-b1-devkit lacks, and whether local main is behind origin/main)
+   - git diff --name-only and git diff --stat for those ranges
+   - for open-data-run and t0-b1-image-size: git log --oneline HEAD..<ref> and git diff --name-only HEAD...<ref>
+   Also confirm that HEAD already contains each of these (git cat-file -e HEAD:<path>):
+   - src/cxr/shared/manifest.py, src/cxr/shared/io.py, src/cxr/runs.py, src/cxr/utils.py
+   - contracts/C06_labels_n1.schema.json
+   - tests/fixtures/reports/categories.csv
+   Never open anything under data/ or any .env. If local t0-b1-devkit differs from origin/t0-b1-devkit, tell me before merging, because Saad may have reviewed the remote one.
+
+4. Decide what is needed. An incoming commit is needed only if it touches one of these:
+   - contracts/ (the C02 or C06 schemas, CONTRACTS.md)
+   - src/cxr/shared/io.py, src/cxr/runs.py, src/cxr/utils.py, or the test-lock guard
+   - src/cxr/shared/manifest.py and its tests and fixtures (T1.A1)
+   - tests/fixtures/reports/ (T0.B1)
+   - configs or docs that those tasks use
+   Everything else coming from open-data-run or t0-b1-image-size is not needed. List each such commit in one line and do not merge it.
+
+5. Merges. I authorise MERGE COMMITS ONLY, and only these, in this order.
+   5a. Merge t0-b1-devkit into main.
+      - git switch main
+      - if local main is behind origin/main: git merge --ff-only origin/main (if it cannot fast-forward, stop and tell me)
+      - git merge --no-ff t0-b1-devkit -m "Merge t0-b1-devkit into main: T0.B1 open-data dev kit (reviewed by Saad)"
+      - run python -m pytest -q and ruff check . on main and quote the real output
+   5b. Return and sync.
+      - git switch t1-b1-n1
+      - git merge main -m "Merge main into t1-b1-n1: sync T0.B1 and upstream before T1.B1"
+      - if t1-b1-n1 already contains main, say so and make no merge
+   Not authorised:
+   - git push of any branch (tell me the exact push commands instead, and tell me if main looks protected or if the repository seems to use pull requests; then I will decide)
+   - merging open-data-run or t0-b1-image-size. If inspection shows one is needed, ask me first and give the reason.
+   - rebase, reset --hard, force push, branch deletion, stash, clean, or any other commit
+   If incoming commits change contracts/, io.py, runs.py, pyproject.toml or uv.lock, list them in your stop message. Never edit those files yourself.
+
+6. If there is ANY merge conflict, or git refuses to merge, in 5a or 5b:
+   - run git merge --abort so the tree returns to how it was, then stop
+   - show me each conflicted file
+   - for each file, say what our side changed and what their side changed, with commit hashes and subjects. Short code or config hunks are fine, never data.
+   - give me your proposed resolution, why, and what it means for T1.B1
+   - give me the exact commands you would run, and the alternative
+   - wait for my explicit yes before you apply anything
+   Never resolve a conflict silently, even a lockfile or whitespace one. Never use -X ours, -X theirs, git checkout --ours or git checkout --theirs without my yes.
+
+7. Verify on t1-b1-n1 after the merges, or after a "nothing to merge" result. Run these and quote the real output:
+   - python -m pytest -q (baseline was 79 passed; explain any difference)
+   - ruff check .
+   - git log --oneline --graph -n 15
+   - git status --short
+   - git branch --show-current (must print t1-b1-n1)
+
+8. Only after steps 1-7, with the tree clean and the branch t1-b1-n1, write the audit and state files. Do not commit them.
+   - GUIDE_docs/audit.md gets two entries. The first quotes my whole first message exactly, using your recorded time 2026-12-24T13:41:46Z. The second quotes THIS message exactly.
+   - Update GUIDE_docs/GUIDE_state.md for T1.B1, and note that t0-b1-devkit was merged into local main after Saad's review.
+   - date -u does not exist in PowerShell. Take timestamps with:
+     python -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))"
+
+9. Stop and give the A-E layout, with TRACK 1 (agent) and TRACK 2 (my manual steps, each labelled with where to run it). Include the exact git push commands for local main, if they are needed, as a manual step for me.
+
+[KVS: keep the next line only if you approve. Delete it to make me wait.]
+I approve Stage 2 (Requirements), but only if steps 1-7 end clean: correct branch, no conflict, tests green.
+
+HOW TO HANDLE YOUR TABLE FINDINGS WHEN YOU WRITE THE REQUIREMENTS STAGE
+- C06 is split_dependent in the schema. The schema wins, and contracts/ and io.py stay untouched.
+  - Fixtures use a fixture split hash from tests/fixtures.
+  - The real run needs the real split hash from T1.A2 (Saad's task), which the T1.B1 card does not list as a dependency. Raise this as a question, and put it in your Finish note for Saad.
+- "Run on all MIMIC reports" versus the test lock: do not decide this yourself. Ask me as a question with options.
+  - Facts to include: labelling reports of test patients counts as touching test patients before G-P4. Also, T1.B2 validates N1 on held-out benchmark patients, who are forced into the test split.
+  - Give your recommendation and say what it needs from Saad, from the mentor, and in DECISIONS.md.
+- Do not edit the 100 T0.B1 reports or the existing C02 fixture. For the integration test, create a NEW invented fixture:
+  - Windows-safe file names, with no ":" in any file name.
+  - A study_id to report-file link.
+  - Reports that have FINDINGS and IMPRESSION headers.
+  - Extra sentences that use upper, lower, base, apex, costophrenic and retrocardiac.
+  Propose the behaviour for reports without headers (G8), since all 100 existing ones lack them.
+- G1: write a PROVISIONAL valid (finding, zone) table, clearly marked provisional. main2.pdf says it is fixed later from fit counts of at least 200 explicit positives.
+- G3 and G6 are already answered by the repository (resolved effusions are NEG per D-T0B1-2; "possible small left effusion" is UNC; sentence_ids is a list of integers). Confirm them in requirements.md instead of asking.
+- Use the real signatures of start_run, end_run, read_table and write_table. Use python -m pytest, because make is not installed. uv.lock is the lockfile and stays unchanged.
+- Still at most six questions.
+````
+
+**Done:** Fetched origin. Merged `t0-b1-devkit` into local `main` (3e5b123) and `main` into `t1-b1-n1` (177d4e7), no conflicts. `open-data-run` and `t0-b1-image-size` not merged. `PYTHONPATH=src python -m pytest`: 79 passed; plain `python -m pytest` fails at collection (stale editable-install path in `.venv`); ruff clean. Nothing pushed.
+**Decision:** KVS authorised the two merges. The Stage 2 approval line was conditional and had unfilled template placeholders beside it; stopped after step 9 as instructed.
+
+## Stage 1 (Start, remote audit request), 2026-12-24T17:50:46Z
+
+**user said:**
+
+````text
+Continue T1.B1, G.U.I.D.E. Stage 1 follow-up: REMOTE AUDIT AND SYNC. No application code. Everything in my first message still applies (no credentialed data, real output only, A-E stop layout, Windows PowerShell, python -m pytest instead of make).
+
+GOAL: find out the full state of the remote, then bring into t1-b1-n1 everything T1.B1 needs, and nothing else. Saad is ahead of me, so do not assume that my local view is current.
+
+Facts you may rely on:
+- T1.B1 depends on T0.B1 (my fixtures), T1.A1 (Saad's manifest and study table C02) and, implicitly, T0.A2 (contracts, io.py, runs.py, set_seed, test lock).
+- C06 is split_dependent in the schema, so the later real run needs Saad's split hash from T1.A2 (split.py, C05). T1.A2 is not needed for fixture work.
+- Saad has reviewed t0-b1-devkit and everything on it.
+
+PART 1: READ-ONLY AUDIT (do all of it before any merge)
+1. git branch --show-current and git status --short. The branch must be t1-b1-n1 with a clean tree. If not, stop. Do not stash, reset or clean.
+2. git fetch origin --prune (code only). If it fails, give me the exact command to run myself and stop.
+3. List the remote state:
+   - git remote -v and git branch -r
+   - for every remote branch: last commit hash, author, date, subject, and whether it is merged into origin/main (git branch -r --merged origin/main and git branch -r --no-merged origin/main)
+   - for local main, t0-b1-devkit and t1-b1-n1: ahead and behind counts against their origin counterparts and against origin/main (git rev-list --left-right --count A...B)
+   - any tags that look like releases or gates (git tag)
+4. For every ref that has commits HEAD lacks, show git log --oneline HEAD..<ref> and git diff --name-only HEAD...<ref>. Never open anything under data/ or any .env.
+5. Classify each incoming commit as one of:
+   - NEEDED NOW: it touches contracts/ (C02, C06, CONTRACTS.md), src/cxr/shared/io.py, runs.py, utils.py, the test-lock guard, manifest.py and its tests and fixtures, tests/fixtures/reports/, or configs and docs those tasks use.
+   - NEEDED LATER (real run): it adds split.py, the split config, C05, the leakage tests, or the split hash (T1.A2).
+   - NOT NEEDED: everything else (Paper 2 work, graph work, descriptors, image-size work, and so on).
+6. Also report, for each file in NEEDED NOW or NEEDED LATER, whether it changes an interface: contracts/ schemas, function signatures in io.py, runs.py or utils.py, and pyproject.toml or uv.lock (pinned dependencies). I must see these in your report before anything is merged.
+
+PART 2: MERGES. I authorise MERGE COMMITS ONLY, as follows.
+7. Already authorised (skip any that is already done, and say so):
+   a. Update local main: git switch main, then git merge --ff-only origin/main if main is behind. If it cannot fast-forward, stop and tell me.
+   b. Merge t0-b1-devkit into main: git merge --no-ff t0-b1-devkit -m "Merge t0-b1-devkit into main: T0.B1 open-data dev kit (reviewed by Saad)". If local t0-b1-devkit differs from origin/t0-b1-devkit, stop and tell me first, because Saad may have reviewed the remote one.
+   c. Run python -m pytest -q and ruff check . on main and quote the real output.
+   d. git switch t1-b1-n1, then git merge main -m "Merge main into t1-b1-n1: sync upstream before T1.B1". If t1-b1-n1 already contains main, make no merge.
+8. NOT merged without asking me first, even if classified NEEDED NOW or NEEDED LATER: any branch that is not yet in origin/main. For each such branch, give me one block with:
+   - branch name, author, and last commit date
+   - the commits and files involved
+   - why T1.B1 needs it (or will need it later)
+   - whether it changes any interface (item 6)
+   - the exact merge command, and the risk
+   Then wait for my explicit yes for each branch.
+9. NOT merged ever, unless I say so: branches classified NOT NEEDED.
+10. Not authorised: git push (give me the exact push commands as a manual step and tell me if main looks protected or the repository seems to use pull requests), rebase, reset --hard, force push, branch deletion, stash, clean, git checkout --ours or --theirs, merge strategy options -X ours or -X theirs, and any commit other than the merge commits above.
+
+PART 3: CONFLICTS (applies to every merge above)
+11. On ANY conflict, or if git refuses:
+   - run git merge --abort so the tree is exactly as it was, then stop
+   - show each conflicted file
+   - for each file, what our side changed and what their side changed, with commit hashes and subjects (short code or config hunks are fine, never data)
+   - your proposed resolution, why, and what it means for T1.B1
+   - the exact commands you would run, and the alternative
+   - wait for my explicit yes before applying anything
+   Never resolve a conflict silently, even a lockfile or whitespace one.
+
+PART 4: VERIFY AND RECORD
+12. On t1-b1-n1, quote the real output of:
+   - python -m pytest -q (the last baseline was 79 passed; explain any difference)
+   - ruff check .
+   - git log --oneline --graph -n 15
+   - git status --short
+   - git branch --show-current (must print t1-b1-n1)
+13. Only after step 12, with a clean tree, write the audit and state files (do not commit them):
+   - append to GUIDE_docs/audit.md an entry that quotes THIS message exactly (and the first-message entry, if it is still missing, using your recorded time 2026-12-24T13:41:46Z)
+   - update GUIDE_docs/GUIDE_state.md with the sync result
+   - timestamps with: python -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))"
+
+STOP after step 13 and give the A-E layout:
+- A: where we are.
+- B: checklist with a quoted proof per item.
+- C: TRACK 1, what you did.
+- D: TRACK 2, my manual steps, each labelled with where to run it, including the git push commands for main if they are needed, and a ready-to-send question for Saad about any NEEDED branch that is not in origin/main (and about when T1.A2 and the split hash will be merged).
+- E: what you need from me. Do not start Stage 2 until I approve in writing.
+````
+
+**Done:** Message received 2026-12-24T13:56:31.587Z; this entry was written later, with the next one. Stopped at its step 1 because the tree was not clean (the two GUIDE files were uncommitted). Nothing fetched or merged.
+**Decision:** Replaced by KVS's next message.
+
+## Stage 1 (Start, sync with Saad's work), 2026-12-24T17:50:46Z
+
+**user said:**
+
+````text
+Continue T1.B1, G.U.I.D.E. Stage 1: COMMIT, SYNC WITH SAAD'S WORK, PROGRESS REPORT, REVIEW ZIP.
+This message replaces my earlier "remote audit and sync" prompt. Do not run that one.
+No application code. Do not start Stage 2. All rules in my first message still apply.
+
+Context: Saad is ahead in his tasks and has merged his work into main on the remote. My local view is stale. T1.B1 depends on T0.B1 (my fixtures) and T1.A1 (study table C02), and in practice on T0.A2 (contracts, io.py, runs.py, set_seed, test lock). The real run also needs the split hash from T1.A2.
+
+PART 1: CLEAN THE TREE
+1. git branch --show-current must print t1-b1-n1. git status --short must list only GUIDE_docs/audit.md and GUIDE_docs/GUIDE_state.md. Otherwise stop.
+2. Stage exactly those two files. Run the staged-file key check from guide_workflow.md (PowerShell version). It must print nothing. Show the staged file list.
+3. git commit -m "docs(t1b1): record Stage 1 audit and state"
+4. git status --short must print nothing.
+
+PART 2: FETCH AND INSPECT, READ-ONLY
+5. git fetch origin --prune. If it fails, give me the command to run myself and stop.
+6. Report:
+   - every remote branch: last commit, author, date, subject, and whether it is merged into origin/main
+   - ahead/behind counts for t1-b1-n1 and local main against origin/main
+   - whether t0-b1-devkit is already contained in origin/main and in local main
+   - git log --oneline HEAD..origin/main and git diff --stat HEAD...origin/main
+7. Data safety check BEFORE merging, on file names only. Saad may have run on real data.
+   - git ls-tree -r --name-only origin/main: list anything under data/, runs/, models/ or reports/, and any .csv, .parquet, .npy, .dcm, .jpg or .png file
+   - git grep -lE "(mimic:)?(p|s)?[15][0-9]{7}" origin/main: print file names only, never the matching lines
+   - If a hit outside tests/ could be a real patient, study or image record, or report text, STOP. Give me the file names only. Do not open the files and do not merge.
+8. List incoming changes to contracts/, io.py, runs.py, utils.py, manifest.py, split.py, the test lock, configs/, pyproject.toml and uv.lock. Say in plain English whether each one changes an interface.
+
+PART 3: MERGE
+9. Merge Saad's work into my branch:
+   git merge --no-ff origin/main -m "Merge origin/main into t1-b1-n1: sync Saad's work before T1.B1"
+   If my branch already contains origin/main, say so and make no merge.
+10. Local main:
+   - if it can fast-forward to origin/main: git switch main, git merge --ff-only origin/main
+   - then, if t0-b1-devkit is still not contained in main, merge it (Saad has reviewed it): git merge --no-ff t0-b1-devkit -m "Merge t0-b1-devkit into main: T0.B1 open-data dev kit (reviewed by Saad)"
+   - if local main has diverged from origin/main, leave it alone and explain why
+   - return with git switch t1-b1-n1
+11. Do not merge any other branch. If an unmerged branch affects T1.B1, tell me the branch, commits, files, reason, risk and exact command, and wait for my yes.
+12. ON ANY CONFLICT, in any file, including audit.md, GUIDE_state.md, DECISIONS.md and uv.lock:
+   - record the conflicted files and hunks, then run git merge --abort and stop
+   - for each file: what my side changed, what Saad's side changed (commit hashes and subjects), your proposed resolution, why, its effect on T1.B1, the exact commands, and the alternative
+   - wait for my explicit yes. Never resolve silently. Never use -X ours/theirs or checkout --ours/--theirs without my yes.
+13. Not authorised: push, rebase, reset --hard, stash, clean, branch deletion, or any commit other than the one in step 3 and the merge commits above. If a push is needed, give me the command as a manual step.
+
+PART 4: VERIFY
+14. On t1-b1-n1, quote the real output of: python -m pytest -q, ruff check ., git status --short, git log --oneline --graph -n 15.
+   - Last baseline was 79 passed. Explain any difference.
+   - If tests fail because a new dependency is missing, do not install it. Name the package, its pinned version and approximate size, and give me the install command. My PC has 8 GB RAM and no GPU.
+   - If tests fail for another reason, do not fix Saad's code. Report the failure and its likely cause.
+
+PART 5: UNDERSTAND SAAD'S PROGRESS
+15. Read the merged code, tests, configs, contracts, DECISIONS.md, KNOWN_ISSUES.md, CONTRACTS.md, docs/ and reports/phase_reviews/. Do not open data/, runs/, models/, .env, or any table or figure that step 7 listed.
+16. Create a folder NEXT TO the repository, not inside it, named t1b1_review. Write SAAD_PROGRESS.md there, with a file path or commit hash as evidence for each claim:
+   a. Task table for every Saad task (T0.A1, T0.A2, T1.A1, T1.A2, T2.A1, T2.A2 and later): done on real data / code only / partial / not started, and what is missing. "Code merged" is not "done".
+   b. Gate status: is there a signed record for G-P0 and G-P1? Did any later work start before its gate?
+   c. Exact current signatures of read_table, write_table, start_run, end_run, set_seed and the test lock.
+   d. C02 and C06 as they are now: columns, types, allowed values, split_dependent, and any change since my branch was created.
+   e. The split: does a real split hash exist, and where is it recorded? Is it still "Not set yet"?
+   f. What manifest.py puts in report_path, and how a report file is found from it.
+   g. What Saad's code already expects from my work: every place that imports reports_n1, reads C06 or zones.yaml, or assumes finding names, zone names or states. Quote those lines (code only).
+   h. Any text, lexicon, negation or sentence-splitting code that overlaps with N1 (for example in stable_n2.py). List it; do not refactor it.
+   i. New decisions that affect T1.B1, with their IDs.
+   j. Which gaps G1 to G9 from my first message are now answered, and which are still open.
+   k. Risks and surprises for T1.B1, most serious first.
+   Separate facts from your own inferences.
+17. Also save in t1b1_review: git_log.txt (last 60 commits with author and date), branches.txt, tree.txt (tracked file names), test_output.txt (real pytest and ruff output).
+
+PART 6: REVIEW ZIP
+18. Build t1b1_review.zip in that same outside folder. I will upload it to an online AI assistant, so it must contain no credentialed data.
+   - Take repository files only from git, using git archive on HEAD. Never zip the working folder.
+   - Include: src/, contracts/, configs/, scripts/, tests/, docs/, GUIDE_docs/ (without PDFs), reports/phase_reviews/, README.md, DECISIONS.md, KNOWN_ISSUES.md, CONTRACTS.md, AGENT_BRIEF.md, NUMBERS.md, pyproject.toml, environment.yml, Makefile. Skip any that do not exist and tell me.
+   - Add the files from steps 16 and 17.
+   - Exclude: data/, runs/, models/, reports/tables/, reports/figures/, .env and other secret files, .git, PDFs, images, model weights, and uv.lock.
+   - Exclude every file flagged in step 7 unless it is an invented fixture under tests/.
+19. Check the zip: list its contents and size, repeat the step 7 pattern check and the key check on its extracted text files (file names only), and confirm that nothing excluded is inside. If in doubt about a file, leave it out and name it.
+
+PART 7: RECORD AND STOP
+20. Append entries to GUIDE_docs/audit.md for this message and any earlier message of mine that is not yet recorded, quoted exactly. Update GUIDE_docs/GUIDE_state.md. Leave both uncommitted. Take the timestamp with:
+   python -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))"
+21. Stop with the A-E layout:
+   - A: where we are
+   - B: PASS/FAIL checklist with quoted evidence
+   - C: TRACK 1, what you did, plus a 10-line summary of Saad's progress
+   - D: TRACK 2, my manual steps, each labelled [LOCAL PC], [KAGGLE], [COLAB] or [APPROVED MACHINE], including the full path of the zip
+   - E: what you need from me
+Do not start Stage 2. I will come back with a reviewed plan for T1.B1.
+````
+
+**Done:** Message received 2026-12-24T17:48:02.697Z. Committed the two GUIDE files (0fa25da). Fetched origin: `origin/main` is at 133fb97 (pull request #1) and contains all remote branches. Stopped at step 7 before any merge: `src/cxr/shared/benchmarks.py` has five MIMIC ids in a docstring. They are the example ids on PhysioNet's public MIMIC-CXR page (checked on the page). No merge, no SAAD_PROGRESS.md and no review zip.
+**Decision:** Awaiting KVS: merge as it is, or wait for Saad to replace the ids.
+
+## Stage 1 (Start, merge, small fixes, progress report), 2026-12-24T18:05:22Z
+
+**user said:**
+
+````text
+If any step is already done, say so and skip it.
+
+DECISIONS
+- I approve merging origin/main (133fb97) into t1-b1-n1 with the five public example ids. Saad has not used MIMIC data.
+- T1.B1 is built as main3.pdf specifies, on synthetic fixtures only for now. The real-data run stays "to be verified by developer". Methodology, contracts and approval gates do not change.
+- We fix uv.lock and the benchmarks.py docstring ourselves (Part B).
+- t0-b1-image-size.bundle: leave it untouched. Do not unpack, move or delete it. If T1.B1 turns out to need it, ask me first.
+
+PART A: MERGE
+1. Commit only GUIDE_docs/audit.md and GUIDE_docs/GUIDE_state.md on t1-b1-n1 with "docs(t1b1): record sync audit". Run the key check first. The tree must then be clean.
+2. git fetch origin. If origin/main has moved past 133fb97, repeat the data safety and interface checks on the new commits.
+3. git merge --no-ff origin/main -m "Merge origin/main into t1-b1-n1: sync Saad's work before T1.B1"
+   On any conflict: record it, git merge --abort, stop, explain both sides and your proposed resolution, and wait for my yes.
+4. Leave local main alone.
+5. Run python -m pytest -q --continue-on-collection-errors, and ruff check . Use the existing environment. Never use uv run, uv sync or uv add.
+   - Confirm that the 79 baseline tests still pass.
+   - List separately the tests that fail only because a package is missing.
+   - Report any other failure. Do not fix it.
+
+PART B: TWO SMALL FIXES, ON THEIR OWN BRANCH
+6. git switch -c chore-lock-and-example-ids origin/main
+7. benchmarks.py: replace the five MIMIC example ids in the docstring with invented ones.
+   - Keep the same format, but start every 8-digit number with 0 (for example 00000001), so it cannot be a real MIMIC id.
+   - Change the docstring only, no code. First check that no doctest or test depends on those ids.
+   - Repeat the id pattern check on this file. It must find nothing.
+   - Run ruff and the tests for this module. Commit: "docs: replace public MIMIC example ids with invented ids"
+8. uv.lock: run uv lock once, without --upgrade. This resolves versions and does not install packages.
+   - Do not edit pyproject.toml or environment.yml.
+   - Compare old and new lockfiles. List added packages, and any existing package whose version changed.
+   - If an existing version changed, if uv lock fails, or if a new version disagrees with environment.yml, do not commit. Restore only uv.lock with git restore uv.lock, then stop and explain.
+   - Otherwise run uv lock --check, quote the result, and commit: "build: update uv.lock to match pyproject.toml"
+9. Show git log --oneline origin/main..HEAD and git diff --stat origin/main. Only benchmarks.py and uv.lock may appear.
+10. Do not push. Give me the push command and a short pull request title and description for Saad to review.
+11. git switch t1-b1-n1. Do not merge the chore branch into it. We will sync after the pull request is merged.
+
+PART C: PROGRESS REPORT AND ZIP
+12. Do steps 15 to 19 of my sync prompt (SAAD_PROGRESS.md, log files, t1b1_review.zip, zip check), and add to the report:
+   - for each of Saad's tasks: did it run on synthetic fixtures, on open dev-kit data, or not at all, with evidence. If anything contradicts "no MIMIC used", stop and tell me.
+   - which script and input data produced the three CSVs in reports/tables/
+   - which T1.B1 steps can be finished now on synthetic data, and which must wait for MIMIC access or the real split hash
+   - any P2 or later work merged before gates G-P0 and G-P1 were signed
+   - which missing packages T1.B1 itself needs, if any
+13. In the zip: include src/cxr/paper2/baselines.py (false positive). Exclude benchmarks.py and the bundle. Put the function signatures of benchmarks.py in the report, without ids.
+
+PART D: RECORD AND STOP
+14. Append my unrecorded messages to audit.md exactly, update GUIDE_state.md, and leave both uncommitted.
+15. Stop with the A-E layout. Not authorised: push, rebase, reset --hard, stash, clean, branch deletion, package installs, or any commit not named above. Do not start Stage 2.
+````
+
+**Done:** Message received 2026-12-24T17:57:10.268Z. Committed the audit files (307e4e6). Merged `origin/main` (133fb97) into `t1-b1-n1` (ad59b5f), no conflicts. All 79 baseline tests pass; full suite 235 passed, 13 failed, 12 errors, 4 skipped, every failure and error caused by a missing package; ruff clean. On branch `chore-lock-and-example-ids` (from `origin/main`): 5ac2de1 replaces the example id in `benchmarks.py`, 44d332a updates `uv.lock` (47 packages added, no existing version changed). Wrote `SAAD_PROGRESS.md`, the log files and `t1b1_review.zip` in the folder `t1b1_review` next to the repository. Nothing pushed.
+**Correction:** the previous entry says five MIMIC ids. It was one id, repeated five times in one docstring.
+**Decision:** KVS approved the merge. Stage 2 not started; awaiting KVS's reviewed plan for T1.B1.
+
+## Stage 2 (Requirements), 2026-12-24T18:50:19Z
+
+**user said:**
+
+````text
+pusStart T1.B1 Stage 2 (Requirements). I approve this stage only. My reviewer checked the zip. No application code yet.
+
+SETUP
+1. Commit only GUIDE_docs/audit.md and GUIDE_docs/GUIDE_state.md with "docs(t1b1): record Stage 1 completion". Run the key check first.
+2. You may install packages without asking if they are listed in pyproject.toml or environment.yml and are needed for tests. Use the project's existing virtual environment. If there is none, tell me before installing.
+   - Run: python -m pip install -e ".[dev]"
+   - Do not use uv sync or uv run, do not edit pyproject.toml or uv.lock, and do not upgrade installed packages.
+   - Do not install transformers locally. Ask before installing anything unlisted. Never download model weights or datasets.
+3. Run python -m pytest -q and ruff check . Quote the output. The 25 missing-package failures should be gone. Report anything else, but do not fix Saad's code.
+
+SCOPE
+- Build all of T1.B1 as main3.pdf specifies, on synthetic data. The real run stays "to be verified by developer".
+- Do not wait for Saad. Record open points for him in the Finish note.
+- Do not edit Saad's files, contracts/, io.py, runs.py, config.py, the 100 T0.B1 reports or existing fixtures.
+
+MY DECISIONS (write them into requirements.md; mark D3, D4, D6, D7, D8 and D9 "TO VALIDATE in T1.B2")
+D1. Public API in src/cxr/shared/reports_n1.py:
+    - the card's five functions: read_report, sentences, label_sentence, assign_zone, aggregate
+    - plus sections(raw) -> str, which Saad's N2 adapter needs
+    - read_report(path) returns raw text (UTF-8, bad bytes replaced)
+    - label_sentence(sentence) takes one argument and returns {finding: state}. The backend comes from config. Resolve the default config path from the module location, not the working directory.
+    - A sentence id is the position, from 0, in sentences(sections(raw)).
+D2. Valid pairs: copy the 43 pairs of c1_valid_zones in configs/paper2/n2.yaml into configs/shared/zones.yaml, marked PROVISIONAL. A test must check that the two tables stay equal.
+D3. Rows: each study gets one row for every valid pair, including UNM rows. Invalid pairs get no row. If a sentence names only zones that are invalid for that finding, count and report it. Do not move it silently to another zone.
+D4. States:
+    - "Resolved" is NEG (D-T0B1-2). "Possible" is UNC.
+    - "The lungs are clear" names no finding, so it is UNM for all findings.
+    - "Heart size is normal" is NEG for enlarged_cardiac_silhouette.
+    - A heart-size mention with no judgement ("cardiac silhouette is unchanged") is UNC, not UNM, because it was mentioned.
+D5. Negation must cover whole lists. "No focal consolidation, pleural effusion, or pneumothorax" is NEG for all three. Do not copy the 3-token window from stable_n2.py. Negation must also stop correctly: "No pneumothorax, but small left effusion" is NEG, then POS.
+D6. Zones are assigned per finding and per clause. "Small right effusion and left lower lobe atelectasis" must not mix sides.
+    - No side and no level: all valid zones, zone_inferred=True (the card's rule).
+    - Side only: all valid zones on that side, zone_inferred=True, because the level is still inferred.
+    - Level only: that level on both sides, zone_inferred=True.
+    - Side and level, or "bilateral" and level: zone_inferred=False.
+    - enlarged_cardiac_silhouette: always CS, zone_inferred=False.
+D7. "Retrocardiac" maps to LLZ, or to RLZ if the sentence says right, with zone_inferred=True. Keep it as one config line. Saad's N5 uses both lower zones, so list this for him.
+D8. Aggregation follows the card: POS beats UNC beats NEG, and UNM if there is no mention.
+    - sentence_ids lists only the sentences that support the winning state.
+    - zone_inferred is False if at least one of those sentences names the zone explicitly.
+    - Unlocalised mentions spread to all valid zones even when another sentence is localised. Count how often this adds POS zones, so that T1.B2 can judge it.
+D9. ImaGenome: propose an invented input (study_id, region, finding, state POS/NEG) and the region-to-zone map, using public documentation only.
+    - It overrides text POS or NEG only. Text UNC and UNM stay as they are.
+    - If several regions map to one zone, POS beats NEG.
+    - Set source=imagenome and keep the text sentence_ids.
+D10. Sections:
+    - Use FINDINGS and IMPRESSION, including combined headers.
+    - If neither exists, use the whole report without INDICATION, HISTORY, COMPARISON, TECHNIQUE and EXAMINATION sections, because they mention findings that were not observed.
+    - Join lines wrapped inside a paragraph before splitting sentences. Handle decimals, numbered lists, common abbreviations and "___".
+D11. Backends: chexbert (the primary, per the card), patterns (the fallback) and a test double.
+    - Synthetic runs use patterns, chosen explicitly in config.
+    - If chexbert is configured but its weights are missing, raise an error. Never fall back silently.
+    - Record the backend name and version in the run metrics.
+    - Propose the mapping from CheXbert's 14 conditions using its public README: Cardiomegaly to enlarged_cardiac_silhouette, Lung Lesion to nodule_mass, Edema to pulmonary_oedema, blank to UNM. Do not use Enlarged Cardiomediastinum. State what happens to Pneumonia and the other unused conditions.
+D12. Script scripts/t1b1_labels.py:
+    - include_test: false by default, as in scripts/t2a1_acquisition.py. Test patients are removed using C02 and C05 before any report is opened. include_test: true goes through guard_test.
+    - It works in shards, can resume, and has a final merge step into one C06 file.
+    - Real output: data/processed/labels/labels_n1.parquet, the path Saad's configs read.
+    - Synthetic output must NEVER go there. Use data/interim/t1b1_synthetic/.
+    - Tables: reports/tables/t1b1_label_distribution.csv (real) and reports/tables/synthetic_t1b1_label_distribution.csv (synthetic). Columns: finding, state, n_rows, n_studies, n_zone_inferred.
+
+CONFIG
+- configs/shared/zones.yaml: lexicon, region map and valid pairs, with a comment on every mapping. Separate run configs for the real and synthetic runs.
+- ASCII only, because load_config uses the Windows default encoding. Add a test for this.
+
+TESTS TO PLAN
+- The 100 reports: check the finding, state and side in categories.csv. Map its names to C06 names. "opacity" is lung_opacity.
+- The card's four named cases, and at least one test for each of D1 to D12.
+- New invented studies built in tests/synthetic_n1.py, in the style of tests/synthetic_t2.py: linked C02 and C05 tables, no ":" in file names, headers, wrapped lines, all zone words, and one test patient whose report must never be opened.
+- N2 integration: call Saad's make_reader with reader "n1" on the real module, without editing n2.yaml. Its sentence ids must match C06.
+- UNM never written as NEG: a runtime assertion, plus a test that makes it fail on purpose.
+- No text leaks: search C06, tables, logs, error messages and run records for fixture sentences. Run with network sockets blocked.
+- Resume test: stopping halfway and continuing gives the same C06 as one full run.
+
+NOW DO
+4. Write the questions file with D1 to D12 as answered. Add new questions only if a decision conflicts with the repository, the contracts or main3.pdf (at most six). If one does conflict, tell me. Do not adjust it silently.
+5. Write requirements.md: goal, requirements, guardrails, how each is tested, and what is developer-only. It may run past 300 words, but say each thing once.
+6. Draft, but do not write into the files yet, the DECISIONS.md and KNOWN_ISSUES.md entries.
+7. Update audit.md and GUIDE_state.md, leave them uncommitted, and stop with the A-E layout. Do not start the execution plan until I approve requirements.md.h the chore branch and open the pull request
+````
+
+**Done:** Message received 2026-12-24T18:31:18.661Z. The paste split a typed line, read as "push the chore branch and open the pull request": pull request 3 opened (the branch was already on GitHub). Committed the audit files (fab0cf6). Installed the packages listed in `pyproject.toml` with `uv pip install -e ".[dev]"`, because the environment has no pip; no existing package changed. Tests: 321 passed, 0 failed, 0 errors, 0 skipped (run in two parallel parts: 296 and 25), and ruff is clean. Wrote `requirement-verification-questions.md` (D1 to D12 answered, four new questions) and `requirements.md` (draft). The T0.B1 versions are kept with a `t0-b1-` prefix. DECISIONS.md and KNOWN_ISSUES.md entries drafted in chat only.
+**Decision:** Stage 2 approved by KVS to start. requirements.md awaits KVS's answers to Q1 to Q4 and approval. No application code written.
+
+## Stage 4 (Execution plan), 2026-12-24T19:12:27Z
+
+**user said** (pasted; `requirements.md` was also selected in the editor):
+
+````text
+ANSWERS: Q1 = A, Q2 = A, Q3 = A, Q4 = A, with these conditions.
+
+Q1: Record it as a deviation from "per sentence" in main3.pdf, for Saad's review at G-P1. A sentence with one clause must be labelled exactly as a whole sentence.
+Q2: Write our own code; do not copy CheXbert's.
+   - Import torch and transformers only when chexbert is chosen.
+   - Checkpoint, tokenizer and model config all come from local paths. Nothing may be downloaded at run time.
+   - Load the checkpoint without running pickled code (weights_only=True). Missing or unexpected weight names are an error.
+   - Status stays "NOT VERIFIED" until I run a Kaggle check on invented reports: our loader and CheXbert's original code must give identical labels. Prepare those Kaggle steps for Finish. Include the wording cases from R4 and R5, so we can see where CheXbert differs.
+Q3: C06 states are per zone, so UNM is correct for the valid zones that were not named. Keep the counter.
+Q4: Also write no rows if the file is empty or has no usable text after section extraction. Count by reason. If no report at all could be read, end the run as failed.
+
+ASSUMPTIONS A1 to A10: approved. For A6, keep the counter, so T1.B2 can decide whether a mention without a judgement should override a clear NEG.
+
+ADD THESE TO requirements.md, each with tests:
+
+D13. Negation scope (extends D5)
+   - A negated change is not a negated finding. "No interval change in small right effusion" and "No increase in the right effusion" are POS.
+   - "No new consolidation" is NEG (TO VALIDATE).
+   - Negation after the finding counts: "Pneumothorax is not seen" and "Effusion is no longer present" are NEG.
+   - "Cannot be excluded" and "not excluded" are UNC.
+D14. Side and level stay paired (extends D6)
+   - "Right lower lobe and left upper lobe opacities" is RLZ and LUZ only.
+   - "Right middle and lower lobe opacity" is RMZ and RLZ.
+   - "Bibasilar opacities, right greater than left" is RLZ and LLZ.
+D15. Shared location in a list (TO VALIDATE)
+   - If a finding has no location of its own but follows a located finding in the same clause, it takes the side only, with zone_inferred=True. Example: "Left lower lobe atelectasis and effusion" gives effusion in LLZ and LCP.
+   - A finding with its own location never takes another one's. Count how often this rule is used.
+   - It never applies to pulmonary_oedema or to the heart. Pulmonary_oedema then counts as unlocalised.
+D16. Reports with neither FINDINGS nor IMPRESSION (extends D10)
+   - An excluded section ends at the next header or the next blank line. A paragraph without a header after "COMPARISON: None." must be read.
+   - Keep the excluded header list in config, and include REASON FOR EXAM, CLINICAL INFORMATION and similar variants.
+D17. Test-patient safety (extends D12)
+   - A study whose subject is not in C05 is never opened. Count it.
+D18. Resume safety (extends D12)
+   - Store a fingerprint with the shards: split hash, input table hash, config hash, backend and code version. If any differs, refuse to resume and say which one.
+D19. Word lists
+   - Add lingula and lingular as LMZ (TO VALIDATE).
+   - Add a config list of phrases that are not findings, starting with "mass effect" and vertebral collapse.
+   - "Hydropneumothorax" counts as both pleural_effusion and pneumothorax.
+D20. ImaGenome rows have zone_inferred=False, because the region names the zone.
+
+NOTES FOR SAAD (Finish note only, do not edit his files)
+   - The t1b1 step in configs/reproduce/paper2.yaml has no config. It must point to the real-run config, because the script defaults to synthetic.
+   - The 3-token negation window in stable_n2.py misses later items in negated lists.
+   - The retrocardiac difference with N5.
+
+APPROVAL
+- If the full test run is green, I approve requirements.md with these answers and additions. If any test fails, stop and show me.
+- If an item above conflicts with a contract or main3.pdf, stop and tell me.
+
+NOW DO
+1. Update the questions file and requirements.md. Show me only what changed.
+2. Skip user stories; the task card does not ask for them.
+3. Write the execution plan: files in order, tests for each requirement, what stays untouched, and what I do by hand. Split the work into two units:
+   Unit 1: reports_n1.py, zones.yaml and their unit tests.
+   Unit 2: the script, run configs, synthetic studies, and the integration and safety tests.
+4. Commit nothing. Update audit.md and GUIDE_state.md, then stop with the A-E layout. Do not write the code generation plan or any code until I approve the execution plan.
+````
+
+**Done:** Message received 2026-12-24T19:06:25.563Z. The condition for approval was met: the full test run was green (321 passed, 0 failed). Wrote the answers and D13 to D20 into the questions file and `requirements.md` (R13 to R21). No conflict with a contract. Three departures from main3.pdf are listed in `requirements.md`, section 8. Tested on the installed torch 2.16 with tiny invented files: `weights_only=True` refuses the file format used before PyTorch 1.6. Added open questions Q5 and Q6 and assumptions A11 to A13. Wrote `execution-plan.md`; the T0.B1 version is kept as `t0-b1-execution-plan.md`.
+**Decision:** KVS approved `requirements.md` with answer A to Q1 to Q4 and D13 to D20. User stories (Stage 3) skipped on KVS's instruction. Awaiting KVS's approval of the execution plan. No application code written, nothing committed.
+
+## Stage 5 (Code generation plan), 2026-12-24T19:51:13Z
+
+**user said** (pasted; `requirement-verification-questions.md` was open in the editor):
+
+````text
+I approve the T1.B1 execution plan, assumptions A11 to A13, the run configs starting in Unit 1, and answer A to Q5 and Q6, with the changes below.
+- Q5: mark the backward direction TO VALIDATE and count it separately.
+- Q6: convert only on Kaggle. Record the SHA-256 of the original and the converted file.
+- Saad has approved Q1 (clauses), D12 (test patients left out) and D15 (shared side). KVS relayed this on 2026-12-25.
+
+PART A: RECORD THE DECISIONS SO SAAD'S CLAUDE CODE SEES THEM
+1. On t1-b1-n1, run the key check and commit only the changed GUIDE_docs files: "docs(t1b1): requirements and execution plan". The tree must then be clean.
+2. git fetch origin, then git switch -c docs-n1-decisions origin/main
+3. Add these entries to DECISIONS.md (an exception to "only at Finish"):
+
+## D-T1B1-1 (2026-12-25) N1 labels clauses, not whole sentences
+- Plan: main3.pdf T1.B1 says CheXbert runs per sentence.
+- Change: sentences with several clauses are labelled clause by clause. Single-clause sentences are unchanged.
+- Reason: one sentence can give different states for the same finding on different sides.
+- Risk: CheXbert may be less accurate on short text. To be measured in T1.B2.
+Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+## D-T1B1-2 (2026-12-25) N1 leaves out test patients until G-P4
+- Plan: main3.pdf T1.B1 says to run on all MIMIC reports. Its rule 5 says nothing touches test patients before G-P4, except to count them.
+- Change: N1 skips test patients and never opens their reports until G-P4. C06 is then rerun with them.
+- Reason: rule 5, and the same practice as scripts/t2a1_acquisition.py.
+- Effect: C06 has no rows for test patients until the rerun.
+- Open: T1.B2 needs gold patients who are in the test split. KVS and Saad still have to agree how, with the mentor if needed.
+Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+## D-T1B1-3 (2026-12-25) A finding without its own location shares the side of its list
+- Plan: main3.pdf T1.B1 says an unlocalised mention goes to all valid zones.
+- Change: in "Left lower lobe atelectasis and effusion", the effusion takes the left side only, with zone_inferred=True.
+- Limits: side only, never the level. Never for pulmonary_oedema or the heart. A finding with its own location is not affected.
+- Reason: spreading to both sides would add a probably false label on the other side.
+- Check: every use is counted, for T1.B2.
+- Not yet seen by Saad: the same rule when the location comes last ("Atelectasis and effusion at the left base").
+Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+4. Create CLAUDE.md in the repository root, ASCII, under 70 lines. If one already exists, keep all its content and add only what is missing. Content:
+   - Import lines, outside code formatting: @AGENT_BRIEF.md and @DECISIONS.md
+   - Real patient data never goes into prompts, commits, logs, cloud notebooks or this repository.
+   - Section "N1 report labels (T1.B1, owner KVS)", marked "in progress on t1-b1-n1":
+     * D-T1B1-1: labels are made per clause, not per whole sentence
+     * D-T1B1-2: C06 has no test patients until G-P4. Missing test rows are expected, not a bug.
+     * D-T1B1-3: a finding without its own location shares the side of its list, with zone_inferred=True
+     * UNM is never NEG
+     * use reports_n1.sections, sentences and label_sentence; do not write a second reader
+     * a sentence id is the position, from 0, in sentences(sections(raw))
+     * a non-test study with no C06 rows had no readable report, which is not the same as UNM
+     * zone_inferred=True means the zone was not fully stated in the text
+     * keep reader: builtin in n2.yaml until T1.B1 is merged and Saad decides to switch
+     * ask KVS before changing reports_n1.py, zones.yaml or C06
+5. Commit only these two files: "docs: record N1 decisions and add CLAUDE.md"
+6. Show git log --oneline origin/main..HEAD and git diff --stat origin/main. There must be one commit and only DECISIONS.md and CLAUDE.md.
+   Do not push. I will push it myself. Give me both commands:
+   - straight to main: git push origin docs-n1-decisions:main
+   - or as a branch for a pull request: git push -u origin docs-n1-decisions
+   If main is protected or has moved, say so. Never suggest a force push.
+7. git switch t1-b1-n1, then merge docs-n1-decisions into it with a merge commit. On any conflict: git merge --abort, stop, explain both sides and your proposed fix, and wait for my yes.
+
+PART B: MIMIC CHANGES. Add to requirements.md and the execution plan, each with tests on invented text.
+
+M1. Header names
+   - Use the public MIT parser as the reference: github.com/MIT-LCP/mimic-cxr, txt/section_parser.py (MIT licence, credit it in a comment). Put the header names in zones.yaml.
+   - Do not copy its code or its table of study ids.
+   - FINDINGS also covers its misspellings and exam titles such as "CHEST, TWO VIEWS", "PA AND LATERAL CHEST" and "PORTABLE CHEST".
+   - IMPRESSION also covers CONCLUSION, combined headers and its misspellings.
+   - An exam title with no text under it is ignored.
+   - WET READ, ADDENDUM, NOTIFICATION, RECOMMENDATIONS and COMMENT are not read. Count the reports that have them.
+   - This extends D10 and D16. Record it for Saad's review.
+M2. Layout
+   - Lines may start with a space. A line holding only spaces is a blank line. Accept both Windows and Linux line endings.
+   - Handle "FINAL REPORT", and "___" in place of names, dates and ages.
+   - At least 20 invented reports in tests/synthetic_n1.py must copy this layout: the leading spaces, the section order and the header variants. Invent all the text.
+M3. Location words that do not describe a finding
+   - "mid SVC", "lower SVC", "right IJ", "right PICC", "right atrium", "upper abdomen", "thoracic spine" and "status post right upper lobectomy" must not set a zone. Keep the list in config.
+   - "Right PICC tip in the lower SVC without pneumothorax" is NEG for pneumothorax, unlocalised.
+M4. Requests are not findings
+   - "Recommend CT to exclude nodule" and "to assess for effusion" are UNC (TO VALIDATE).
+   - "Previously seen right effusion has resolved" is NEG on the right.
+M5. Speed
+   - Label each unique clause once per shard, then reuse the result. label_sentence keeps a limited cache in memory for N2. Clause text is never written to disk.
+   - Results must be the same with and without the cache.
+M6. Memory
+   - Read one report at a time. Shard size comes from config.
+   - Measure time and peak memory on 2,000 invented studies here, using patterns, and estimate the full run. Stop if memory passes 2 GB.
+   - Prepare an optional Kaggle test of the merge step with about 8 million invented rows.
+M7. Pilot run before the full run
+   - Add pilot_studies to the real config. It takes a seeded sample from the fit split only and writes to its own folder, never to labels_n1.parquet.
+   - It prints counts only: reports per section type, "no rows" by reason, states per finding, every counter, and reports per second.
+   - It lists study ids for me to read by hand. It never prints report text.
+M8. Provenance
+   - Add dataset name and version to the real config, the fingerprint and the run record.
+M9. Real outputs stay out of git
+   - The GitHub repository is public. Real tables and registry rows are not committed until KVS and Saad decide. Add this to the Finish steps.
+
+PART C: NEXT STAGE
+8. Update requirements.md and execution-plan.md. Mark Q1, D12 and D15 as approved by Saad, with their decision IDs. Show me only what changed. If a change conflicts with main3.pdf or a contract, stop and tell me.
+9. Write the code generation plan: checkbox steps for Unit 1 and Unit 2, tests before code in every step, and which requirement each step covers. Mark each step AGENT or KVS, with the place to run it.
+10. Update audit.md and GUIDE_state.md, leave the GUIDE_docs changes uncommitted, and stop with the A-E layout. No application code until I approve the code generation plan.
+````
+
+**Done:** Message received 2026-12-24T19:45:36.060Z. Part A: committed the GUIDE documents (2d34533). Pull request 3 had been merged, so `origin/main` was 1db9322. On `docs-n1-decisions` (from `origin/main`): added D-T1B1-1 to D-T1B1-3 to `DECISIONS.md`, and sections 11 and 12 to KVS's existing `CLAUDE.md`, whose 129 lines are kept (064c86b). Merged into `t1-b1-n1` (316e568), no conflicts. Not pushed. Part B: M1 to M9 are R22 to R30 in `requirements.md` and in the execution plan. No conflict with a contract. New assumptions A14 to A17. Part C: wrote `GUIDE_docs/build/plans/t1-b1-code-gen-plan.md`.
+**Not as asked:** the tree was not fully clean after the first commit. `.gitignore` had an edit that Claude did not make (the `CLAUDE.md` line removed), and `CLAUDE.md` was untracked. The `.gitignore` edit is still uncommitted. `CLAUDE.md` has 160 lines, not under 70, because all existing content was kept.
+**Decision:** KVS approved the execution plan with changes, A11 to A13, and answer A to Q5 and Q6. KVS relayed Saad's approval of D-T1B1-1 to D-T1B1-3. Awaiting KVS's approval of the code generation plan and A14 to A17. No application code written.
+
+## Stage 6 (Code and test run, Unit 1), 2026-12-24T21:03:07Z
+
+**user said** (pasted; `t1-b1-code-gen-plan.md` was open in the editor):
+
+````text
+I approve the code generation plan, A15, A16 and A17, and A14 with the change in Part B. Do Part A, then Unit 1.
+
+PART A: CLAUDE.md AND .gitignore
+CLAUDE.md stays shared and public, with all its current content. Saad and I will both follow it. Do not move anything to CLAUDE.local.md.
+1. On t1-b1-n1, run the key check and commit only the changed GUIDE_docs files: "docs(t1b1): MIMIC requirements and code generation plan".
+2. git switch docs-n1-decisions. The .gitignore edit should carry over. If git refuses, stop and tell me. Do not stash.
+3. Check CLAUDE.md before it goes public. Tell me if it holds local paths, email addresses, keys or anything personal. If it does, stop.
+4. Add this short section to CLAUDE.md:
+   ## Two developers, separate GUIDE records
+   - KVS uses GUIDE_docs/ as it is now. Saad uses GUIDE_docs/saad/ with the same layout, including his own GUIDE_state.md and audit.md.
+   - First find out who is working: ask, or use git config user.name.
+   - Never resume, edit or approve the other developer's task or records.
+   - Where this file says "the user", it means the developer running the session.
+5. Show the .gitignore diff. It must only remove the CLAUDE.md line. Stage .gitignore and CLAUDE.md, run the key check, and commit: "docs: share CLAUDE.md with both developers"
+6. git fetch origin. Show git log --oneline origin/main..HEAD and git diff --stat origin/main. Only CLAUDE.md, DECISIONS.md and .gitignore may appear.
+   I will push this myself with: git push origin docs-n1-decisions:main
+   Tell me if main has moved, because the push would then be rejected. Do not push.
+7. git switch t1-b1-n1 and merge docs-n1-decisions with a merge commit. On any conflict: git merge --abort, stop, explain, and wait for my yes.
+Then continue with Part B. Do not wait for my push.
+
+PART B: CHANGE TO A14
+- Known sub-headings inside FINDINGS or IMPRESSION do not end the section. Their text is read, and the heading word is kept with it.
+- Put the list in zones.yaml: LUNGS, LUNGS AND PLEURA, PLEURA, PLEURAL SPACES, HEART, CARDIAC, CARDIOMEDIASTINAL SILHOUETTE, MEDIASTINUM, HILA, BONES, OSSEOUS STRUCTURES, SOFT TISSUES, UPPER ABDOMEN, LINES AND TUBES, SUPPORT DEVICES, and close variants.
+- A heading alone is not a finding. "PLEURA: Normal." is UNM for effusion. "HEART: Normal." is NEG for enlarged_cardiac_silhouette.
+- A heading never sets a zone.
+- Any other unlisted upper-case header still ends the section. Count these cases, so the pilot shows whether the list is too short.
+- Add tests with invented reports in step 1.3, and update requirements.md.
+
+PART C: BUILD UNIT 1 (steps 1.1 to 1.11)
+- Follow the plan: failing tests first, then code, then tick the box.
+- I will test the finished reader with invented sentences that you have not seen. So write general rules, and never special-case the quoted examples.
+- If two requirements disagree on a sentence, stop and show me that sentence.
+- Do not start Unit 2. Do not commit Unit 1 code yet.
+- Update audit.md and GUIDE_state.md, then stop after step 1.11 with the A-E layout. Include:
+  * the first failing run and the final passing run (real output)
+  * the full suite and ruff results
+  * the complete zones.yaml
+  * results for the 100 T0.B1 reports, with any mismatch
+  * every case where you had to choose something the requirements do not say
+````
+
+**Done:** Message received 2026-12-24T20:27:36.431Z. Part A: committed the GUIDE documents (ccd70de) on `t1-b1-n1`. `CLAUDE.md` held no local paths, email addresses, keys or personal details. Added the section "Two developers, separate GUIDE records"; the `.gitignore` diff only removes the `CLAUDE.md` line; both committed on `docs-n1-decisions` (3fc0e78). `origin/main` had not moved (1db9322). Merged into `t1-b1-n1` (bc9baad), no conflicts. Not pushed. Part B: A14 and R23 changed in `requirements.md`, `execution-plan.md` and step 1.3 of the plan. Part C: Unit 1 built, steps 1.1 to 1.11. New files: `configs/shared/zones.yaml`, `configs/shared/n1.yaml`, `configs/shared/n1_synthetic.yaml`, `src/cxr/shared/reports_n1.py`, `tests/synthetic_n1.py`, `tests/unit/test_reports_n1.py`, `tests/unit/test_reports_n1_chexbert.py`.
+**Test results:** first run failed as intended (`ModuleNotFoundError: No module named 'cxr.shared.reports_n1'`). Full suite at the end, in two parallel parts: 913 passed (888 and 25), 0 failed, 0 errors, 0 skipped. Ruff clean. The 100 T0.B1 reports: 100 match in finding, state and side.
+**Not verified:** CheXbert was not loaded; its loader was tested with a stand-in for transformers and a tiny invented checkpoint. Accuracy on real reports is not known (T1.B2).
+**Decision:** KVS approved the code generation plan, A15 to A17, and A14 with a change. Unit 1 is not committed. Awaiting KVS's review of `zones.yaml` and the results before Unit 2.
+
+## Stage 6 (Code and test run, review of Unit 1), 2026-12-24T22:05:39Z
+
+**user said** (pasted, with all 1214 lines of `reports_n1.py` selected in the editor):
+
+````text
+My reviewer tested the reader on 67 unseen sentences: 62 correct. Fix the problems below, then commit Unit 1 and continue with Unit 2.
+
+ANSWERS
+- infiltrate, infiltrates and infiltration count as lung_opacity (as in CheXpert's public phrase list). Note for Saad's N2 list.
+- "if any" and "if present" are UNC.
+- Choices 1 to 17 are approved, except 5 (now UNC), 13 (see F6) and 14 (see F5).
+- "airspace disease" stays consolidation, as in n2.yaml. CheXpert's list puts it under lung opacity, so patterns and CheXbert may disagree. Mark it TO VALIDATE.
+
+PART A: FIXES. Write failing tests first. Use general rules, not special cases for these sentences.
+
+F1. A part without its own finding word ("none on the left", "small on the right")
+    It takes the finding from the part before it, with its own state and side. It must never change the state of the other part.
+    - "Small right pleural effusion, none on the left." right POS, left NEG
+    - "Small right effusion with none on the left." the same
+    - "Effusions: small right, none left." the same
+    - "No effusion on the left, small on the right." left NEG, right POS
+    - "No effusion on the left, but on the right." the same
+    - "The right effusion has decreased while the left has increased." both POS
+    - "Pneumothorax: none." stays NEG on both sides
+    It must work with both backends. If chexbert needs the finding word added to the clause, do that in memory only, and record it with D-T1B1-1.
+
+F2. A judgement must belong to the heart
+    "Large", "enlarged" or "dilated" that describes another noun says nothing about the heart.
+    - "Heart size is unchanged, with a large right effusion." heart UNC
+    - "Heart size is difficult to assess given the large left effusion." heart UNC
+    - "Cardiac silhouette is obscured by large left effusion." heart UNC
+    - "Cardiac silhouette is stable, enlarged pulmonary arteries." heart UNC
+    - "Heart is obscured by a large left effusion." heart UNM
+
+F3. A normal statement about one lung must not give its side to a finding
+    - "Small left pneumothorax, right lung clear." left only
+    - "Small left effusion with clear right lung." left only
+    - "Left effusion and clear right lung." left only
+    - "Moderate right effusion, left lung is well aerated." right only
+    - "Left basilar opacity, right lung clear." LLZ only
+    - "Right lower lobe consolidation, left lung clear." RLZ only
+
+F4. "Versus" or "vs" with a diagnosis outside our list
+    - "Left lower lobe opacity, atelectasis versus pneumonia." atelectasis UNC, opacity POS
+    - "Right base atelectasis vs infection." atelectasis UNC
+
+F5. Headings inside FINDINGS or IMPRESSION (changes choice 14)
+    - Finding names used as headings are sub-headings: PNEUMOTHORAX, PLEURAL EFFUSION, EFFUSION, CONSOLIDATION and so on. Their text is read. "PNEUMOTHORAX: None." is NEG.
+    - RIGHT LUNG and LEFT LUNG are sub-headings, and they do give the side. This is the only exception to "a heading never sets a zone".
+    - After an unlisted heading, a known sub-heading continues the section. At present everything after it is lost.
+    - Test: LUNGS, PNEUMOTHORAX, PLEURA and HEART headings in one report are all read.
+
+F6. A FINDINGS or IMPRESSION header without text counts as absent (changes choice 13)
+    If neither has text, use the rules for reports without them (D16).
+
+F7. "Interval clearing of the consolidation" is UNC (TO VALIDATE). "Partial clearing" and "is clearing" stay POS.
+
+F8. General safety tests over a large set of invented sentences
+    - Mirror test: swapping "left" and "right" in the text must swap the zones in the result. Exception: retrocardiac without a side.
+    - Added-text test: adding "Right lung clear", "No fracture" or a heart statement must not change the other findings. Test it as a new sentence and after a comma.
+    Show me every failure that you cannot fix with a general rule.
+
+PART B: COMMIT UNIT 1
+1. Run the new tests, the 100 reports, the full suite and ruff. Everything must pass, and no older test may be changed without telling me. If anything fails, stop.
+2. Run the key check. Commit the Unit 1 files and the GUIDE_docs changes: "feat(t1b1): four-state report reader N1 (Unit 1)". Nothing else may be staged. Do not push.
+
+PART C: UNIT 2
+3. Unit 1 is approved once Part B is green. Go on with steps 2.1 to 2.11 without waiting for me.
+4. Everything stays synthetic and on this PC. Stop if memory passes 2 GB.
+5. Do not commit Unit 2. Stop after step 2.11 with the A-E layout. Include:
+   - a table of F1 to F8 with the real results
+   - the test, ruff and full-suite output
+   - the synthetic distribution table and all counters
+   - the timing and memory result, and the estimate for the full run
+   - the exact paths of reports_n1.py, zones.yaml and t1b1_labels.py, so I can upload them
+   - what KVS does next, each step marked [LOCAL PC], [KAGGLE] or [APPROVED MACHINE]
+````
+
+**Done:** Message received 2026-12-24T21:41:41.582Z. Part A: tests for F1 to F8 written first in the new file `tests/unit/test_reports_n1_review.py`; most failed as intended. Then general rules in `reports_n1.py` and new word lists in `zones.yaml`. F1 to F8 and the answers are R31 to R38 in `requirements.md`. The addition of the finding word is noted under D-T1B1-1 in `DECISIONS.md` (not staged, because the commit is limited to Unit 1 files and GUIDE_docs). No older test was changed. A comparison with the reviewed version on 400 sentences showed 6 differences, all asked for.
+**Test results:** full suite in two parallel parts: 1028 passed (1003 and 25), 0 failed, 0 errors, 0 skipped. Ruff clean. The 100 T0.B1 reports match. The mirror test and the added-text test pass on more than 1,000 sentences.
+**Decision:** KVS approved choices 1 to 17 except 5, 13 and 14 (changed), approved Unit 1 once Part B is green, and approved starting Unit 2 (steps 2.1 to 2.11) without waiting. KVS authorised this commit. Not pushed.
+
+## Stage 6 (Code and test run, Unit 2), 2026-12-24T22:23:35Z
+
+**user said:** no new message. This is Part C of the message quoted in the entry "Stage 6 (Code and test run, review of Unit 1)".
+
+**Done:** Steps 2.1 to 2.11 of the code generation plan. Tests first (the first run stopped because the script did not exist). New: `scripts/t1b1_labels.py`, `tests/integration/test_t1b1_labels.py`, `reports/tables/synthetic_t1b1_label_distribution.csv`. Changed: `reports_n1.py` (`read_study` split into `study_clauses` and `label_study`; `resolve` and `valid_pairs` are public), `tests/synthetic_n1.py`, `n1.yaml`, `n1_synthetic.yaml`. Everything was synthetic and on the local PC. Nothing is committed.
+**Synthetic run:** 91 studies, 86 read, 5 without rows (one per reason), 1 test patient left out, 3,698 C06 rows. The script was run three times: once, then one refused run (the shards came from the script before a one-line path fix; recorded as `failed`), then again after the agent removed its own shard folder. The first and last C06 are the same. This gives three rows in `runs/registry.csv`.
+**Measurement:** 2,026 invented studies with `patterns`: 57 reports per second when the files are read for the first time, 194 when read again. Highest private memory 782 MB, never near 2 GB. Merge: 696,944 rows in 41.3 s with 840 MB. Estimate for the full run: 16 to 67 minutes of reading, 8 to 10 minutes of merging, about 3.5 GB (without test patients) to 4.1 GB (with them) for the merge. It does not cover CheXbert.
+**Test results:** full suite in 14 groups, two at a time: 1065 passed, 0 failed, 0 errors, 0 skipped (37 new). All 1028 tests of the Unit 1 run are still there and pass. Ruff clean. Four bugs were put into a temporary version of the script on purpose; the tests caught all four, and the script was restored.
+**Decision:** none yet. Waiting for KVS: step 2.12, then approval of Unit 2 and Finish.
+
+## Stage 6 (Code and test run, second review: G1 to G7), 2026-12-25T09:06:28Z
+
+**user said** (pasted, with `reports_n1.py` open in the editor):
+
+````text
+Unit 2 is not approved yet. My reviewer tested the uploaded files. F1 to F7 work on the quoted sentences, but F1 and F3 caused a regression that your tests do not cover. On 256 sentences with two joined locations, 208 now give wrong zones. The version before F1 to F8 had 4 wrong. Do G1 to G7 first. Write failing tests first.
+
+ANSWERS TO YOUR QUESTIONS
+- The new choices are approved, except "PNEUMOTHORAX: No change." (see G7).
+- Yes, include the synthetic rows of runs/registry.csv in the commit, the failed one too.
+- The known limits stay as they are, except "more severe on the right" (see G6). List the others in KNOWN_ISSUES.md.
+
+G1. A joined location is one unit (most important)
+    Cause: _parts and _elliptical (F1) and blank_asides and _aside (F3) cut inside a location phrase at "and" or ",".
+    Rule: when location words on both sides are joined only by location-link words, never cut there and never treat the second half as another part. An exception needs a real new statement, such as a normal word ("left lung clear") or its own state ("the left has increased").
+    Expected, all POS:
+    - "Opacities in the right mid and lower lung are unchanged." RMZ, RLZ
+    - "Opacities in the right middle and lower lobes are unchanged." RMZ, RLZ
+    - "Opacities at the right and left lung bases are unchanged." RLZ, LLZ
+    - "Consolidation in the right upper lobe and left mid lung has progressed." RUZ, LMZ
+    - "Opacities in the right upper, mid and lower lung zones are similar to prior." RUZ, RMZ, RLZ
+    - "Heterogeneous opacities in the right mid and lower lung are concerning for pneumonia." RMZ, RLZ
+    Grid test: 4 findings (opacities, consolidation, atelectasis, nodules), at least 8 joined locations, and at least 8 endings ("are unchanged", "is stable", "has improved", "are concerning for pneumonia", "are noted", "have increased since the prior study", "are present, right lung otherwise clear"). The zones must be exact.
+    Include "left upper and lower lobes ... right lung otherwise clear", which was already wrong before.
+    All F1 and F3 sentences must still pass.
+    Add these sentences to the pool of the F8 tests. Compare the reader before F1 to F8, the current one and the new one on the whole pool, and show me every difference that was not asked for.
+
+G2. Follow-up of a known finding (corrects M4, TO VALIDATE)
+    - "Consider CT to further evaluate the left upper lobe nodule." POS, LUZ
+    - "Radiographs are recommended to document resolution of the right lower lobe consolidation." POS, RLZ
+    - Still UNC: "Recommend CT to exclude nodule", "to assess for effusion", "evaluate for left effusion".
+
+G3. CheXbert device
+    - Add device: auto | cpu | cuda to the chexbert settings. auto uses the GPU if there is one. cuda without a GPU is an error.
+    - Move the model and its inputs to the device. Record the device in the run metrics.
+    - Group clauses of similar length into batches, and return the results in the original order.
+    - Test on CPU with the tiny checkpoint. Add the GPU run to the Kaggle steps.
+
+G4. Resume must not keep old gaps
+    - On resume, redo every shard that has missing_file or unreadable studies, and print how many shards were redone.
+    - Test: hide some reports, run, restore them, resume. The C06 must equal a full run.
+
+G5. Real config: set the dataset version to "2.1.0", as in main3.pdf section 5.1. KVS confirms it at download.
+
+G6. A comparison does not limit an unlocated finding (TO VALIDATE)
+    In "finding, worse / more / greater / most severe at a place", the finding keeps all its valid zones with zone_inferred=True. A zone named with side and level keeps zone_inferred=False.
+    - "Pulmonary edema, worse on the right." all six zones
+    - "Moderate pulmonary edema, more severe on the right." all six zones
+    - "Diffuse opacities, worse at the bases." all six zones
+    - "Multifocal opacities, most severe in the left lower lobe." all six zones, LLZ with zone_inferred=False
+    - "Consolidation, mostly in the right lower lobe." stays RLZ only
+    - "Bilateral opacities, worse on the right." stays both sides
+    - A finding that has its own location is not affected.
+
+G7. A finding heading followed only by a "no change" word is UNC (TO VALIDATE)
+    - "PNEUMOTHORAX: No change.", "PNEUMOTHORAX: Stable." and "PLEURAL EFFUSION: Unchanged." are UNC
+    - "PLEURAL EFFUSION: Small, unchanged." stays POS
+    - In normal sentences nothing changes: "The effusion is unchanged." stays POS
+
+THEN
+1. Run the new tests, the 100 reports, the full suite and ruff. No older test may be changed without telling me. If anything fails, stop.
+2. Repeat the synthetic run and the 2,000-report measurement.
+3. If all is green, Unit 2 is approved. Run the key check and commit Unit 2 and these fixes: "feat(t1b1): labelling script and reader fixes (Unit 2)". Include the synthetic outputs, their registry rows and the DECISIONS.md addition. Do not push.
+4. Do Finish steps 3.1 to 3.3: the Kaggle guide, KNOWN_ISSUES.md, the CLAUDE.md status line and the notes for Saad. Leave these uncommitted.
+5. Stop with the A-E layout. Include:
+   - results for G1 to G7, with the grid result as "wrong of total" for all three versions
+   - the test, ruff and suite output
+   - the paths of reports_n1.py, zones.yaml and t1b1_labels.py
+   - what KVS does next, each step marked [LOCAL PC], [KAGGLE] or [APPROVED MACHINE]
+Do not push or open a pull request until my reviewer has tested the new files.
+````
+
+**Done:** Message received 2026-12-25T08:32:59.062Z. Tests for G1 to G7 written first and seen to fail. Then the changes in `reports_n1.py`, `zones.yaml`, `n1.yaml` and `t1b1_labels.py`. G1 to G7 are R39 to R45 in `requirements.md`. The regression was reproduced: on my grid of 256 sentences the version before F1 to F8 had 4 wrong and the version after them 216.
+**Comparison of the three versions:** grid in the tests (480 sentences): 20 wrong before F1 to F8, 368 in commit 591d4e3, 0 now. A second set written after the fix (1,056 sentences): 160, 430, 0. On the 1,528 older pool sentences the new reader differs from 591d4e3 in one, which G2 asked for ("... to ensure resolution of the left lower lobe opacity" is now POS).
+**Test results:** full suite in 14 groups, two at a time: 1153 passed, 0 failed, 0 errors, 0 skipped. All 1028 tests of the Unit 1 run are still there. Ruff clean. No older test was changed; the sentence pool of the F8 tests was extended, as asked.
+**Synthetic run and measurement:** same distribution table as before the fixes. 2,026 invented studies: 48 reports per second on the first read, 153 when read again; highest private memory 793 MB.
+**Decision:** KVS approved Unit 2 on the condition that all is green, which it is, and authorised this commit with the synthetic outputs, their registry rows and the `DECISIONS.md` addition. Not pushed. KVS also approved Finish steps 3.1 to 3.3, to stay uncommitted.
+
+## Stage 7 (Finish, steps 3.1 to 3.3), 2026-12-25T09:10:39Z
+
+**user said:** no new message. This is part THEN, items 3 to 5, of the message quoted in the entry "Stage 6 (Code and test run, second review: G1 to G7)".
+
+**Done:** Unit 2 and the fixes committed as f8864d2 on `t1-b1-n1` after an empty key check. Not pushed, no pull request. Then written and left uncommitted: `docs/t1b1_kaggle_checks.md`, `docs/t1b1_notes_for_saad.md`, the T1.B1 section of `KNOWN_ISSUES.md`, and the status line in section 12 of `CLAUDE.md`.
+**Checks:** the Python cells of the Kaggle guide that need only our own code were run on the local PC with an invented checkpoint and stand-ins; one label changed on purpose was found by the comparison. The cells for the real weights, the GPU and CheXbert's own program have not been run.
+**Found and not changed:** "opacity at the right base likely representing atelectasis" gives the place to the atelectasis only. It was wrong in all three versions and is in `KNOWN_ISSUES.md`.
+**Decision:** none yet. Waiting for the reviewer's test of the new files, then KVS's answers and approval to commit the Finish documents.
+
+## Stage 7 (Finish, third review: H1 to H3), 2026-12-25T10:12:25Z
+
+**user said:**
+
+````text
+My reviewer tested commit f8864d2. G1 to G5 and G7 pass. G6 needs a correction (H1). Your two open points are approved as H2 and H3. This is the last round of wording rules in T1.B1: list anything else you find in KNOWN_ISSUES.md for T1.B2, and do not fix it. Write failing tests first.
+
+H1. The verb form of G6 is too wide (TO VALIDATE)
+    With a verb between the finding and the comparison, the location limits the finding, as before G6. Two exceptions keep all valid zones: pulmonary_oedema, and a finding with "diffuse", "widespread" or "multifocal" in front of it (put these words in zones.yaml).
+    G6 never applies to pneumothorax or nodule_mass, with or without a verb.
+    Expected, all POS:
+    - "Opacity is worse in the left lower lobe." LLZ only
+    - "Consolidation is worse in the right lower lobe." RLZ only
+    - "Consolidation has become more dense at the left base." LLZ only
+    - "The opacities are more confluent in the right lower lobe." RLZ only
+    - "Atelectasis is less severe at the left base." LLZ only
+    - "Pleural effusion is larger on the right." RLZ, RCP
+    - "Pneumothorax is smaller at the right apex." RUZ only
+    - "Pneumothorax, larger at the right apex." RUZ only
+    - "The nodule is larger in the left upper lobe." LUZ only
+    Must not change:
+    - "Edema is worse on the right." all six zones
+    - "Diffuse opacities are worse at the bases." all six zones
+    - "Multifocal opacities are most severe in the left lower lobe." all six zones, LLZ with zone_inferred=False
+    - "Bilateral effusions are larger on the right." both sides
+    - all six sentences of G6
+
+H2. A finding keeps the location that directly follows it
+    In "finding 1 + at/in/of/on/over + location + linking words + finding 2", the location belongs to finding 1. Finding 2 shares only the side, as already approved.
+    Do NOT solve this only by adding words to phrase_breakers. My reviewer tried that, and it breaks the sentences under "Must not change" and the "Effusion on the right, left base ..." sentence.
+    Expected:
+    - "Opacity at the right base likely representing atelectasis." opacity POS RLZ; atelectasis UNC, right side
+    - "Hazy opacification of the right hemithorax suggesting layering effusion." opacity POS RUZ, RMZ, RLZ; effusion UNC RLZ, RCP
+    - "Effusion on the right, left base likely atelectasis." effusion POS RLZ, RCP; atelectasis UNC LLZ
+    Must not change:
+    - "Opacity in the left lung, right base probably atelectasis." opacity POS LUZ, LMZ, LLZ; atelectasis UNC RLZ
+    - "Small left effusion and right lower lobe likely atelectasis." effusion POS LLZ, LCP; atelectasis UNC RLZ
+    - "Right effusion with left basilar probable atelectasis." effusion POS RLZ, RCP; atelectasis UNC LLZ
+    - "Opacity at the left base and right lower lobe atelectasis." opacity POS LLZ; atelectasis POS RLZ
+    - "Bibasilar opacities likely reflecting atelectasis." opacity POS RLZ, LLZ; atelectasis UNC RLZ, LLZ
+    Grid test, finding 1 must have exactly its own zones:
+    - links: likely representing, representing, likely reflecting, reflecting, likely represents, represents, suggesting, suggestive of, compatible with, consistent with, probably, likely, most likely, likely due to, due to, may be, could be, favoring, probable, possibly, presumably, potentially, indicating, with, and
+    - locations: at the right base; in the left upper lobe; of the right hemithorax; in the right mid lung; in the right mid and lower lung
+    - pairs: opacity + atelectasis, consolidation + atelectasis, opacity + consolidation
+
+H3. "Evaluation of" and "to evaluate" a known finding is POS (TO VALIDATE)
+    It is known if "the", "this" or "known" stands in front of it, and there is no word of doubt and no "for".
+    - "CT is recommended for evaluation of the left upper lobe nodule." POS LUZ
+    - "CT to evaluate the left upper lobe nodule." POS LUZ
+    - "CT for evaluation of the pulmonary nodules." POS, all six zones
+    - Still UNC: "CT for evaluation of pneumothorax.", "CT for evaluation of possible nodule.", "Recommend evaluation of the lungs for nodule.", "CT to evaluate for left upper lobe nodule."
+    You may change the one older test that expects UNC. Show me its old and new lines. Change no other older test, except a test of the G6 verb form that contradicts H1. Show me those too.
+
+ANSWERS
+- All other new choices in your report are approved.
+- Yes, commit the Finish documents on this branch, without pushing.
+
+THEN
+1. Compare f8864d2 with the new version on the whole sentence pool. Show me every difference that H1, H2 or H3 did not ask for.
+2. Run the new tests, the 100 reports, the full suite and ruff. If anything fails, stop.
+3. Repeat the synthetic run. Run the key check. Commit the code, tests and synthetic outputs: "fix(t1b1): comparison, linked finding and evaluation rules".
+4. Update the Finish documents. Add to KNOWN_ISSUES.md for T1.B2:
+   - a second finding that explains the first ("opacity at the right base likely representing atelectasis") gets the whole side with zone_inferred=True, not the exact zone
+   - H1 and H3 are TO VALIDATE
+   Commit them: "docs(t1b1): Kaggle checks, notes for Saad, known issues".
+5. Stop with the A-E layout, manual and agent steps separate, each manual step marked [LOCAL PC], [KAGGLE] or [APPROVED MACHINE]. Include:
+   - results for H1 to H3, with the H2 grid as "wrong of total" for both versions
+   - the test, ruff and suite output, and both commit hashes
+   - the exact PowerShell commands for the push, and a pull request title and description for Saad. Do not run them.
+From now on, give every file you mention or ask for as a path from the repository root, for example src/cxr/shared/reports_n1.py. For files KVS must upload, add a table with path and reason.
+Do not push or open a pull request.
+````
+
+**Done:** Message received 2026-12-25T09:41:54.469Z. Tests for H1 to H3 written first and seen to fail. Then the changes in `src/cxr/shared/reports_n1.py` and `configs/shared/zones.yaml`. H1 to H3 are R46 to R48 in `requirements.md`. Committed as 07e578e on `t1-b1-n1` after an empty key check, with the tests and one registry row. Not pushed, no pull request.
+**Comparison with f8864d2:** the 2,066 sentences of the pool differ in one, which H3 asked for. H2 grid of 375 sentences: finding 1 wrong in 240 before, 0 now. A second set for "Effusion on the right, left base ..." with 23 linking words: 18 wrong before, 0 now. All 21 comparison words of the config with 7 findings (1,029 sentences, not in the tests): 546 wrong before, 0 now.
+**Found and corrected on the way:** three side effects of my own first versions: "to evaluate the lungs and nodule" became POS; "effusion on the right, left base representing atelectasis" lost its side; a list "right upper, right middle and left lower lobes" was cut in two. Each has a test now.
+**Test results:** full suite in 14 groups, two at a time: 1202 passed, 0 failed, 0 errors, 0 skipped. All 1028 tests of the Unit 1 run are still there. Ruff clean. One older test was changed, as allowed in H3: `tests/unit/test_reports_n1.py`, line 305, UNC to POS. No test of the G6 verb form contradicted H1.
+**Synthetic run:** repeated. All 3,698 rows of C06 and the distribution table are the same as before; the invented reports do not contain the changed wordings.
+**Found and not changed:** the remaining wording limits are in `KNOWN_ISSUES.md` for T1.B2.
+**Decision:** KVS approved the other new choices of the last report and the commit of the Finish documents on this branch, without pushing. The push and the pull request are left to KVS.
+
+## Stage 7 (Finish, CheXbert check pending and generated tests), 2026-12-25T11:20:41Z
+
+**user said:**
+
+````text
+My reviewer retested commit 4739825 with new inputs. The reader passes, and your three effects are accepted. Do not change src/, scripts/ or configs/ in this step. Do the three parts below, commit, and stop.
+
+PART 1. CheXbert check: PENDING, not on Kaggle
+Clause 5 of CheXbert's LICENSE.pdf forbids transferring the software to another location without Stanford's written permission. So neither the weights nor CheXbert's program go to Kaggle or Colab.
+- docs/t1b1_kaggle_checks.md: put "PENDING, do not run on Kaggle or Colab" at the top, with the reason. Say that the check may run later on the approved machine, with invented text only and the weights downloaded there directly from Stanford, or on Kaggle after written permission. Adapt the CheXbert steps to that. Remove the steps that upload the weights or clone CheXbert on Kaggle.
+- Merge test: mark it done. My reviewer merged 8,008,320 invented rows with the script's own merge(): 120 seconds, at most 2.8 GB, on Linux. Remove it from the open steps.
+- KNOWN_ISSUES.md, section T1.B1: add a list "Pending":
+  1. CheXbert check, with the reason and the two ways above. The backend stays NOT VERIFIED.
+  2. Before the real run, KVS and Saad decide: wait for the check, or use `patterns`, the fallback named in main3.pdf. Never switch silently.
+  3. Clause 6 says that programs based on CheXbert belong to Stanford. Ask the mentor whether this concerns our own loader, which was written from the public description.
+  Update the older lines about the licence and the merge memory.
+- KNOWN_ISSUES.md, known limits for T1.B2, add:
+  - "Suspect early left lower lobe consolidation." is POS, should be UNC
+  - "No pneumothorax status post right thoracentesis." is NEG on the right only, should be NEG on both sides. "No pneumothorax following left lung biopsy." has the same problem.
+- docs/t1b1_notes_for_saad.md: add the pending check, the decision in point 2 and the question in point 3.
+
+PART 2. Tests with new variations
+Fixed sentences alone are not enough. Add a seeded generator to tests/synthetic_n1.py and tests in tests/unit/test_reports_n1_generated.py. The expected labels must come from the parts the generator chose, never from the reader.
+- Random reports: 0 to 3 present or uncertain findings, a negated list, a heart sentence, device and bone sentences, several layouts (FINDINGS only, FINDINGS and IMPRESSION, numbered IMPRESSION, Windows line ends, capitals). The INDICATION names findings that must never count.
+- Sentences with two statements, at least 10 patterns ("A at x and B at y", "no B, but A", "A has resolved, but B persists", "A has increased, while B has decreased").
+- Swapping left and right must swap the zones. Leave out words that exist on one side only, such as lingula.
+- Sentence order, repetition, capitals and line wraps must not change a state.
+- Use three fixed seeds, so that the suite always gives the same result. The environment variable N1_TEST_SEEDS adds other seeds. A failure prints the seed and the invented sentence.
+- Keep it under 60 seconds on this PC.
+- Prove that it finds errors: with "infiltrate" removed from a temporary copy of the word list, it must fail.
+Then run it once with five seeds you have not used before, and report the seeds. If it finds a wrong label, do not fix the reader: add the sentence to KNOWN_ISSUES.md. If an unmentioned finding becomes NEG, or a present finding becomes NEG, stop and tell me.
+CLAUDE.md: add one line to the testing rules: "Do not test only with the same samples: add new variations in every round, with recorded seeds." Mention it in the pull request text, because Saad follows the same file.
+
+PART 3. Check, commit, stop
+1. Run the full suite and ruff. Run the key check.
+2. Commit twice: "test(t1b1): generated reports with new variations" and "docs(t1b1): CheXbert check pending, merge test done".
+3. Show that `git diff 4739825 --stat -- src scripts configs` prints nothing.
+4. Stop with the A-E layout, manual and agent steps separate. Give every path from the repository root. Include the updated pull request title and text with the new test count, the pending CheXbert check, the decision for Saad and the new line in CLAUDE.md.
+Do not push or open a pull request.
+````
+
+**Done:** Message received 2026-12-25T10:53:53.887Z. Generator in `tests/synthetic_n1.py` and tests in `tests/unit/test_reports_n1_generated.py` (R50), committed as eef7001 on `t1-b1-n1` after an empty key check. Then the CheXbert check marked PENDING (R49), the merge test marked done, the known issues, the notes for Saad and the new testing rule in `CLAUDE.md`. No change to `src/`, `scripts/` or `configs/`. Not pushed, no pull request.
+**Seeds:** fixed 2101, 2102, 2103. Run once with five new random seeds: 323401, 655383, 759609, 883163, 905336. 114 tests passed, no wrong label. Seed 1 was used while writing the generator, also without a wrong label.
+**Proof that the tests can fail:** without "infiltrate" in a temporary copy of the word list, the report test and the sentence test both fail. This is a test of its own.
+**Test results:** first full run: 1245 passed, 1 failed (`tests/integration/test_t0b1_end_to_end.py::test_t0b1_taix_only_refresh_leaves_nih_and_zones_untouched`; matplotlib could not read a Tk file of the Python installation). The file exists and the test then passed three times in a row. Second full run, nothing changed in between: 1246 passed, 0 failed, 0 errors, 0 skipped. Ruff clean.
+**Not checked by the agent:** the text of CheXbert's licence, the merge measurement of the reviewer, and the fallback named in main3.pdf. They are recorded as KVS gave them.
+**Open for KVS:** Q6 allows the conversion of an old-format checkpoint only on Kaggle. On the approved machine, loading such a file could run code next to the real reports. The guide stops there.
+**Decision:** KVS asked for these two commits. The push and the pull request are left to KVS.

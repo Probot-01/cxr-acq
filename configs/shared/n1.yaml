@@ -1,0 +1,31 @@
+# T1.B1 report reader N1: REAL run (approved machine only). ASCII only: load_config uses the system encoding.
+# The run starts as a pilot. For the full run KVS sets pilot_studies to 0 (A16).
+run_type: real                                         # refuses invented ids and the test double
+seed: 0                                                # for the pilot sample
+paper: shared
+experiment: T1.B1
+dataset: {name: MIMIC-CXR, version: "2.1.0"}           # main3.pdf section 5.1; KVS confirms it at download
+studies: data/processed/manifest/studies.parquet       # C02, from T1.A1
+split: data/processed/split/split.parquet              # C05, from T1.A2
+report_root: data/raw/mimic-cxr-reports                # report_path in C02 is relative to this, as in n2.yaml
+imagenome: null                                        # table study_id, region, finding, state; real format not confirmed
+include_test: false                                    # stays false until G-P4 (D-T1B1-2)
+pilot_studies: 200                                     # studies of the pilot, from the fit split; 0 = full run
+pilot_dir: data/interim/t1b1_pilot                     # everything a pilot writes, study ids included
+shard_size: 5000                                       # studies per shard
+shard_dir: data/interim/t1b1_shards                    # shards of the full run
+out: data/processed/labels/labels_n1.parquet           # C06; not committed (R30)
+out_distribution: reports/tables/t1b1_label_distribution.csv
+settings:
+  backend: chexbert                                    # chexbert | patterns | double; never falls back to another one
+  zones_file: configs/shared/zones.yaml                # word lists and mappings
+  cache_size: 50000                                    # clauses kept in memory by label_sentence (M5)
+  chexbert:
+    checkpoint: models/chexbert/chexbert_weights.pt    # local file, loaded with weights_only=True
+    bert_dir: models/chexbert/bert-base-uncased        # local folder with config.json and vocab.txt
+    status: NOT VERIFIED                               # until our loader and CheXbert's own code agree (Kaggle check)
+    sha256_original: null                              # KVS: fill in after the download
+    sha256_converted: null                             # KVS: fill in if the file was converted on Kaggle (Q6)
+    device: auto                                       # auto = GPU if there is one | cpu | cuda (error without a GPU)
+    batch_size: 32                                     # clauses per forward pass
+    max_tokens: 512                                    # longer texts are cut, as in CheXbert
