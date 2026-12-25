@@ -1,104 +1,109 @@
-# T1.B1 Requirement Verification Questions
+# T1.B2 Requirement Verification Questions
 
-Four-state report reader N1. The T0.B1 version of this file is kept as `t0-b1-requirement-verification-questions.md`.
+Validation of N1 and confirmation of the finding list. The T1.B1 version of this file is kept as `t1-b1-requirement-verification-questions.md`.
 
-## Part 1. Already answered by KVS (D1 to D12, 25 Dec 2026)
+Status: all six questions were answered by KVS on 25 Dec 2026, and Part 2 is agreed.
 
-| ID | Topic | Answer in one line |
+**Words used here**
+
+- **Bar:** the test from the task card. A finding stays in the finding list F if its macro-F1 on POS, NEG and UNM is at least 0.80.
+- **Set aside:** a study and finding is left out of the bar and counted in the results. It is never turned into UNM, and its score is still shown separately.
+
+**Sources** (documentation only, no data): the PhysioNet pages of Lunguage 1.0.0 and Chest ImaGenome 1.0.0, and the Chest ImaGenome paper (arXiv 2108.00316). They describe the gold sets. The files themselves stay NOT VERIFIED until you have them.
+
+## Part 1. Questions
+
+### Q1. What is the "overall macro-F1" of gate G-P1?
+
+**Gap:** main3.pdf blocks the gate if "N1 macro-F1 below 0.70 overall", without saying how it is computed. Every finding in the proposed F already has at least 0.80, so an average over F alone could never fall below 0.70.
+
+- A. **(Recommended)** For each gold set, average the macro-F1 of all findings (up to 8) that have enough gold examples. The gate looks at the lower of the two gold sets. The result says how many findings are in the average, and the average over F is shown beside it. *Reason: the gate can then really fail, and the two gold sets are not pooled (your answer A3).*
+- B. Average over the proposed F only.
+- C. As A, but the gate looks at the mean of the two gold sets.
+- D. For each gold set, add up the tables of all findings and compute one macro-F1. Common findings then count more than rare ones.
+- Other (please describe).
+
+[Answer]: A.
+
+### Q2. How many gold examples does a state need, and what happens below that?
+
+**Gap:** your answer A4 leaves the number open. An example is one study with that gold state for the finding. As a rough guide, a measured recall of 0.80 is uncertain by about ±0.18 with 20 examples, ±0.14 with 30 and ±0.11 with 50.
+
+- A. **(Recommended)** 30 studies. If POS, NEG or UNM has fewer, the finding gets "not enough gold" in that gold set and no macro-F1. The F1 of each state is still shown. *Reason: an average over two states is not the same measure as the bar, and with 50 the rare findings would probably never be decided.*
+- B. As A, with 20 studies.
+- C. As A, with 50 studies.
+- D. 30 studies, but average the remaining states and mark the result "partial". KVS and Saad still decide.
+- Other (please describe).
+
+In every option the number is in the config, marked TO VALIDATE, and the number of patients is shown beside the number of studies.
+
+[Answer]: A.
+
+### Q3. ImaGenome has no "uncertain". How should N1's UNC be scored there?
+
+**Conflict with your answer A2:** the ImaGenome paper says "Probable relation is still defined to be true" and that uncertain relations were not annotated. So "possible small effusion" is present in the gold set and UNC in N1. Under A2 this counts as wrong, although N1 read the report correctly.
+
+- A. **(Recommended)** For ImaGenome only, count N1's UNC as POS for the bar, and show the strict A2 score beside it. Lunguage keeps A2, because it marks tentative findings. *Reason: this is the gold set's own rule, no row is dropped, and a UNC where the gold says NEG or UNM is still wrong.*
+- B. Keep A2 for both gold sets. Findings that are often written with "likely" or "possible" may then leave F for this reason alone.
+- C. Leave out the ImaGenome rows where N1 says UNC. Not advised: a reader could then avoid errors by saying UNC.
+- D. Judge POS on Lunguage only, and use ImaGenome for NEG and UNM.
+- Other (please describe).
+
+[Answer]: A.
+
+### Q4. Lunguage calls a resolved finding positive. N1 calls it NEG. What counts?
+
+**Conflict:** the Lunguage page says that "resolved effusion" is annotated as Positive, with the change noted in its column for improved findings. N1 gives NEG (T1.B1, decision D4), because the finding is no longer there.
+
+- A. **(Recommended)** Set these cases aside: the gold is positive, the change column has a word from a short list in the config ("resolved"), and the study has no other positive entry for that finding. *Reason: this is a difference in definition, not a reading error. Setting it aside favours neither side, and the choice depends only on the gold, never on N1's answer.*
+- B. Use the gold as it is. N1 is wrong in each of these cases.
+- C. Turn these gold entries into NEG, as in N1. This changes the gold in favour of our reader.
+- D. First only count these cases, without any score, and decide then. This needs one more unlocked run.
+- Other (please describe).
+
+[Answer]: A.
+
+### Q5. ImaGenome may add "lung opacity" to other findings. How should lung opacity be scored?
+
+**Possible conflict:** the paper says that a region with consolidation "also has lung opacity" in its graphs, even if the report does not use the word. N1 gives `lung_opacity` only when the report names it, otherwise UNM. The documentation does not say whether the gold file also has these added entries.
+
+- A. **(Recommended)** Set `lung_opacity` aside in ImaGenome studies where the gold says lung opacity is present together with consolidation, atelectasis or oedema. The list is in the config, TO VALIDATE. *Reason: in these studies we cannot tell whether the report names an opacity. The choice depends only on the gold.*
+- B. Use the gold as it is. If the entries were added, `lung_opacity` would probably fail the bar because of the definition.
+- C. Turn these gold entries into UNM. This would also delete opacities that the report really names.
+- D. First only count these cases, without any score, and decide then. This needs one more unlocked run.
+- Other (please describe).
+
+[Answer]: A. Note beside the lung_opacity score that this rule can only lower its POS precision on ImaGenome, because true positives are set aside and false positives stay.
+
+### Q6. One list of 50 disagreements, or 50 for each gold set?
+
+**Gap:** the card asks for "the 50 largest disagreements" and does not mention two gold sets. Lunguage has about three times as many reports (1,473 against 500), so it could fill a common list.
+
+- A. **(Recommended)** One list of 50: 25 from each gold set, in your order A6. If one set has fewer than 25, the other fills the rest. *Reason: it stays with the card's 50, so you read as few reports of test patients as possible, and you still see both gold sets.*
+- B. 50 for each gold set, so up to 100.
+- C. One list of 50 in your order A6, whatever the gold set.
+- D. 50 from Lunguage only, because only Lunguage marks uncertainty.
+- Other (please describe).
+
+[Answer]: A.
+
+## Part 2. Settled without a question
+
+Tell me if you disagree with any line.
+
+| Topic | How it is handled | Settled by |
 |---|---|---|
-| D1 | Public functions | The card's five functions plus `sections(raw)`; `label_sentence` takes one argument; a sentence id is a position from 0 |
-| D2 | Valid pairs (G1) | The 43 pairs of `c1_valid_zones`, PROVISIONAL, kept equal by a test |
-| D3 | Rows | One row per study and valid pair, including UNM; invalid pairs get no row and are counted |
-| D4 | States (G2, G3) | Resolved is NEG, possible is UNC, clear lungs are UNM, normal heart size is NEG, heart size without a judgement is UNC |
-| D5 | Negation | Covers whole lists and stops at "but" |
-| D6 | Zones (G5) | Per finding and per clause; `zone_inferred` is False only when side and level are both given, or for CS |
-| D7 | Retrocardiac | LLZ, or RLZ if right, with `zone_inferred=True` |
-| D8 | Aggregation (G5) | POS beats UNC beats NEG; unlocalised mentions still spread, and are counted |
-| D9 | ImaGenome (G4) | Invented input; overrides text POS and NEG only |
-| D10 | Sections (G8) | FINDINGS and IMPRESSION; otherwise the whole report without history-type sections |
-| D11 | Backends (G2) | `chexbert`, `patterns` and a test double; never a silent fallback |
-| D12 | Script (G7, G9). Saad approved leaving out test patients (D-T1B1-2). | `scripts/t1b1_labels.py`, test patients left out by default, shards, resume, merge |
+| Lunguage entries marked past history, other source or assessment limitation | Keep them with their state, count them, and show a second score without them. The second score does not decide the bar | Lunguage defines its status as "present or absent in the current study", so these marks do not change it |
+| Committing real results | Real tables, lists and registry rows stay out of commits until you approve them | Your message of 25 Dec 2026 |
+| Backend | `patterns`, unless CheXbert has passed its check on the approved machine first. The results name it | Your message of 25 Dec 2026 |
+| Opening gold patients' reports | D-T1B2-1 | Your message of 25 Dec 2026 |
+| Which studies count as annotated | Every study id in the gold file, read before anything is filtered. The number is compared with the documented one (ImaGenome 500, Lunguage 1,473) and a difference is reported | Task card; the numbers come from the documentation |
 
-G6 (sentence ids) is answered by the C06 contract: a list of integers.
+## Part 3. Not documented
 
-D13 to D20 were added by KVS on 25 Dec 2026 with the answers below. They are written out once, in requirements.md, as R13 to R20. Saad approved D15 (D-T1B1-3). KVS added M1 to M9 on the same day; they are R22 to R30.
+These points can only be checked when you have the files. The mapping config marks them NOT VERIFIED, and an unknown column or value is never dropped silently.
 
-## Part 2. Questions
-
-Q1 to Q4 came from conflicts between a decision and the repository, a contract or main3.pdf. Q5 and Q6 came up while adding D13 to D20. All six are answered.
-
-### Q1. Does the labeller read whole sentences or clauses?
-
-**Conflict:** main3.pdf says "CheXbert run locally per sentence". D6 assigns zones per clause. In "Small right effusion, no left effusion", a sentence-level labeller can give only one state for effusion, so one side would be wrong.
-
-- A. **(Recommended)** Label each clause. `label_sentence` still accepts a full sentence and merges its clauses (POS beats UNC beats NEG). *Reason: states and zones then come from the same piece of text, and Saad's N2 already calls `label_sentence` on clauses.*
-- B. Label the whole sentence, as the card says, and use clauses only for zones.
-- C. `patterns` labels clauses; `chexbert` labels whole sentences.
-- D. Label the sentence, and label its clauses only when they name the same finding more than once.
-- Other (please describe).
-
-Cost of A: CheXbert's README describes whole reports as input, so clauses are further from what it was made for. T1.B2 would measure this.
-
-[Answer]: A. Recorded as a departure from main3.pdf and approved by Saad (D-T1B1-1). A sentence with one clause must be labelled exactly as a whole sentence.
-
-### Q2. How should the `chexbert` backend run the model?
-
-**Conflict:** CheXbert's `requirements.txt` pins torch 1.4.0 and transformers 2.5.1. Our `environment.yml` has Python 3.11 and `pytorch>=2.3`. CheXbert's own code and our environment cannot share those versions.
-
-- A. **(Recommended)** Write our own small loader that uses our torch and transformers, imported only when `chexbert` is chosen. *Reason: one environment, and no report text is written to temporary files.* I can test it here only with a fake model. You would try the real weights on Kaggle with invented reports, after checking the licence.
-- B. Run CheXbert's own `label.py` in a separate environment. It reads and writes CSV files that contain report text, so those files must stay on the approved machine and be deleted afterwards.
-- C. Build only the interface and the missing-weights error now. Add the loader when you have the weights and the licence.
-- D. Put CheXbert's old versions into our environment. This would break the pinned setup.
-- Other (please describe).
-
-[Answer]: A. Our own code, not a copy. torch and transformers are imported only for `chexbert`. All files are local. `weights_only=True`. A missing or unexpected weight name is an error. NOT VERIFIED until our loader and CheXbert's original code give identical labels on Kaggle.
-
-### Q3. What if a report names a finding only in zones that are not valid for it?
-
-**Conflict:** main3.pdf says "UNM if no mention". With D3, "right apical effusion" gives no valid zone, so every effusion row of that study becomes UNM although effusion **was** mentioned.
-
-- A. **(Recommended)** Keep D3: the rows are UNM, and the run reports how many studies and findings are affected. *Reason: it is the choice you made, it never invents a location, and the count shows whether it matters.*
-- B. Write UNC in all valid zones with `zone_inferred=True`, meaning "mentioned, place unclear".
-- C. Give the mention's state to all valid zones with `zone_inferred=True`.
-- D. Write no rows for that finding in that study. Saad's code reads a missing row as UNM, so the effect there is the same as A.
-- Other (please describe).
-
-[Answer]: A. States are per zone, so UNM is correct for the valid zones that were not named. Keep the counter.
-
-### Q4. What about a study with no readable report?
-
-**Conflict:** D3 gives "each study" one row per valid pair. In C02, `report_path` can be null, and a file can be missing. UNM means "the report does not mention it", which is not true when there is no report.
-
-- A. **(Recommended)** Write no rows for that study and count it by reason (no path, file missing, unreadable). *Reason: C06 then only holds statements about reports that were read.*
-- B. Write UNM rows for every valid pair.
-- C. Stop the run at the first unreadable report.
-- D. Skip studies without a path, but stop if a path is given and the file is missing.
-- Other (please describe).
-
-[Answer]: A. Also no rows for an empty file or no usable text after section extraction. Count by reason. If no report could be read, the run ends as failed.
-
-### Q5. What if the shared location comes after the list?
-
-**Gap:** D15 covers a finding that *follows* a located one. In "Atelectasis and effusion at the left base", the location comes last. Atelectasis has no location of its own and follows nothing, so it would be POS in all six of its zones, including the right lung.
-
-- A. **(Recommended)** Use D15 in both directions: atelectasis takes the side only (LUZ, LMZ, LLZ) with `zone_inferred=True`. *Reason: the same caution as D15, and it keeps the finding out of the wrong lung.*
-- B. Give the earlier finding the full location: atelectasis in LLZ with `zone_inferred=False`.
-- C. Leave it unlocalised: all six zones, `zone_inferred=True`, counted.
-- Other (please describe).
-
-[Answer]: A. The backward direction is TO VALIDATE and counted separately.
-
-### Q6. What if safe loading refuses the official CheXbert file?
-
-**Fact:** with our installed torch 2.16, `weights_only=True` refuses files in the format used before PyTorch 1.6. I tested this with a tiny invented file. CheXbert was built with torch 1.4.0, so its file probably has that format. I cannot check without the file.
-
-- A. **(Recommended)** If it is refused, convert it once on Kaggle: load it there, save only the weights in the new format, and record the SHA-256 of both files. Our loader then reads only the converted file, still with `weights_only=True`. *Reason: this runs the file's pickled code once, where there is no patient data, and the comparison with CheXbert's original code has to load that file there anyway.*
-- B. Allow `weights_only=False` in our loader. The pickled code would then run on the machine that holds the real reports.
-- C. Stop using `chexbert` if the file is refused, and choose `patterns` explicitly for the real run.
-- Other (please describe).
-
-[Answer]: A. Convert only on Kaggle. Record the SHA-256 of the original and the converted file.
-
-## Part 3. Assumptions
-
-They are listed once, in requirements.md, section 6.
+1. The column names and the separator of the ImaGenome gold attributes file.
+2. The full list of section names in Lunguage, and whether its history rows are in the file.
+3. How each gold set marks a normal heart (N1: NEG) and "the lungs are clear" (N1: UNM). They are scored as the gold stands. A difference would show up as confusion between NEG and UNM.
+4. Whether ImaGenome repeats a finding for the larger region, for example for the right lower zone and the right lung. This matters only at zone level, which you approve with the execution plan.

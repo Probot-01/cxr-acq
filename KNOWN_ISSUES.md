@@ -152,3 +152,14 @@ Built and tested on invented reports only. Every word list and rule marked TO VA
 - Airspace disease counts as consolidation, as in `n2.yaml`. CheXpert's phrase list puts it under lung opacity, so
   `patterns` and CheXbert may disagree.
 - On resume, a shard with reports that never existed is read again every time (G4). This only costs time.
+
+## T1.B2 (validation of N1, finding list)
+Recorded at the start of the task, 2026-12-25.
+- **Backend of the T1.B2 real run: decided** (KVS; Saad agrees, relayed by KVS, 2026-12-25). Use `patterns`, unless CheXbert
+  has passed its check on the approved machine first. Never switch silently; the results name the backend. The first
+  proposal was: `patterns` if CheXbert's file cannot be loaded safely, and back to CheXbert only if `patterns` is below
+  the bar. The backend of the real C06 run (T1.B1, point 2 above) is a separate decision.
+- `tests/integration/test_t0b1_end_to_end.py` failed once on Windows because Matplotlib opened a window. Setting
+  `MPLBACKEND=Agg` before the tests should avoid it. Fix later on a separate branch.
+- For Saad: `configs/reproduce/paper2.yaml` calls the scorer step T1.B2 (`t1b2_scorer`), but in main3.pdf the scorer is T2.B3
+  and T1.B2 is this validation.

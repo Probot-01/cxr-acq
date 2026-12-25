@@ -1226,3 +1226,334 @@ Do not push or open a pull request.
 **Not checked by the agent:** the text of CheXbert's licence, the merge measurement of the reviewer, and the fallback named in main3.pdf. They are recorded as KVS gave them.
 **Open for KVS:** Q6 allows the conversion of an old-format checkpoint only on Kaggle. On the approved machine, loading such a file could run code next to the real reports. The guide stops there.
 **Decision:** KVS asked for these two commits. The push and the pull request are left to KVS.
+
+---
+
+# T1.B2 Validation of N1 and confirmation of the finding list
+
+## Stage 1 (Start), 2026-12-25T12:17:48Z
+
+**user said:**
+
+````text
+Session ID: fca7dbea-5231-4409-9227-db170b712b6d
+previosus chat for t1.B1
+
+<role>
+You are a careful Python and ML research engineer pairing with KVS (Developer 2, Workstream B) on the cxr-acq repository. KVS is a student: explain important technical choices in plain English. You write documents, code and tests. KVS reviews, decides, and runs everything that touches real data.
+</role>
+
+<context>
+Programme: two chest X-ray papers.
+- Paper 1: region-level finding detection with reliability-gated, mention-aware case (kNN) evidence.
+- Paper 2: judging change between two X-rays against an acquisition-conditioned no-change reference.
+
+Task: T1.B2, phase P1, shared infrastructure (S2). T1.B1 built the report reader N1, which gives POS, NEG, UNC or UNM per study, finding and zone (contract C06). T1.B2 measures N1 against expert annotations and proposes the final finding list F.
+
+Why it matters: report labels are the training signal for both papers. A reader that confuses NEG with UNM biases the vote in Paper 1 and the stable-pair miner in Paper 2.
+
+State seen on 2026-12-25 (re-check it):
+- T1.B1: branch t1-b1-n1, commit 50a402f, pull request 4, not in origin/main, waiting for Saad.
+- T1.A2 (Saad): code merged, real split hash not set.
+- No real data is in use. Everything now runs on invented data, prepared for MIMIC.
+- GUIDE_docs/GUIDE_state.md still describes T1.B1.
+
+Used by: T2.B3 (shared scorer), N2, and gate G-P1. G-P1 is blocked if the overall N1 macro-F1 is below 0.70.
+</context>
+
+<given>
+Read before planning. Report every path that is missing or different. Do not assume.
+
+Rules and records:
+- CLAUDE.md, AGENT_BRIEF.md, DECISIONS.md (D-T1B1-1 to D-T1B1-3), KNOWN_ISSUES.md (section T1.B1)
+- GUIDE_docs/guide_workflow.md, GUIDE_docs/GUIDE_state.md, GUIDE_docs/audit.md (T1.B1 entries)
+- GUIDE_docs/references/main3.pdf: section 2 rule 5 and rule 9, contract C06, section 5.2, card T1.B2, gate G-P1
+- GUIDE_docs/references/main2.pdf: section 4.2 (S2), section 5.5 (patient bootstrap, 2,000 resamples)
+- docs/data_governance.md, docs/datasets.md, docs/t1b1_notes_for_saad.md
+
+Contracts and code:
+- contracts/C02_studies.schema.json, contracts/C05_split.schema.json, contracts/C06_labels_n1.schema.json
+- src/cxr/shared/reports_n1.py (configure, read_study, aggregate, check_unm)
+- scripts/t1b1_labels.py: pattern for config, run_type, test patients and run records
+- src/cxr/shared/io.py (read_table, guard_test, TestLockError), src/cxr/shared/contracts.py
+- src/cxr/shared/leakage.py (check_benchmarks_in_test), src/cxr/shared/benchmarks.py (normalise_subject)
+- src/cxr/shared/manifest.py (how ids get their source prefix)
+- src/cxr/stats/resampling.py (cluster_weights), src/cxr/stats/bootstrap.py (cluster_bootstrap)
+- src/cxr/runs.py, src/cxr/config.py, src/cxr/utils.py
+
+Configs and tests:
+- configs/shared/zones.yaml, configs/shared/n1.yaml, configs/shared/n1_synthetic.yaml
+- configs/shared/benchmarks.yaml (raw gold file locations)
+- tests/conftest.py, tests/synthetic_n1.py, tests/integration/test_t1b1_labels.py, tests/unit/test_reports_n1_generated.py
+- .gitignore, scripts/check_no_data.py, .github/workflows/tests.yml
+
+Facts to re-check in the code:
+- read_table drops test rows only when split_df is passed. Always pass it.
+- n1.configure(<config>) must be called first. Without it N1 uses the real config, which needs CheXbert.
+- aggregate keeps only valid (finding, zone) pairs. A mention in another zone leaves no row and only adds to the invalid_zone counter, so the finding looks UNM. Example to test: "Small effusion in the right upper lung."
+- UNM rows always have zone_inferred=False.
+- A sentence id is the position in sentences(sections(raw)).
+
+Public documentation pages (documentation only, no data):
+- physionet.org/content/lunguage/1.0.0/ lists Lunguage.csv (and Lunguage_vocab.csv). Columns include subject_id, study_id, section, sent, sent_idx, report, section_report, ent, normed_ent, cat, dx_status, dx_certainty, location, "past hx", "other source", "assessment limitations". The sent, report and section_report columns are report text. Full value lists are not given. Spelling of some column names is inconsistent on the page.
+- physionet.org/content/chest-imagenome/1.0.0/ lists gold_dataset/gold_attributes_relations_500pts_500studies1st.txt (first study of 500 patients, columns not given) and gold_dataset/gold_all_sentences_500pts_1000studies.txt (section values history, prelimread, finalreport; sent_loc; subject_id renamed to patient_id).
+Everything about file contents stays NOT VERIFIED until KVS has the downloads.
+</given>
+
+<task>
+ID: T1.B2, Validation of N1 and confirmation of the finding list.
+Owner: KVS. Reviewer: Saad.
+Branch: t1-b2-n1-val. Run git fetch first. If pull request 4 is merged, branch from origin/main, otherwise from origin/t1-b1-n1. If you cannot tell, ask. Leave local main alone. If a merge conflict appears, stop, describe it, propose a resolution and wait.
+
+Card specification:
+- Gold: Chest ImaGenome gold attributes and Lunguage structures (held-out benchmark patients).
+- Metrics per finding and state: precision, recall, F1. Confusion NEG vs UNM.
+- Bar: macro-F1 >= 0.80 on POS/NEG/UNM (TO VALIDATE, in config).
+
+Scope, in order:
+1. Map both gold sets to the C06 format, with a documented mapping and one comment per entry. File names, column names and all values live in a config marked NOT VERIFIED. An unknown column or value raises an error or is counted and reported. Nothing is dropped silently.
+2. Run N1 on the gold studies from the report text only.
+3. Compute precision, recall and F1 per finding and state, the macro-F1 and the NEG/UNM confusion (both directions), all with patient-bootstrap confidence intervals.
+4. Write the 50 largest disagreements for KVS to read on the approved machine: ids, finding, zones, gold state, N1 state, sentence ids. No report text. data/interim/ only.
+5. Propose F: findings below the bar are removed. Prepare the text of a DECISIONS.md entry. The script never changes F itself.
+
+Outputs:
+- Real run (KVS only): reports/tables/n1_validation.csv, error notes, proposed F.
+- Synthetic run: the same kinds of output with file names starting "synthetic_". It never writes a real file and never writes under data/processed/. A real run refuses invented ids.
+- Propose the module, script, config and test file names in the execution plan. The card does not name them.
+
+KVS's answers. Do not ask them again:
+A1. The bar uses one label per study and finding: the strongest state over its zones, POS > UNC > NEG > UNM. The zone level on C06 rows is always reported beside it, split by zone_inferred.
+A2. Rows with gold UNC are left out of the bar and reported separately. A predicted UNC on a gold POS, NEG or UNM row counts as wrong. Also report UNC precision and recall where the gold set has UNC.
+A3. The two gold sets are scored separately, never pooled. A finding must reach the bar in every gold set that has enough examples.
+A4. The minimum number of gold examples per state is a config value, TO VALIDATE. Below it the result is "not enough gold" and KVS and Saad decide. It never passes silently.
+A5. Backend: patterns. The config accepts chexbert later. Never switch silently.
+A6. Order of disagreements, TO VALIDATE: POS against NEG first, then NEG against UNM, then the rest; within each by the number of wrong zones. Break remaining ties by ids so the list is reproducible.
+Write A1 to A6 as one PROPOSED entry D-T1B2-2 for Saad. It must be signed before anyone sees a real score. It also records that a result holds only for the backend, reports_n1.py and zones.yaml that were measured (store their hashes).
+
+The test lock:
+All gold patients are in the test split with held_out_benchmark=True. Main3 rule 5 locks them until G-P4, but this card is due before G-P1.
+- Use only the existing lock in src/cxr/shared/io.py. The config has include_test: false by default. The real run needs include_test: true and CXR_UNLOCK_TEST, which only KVS sets, on the approved machine, for this one run.
+- The gold files are test data and hold report text. Pass the lock check before opening any gold file or report, and never load a text column from a gold file.
+- The run opens only gold annotations and reports of gold studies. No images, features or model scores. It checks that every gold patient is in test with held_out_benchmark=True and stops otherwise.
+- Write PROPOSED entry D-T1B2-1 in DECISIONS.md. It states: what is opened and why; that the access will appear in the unlock log that G-P4 and T4.B3 inspect; that ImaGenome gold is also a later test set of both papers; and that KVS will read text of test patients. The real run may not start before KVS and Saad have signed it. Ask Saad whether the mentor must also sign.
+
+Points to handle or flag:
+- Circular check: C06 can take labels from ImaGenome. Labels for this validation are text only (pass no ImaGenome table). Test that every row has source "text".
+- Same text: N1 reads FINDINGS and IMPRESSION. Leave out gold entries from other sections (history and so on) and count them. ImaGenome's "finalreport" is wider than these two sections: state this limit.
+- Annotated studies: a finding without a gold entry in an annotated study is gold UNM. A study that was not annotated is not gold UNM. Do not build the annotated-study list only from rows that have findings.
+- A gold study with no readable report, or absent from C02, is counted and left out. It is not UNM.
+- Whole-lung and other unmapped regions: configs/shared/zones.yaml leaves out whole-lung regions on purpose. Proposed: the study level uses every gold entry for a finding, whatever its region; the zone level uses only entries that map to a valid zone, and you propose how to avoid counting N1 as wrong where the gold region has no zone. Count all such cases. KVS approves this at the plan stop.
+- invalid_zone: score C06 as it is, because training uses it. Report per finding how many mentions were lost this way.
+- zone_inferred split: UNM rows are always False, so decide which zone-level metrics the split can honestly support, and explain it.
+- Lunguage: document dx_status and dx_certainty to state (tentative is UNC). Lobes are not the same as height thirds: mark each location mapping TO VALIDATE.
+- Ids: gold ids are raw, repository ids carry a source prefix. Normalise in one tested function. If a gold file is keyed by image id, map it through C01 and ask first.
+- Tuning risk: if N1 is changed after KVS reads the disagreements, a new score on the same gold is too optimistic. Record the round number in the results and flag this for Saad. Do not design a new procedure.
+
+Out of scope: changes to reports_n1.py, zones.yaml or contracts/; new wording rules; the CheXbert check; the P1 integration step (joining the split, signing the hash); fixing the valid (finding, zone) pairs; T2.B3; any file owned by Saad.
+
+Small record at the start, in KNOWN_ISSUES.md:
+- KVS proposes: if CheXbert's file cannot be loaded safely, use patterns, and return to CheXbert only if T1.B2 shows patterns below the bar. Open until Saad agrees.
+- tests/integration/test_t0b1_end_to_end.py failed once on Windows because Matplotlib opened a window. Fix later on a separate branch.
+- For Saad: configs/reproduce/paper2.yaml calls the scorer step T1.B2 (t1b2_scorer), but in main3.pdf the scorer is T2.B3 and T1.B2 is this validation.
+</task>
+
+<rules>
+1. Read the complete task card and every file above before planning.
+2. Do not change contracts/, src/cxr/shared/io.py, src/cxr/runs.py, src/cxr/config.py or Saad's files.
+3. Read and write contract tables only through src/cxr/shared/io.py.
+4. Work only with invented data. Never ask for, open or print real reports, annotations, records or images. Do not list or read data/raw/, data/processed/ or real outputs in data/interim/.
+5. No credentialed data goes to Kaggle, Colab or any online AI service. CheXbert weights do not go to Kaggle or Colab either.
+6. UNM is never NEG: in the mapping, the metrics or the tables.
+7. All thresholds and names come from config files (bar, minimum examples, bootstrap replicates, CI level, list length, round number).
+8. Seed every random operation with cxr.utils.set_seed and the config seed.
+9. Write a run record with cxr.runs. Report text, even invented, never goes into logs, run records, tables or error messages.
+10. Write tests before code. Unit tests in tests/unit/, integration tests in tests/integration/.
+11. Test with new input variations in every round, with recorded seeds. Do not reuse only old samples.
+12. Never set CXR_UNLOCK_TEST outside a test that uses invented data, and never add a way around the lock.
+13. Keep functions small. Document inputs, outputs and units. Reuse existing functions. Do not write a second report reader.
+14. Do not change pinned versions or lockfiles. Install missing packages from pyproject.toml when needed.
+15. Do not expand the scope or change older tests without telling KVS.
+16. Never invent file formats, test results or approvals. Mark unknowns TO VALIDATE or NOT VERIFIED.
+17. The repository is public. Never commit real tables, real run registry rows, or lists with study or patient ids.
+18. Never open, print or search .env. Commit only when KVS asks. Never push.
+19. KVS's PC is an Intel machine with 8 GB RAM and no GPU. Keep memory low. Move any CPU-heavy or GPU job to Kaggle (preferred) or Colab, with code and invented data only, and give the exact notebook steps. Ask before starting a long job.
+20. Give every file as a path from the repository root.
+21. The GUIDE audit file is public: if a message contains real ids or data, do not copy it there; tell KVS.
+</rules>
+
+<success_criteria>
+From the card:
+1. "Metrics with CIs for every finding."
+   Invented data: all 8 findings appear for both gold sets with precision, recall, F1, macro-F1 and confidence intervals. Evidence: integration test output and the synthetic table. Real data: DEVELOPER ONLY.
+2. "Decision on F recorded before any model is trained."
+   Invented data: the script writes a correct proposal for a planted weak finding. The signed DECISIONS.md entry is DEVELOPER ONLY (KVS and Saad).
+
+Also to be shown:
+3. The mapping is documented, and unknown columns and values are never dropped silently (tests).
+4. Metrics equal hand-computed values on a small example that includes NEG/UNM confusion, UNC rows, an invalid_zone mention and a finding with too few examples.
+5. The bootstrap resamples patients, not studies (use invented patients with several studies), and repeats exactly for the same seed.
+6. The disagreement list holds at most the configured 50 entries, in the defined order, with no report text.
+7. A planted error is found: swapping NEG and UNM in the invented gold lowers the scores.
+8. The lock holds: without include_test and CXR_UNLOCK_TEST no gold file and no gold report is opened.
+9. Only text labels are used.
+10. The full test suite and ruff pass. Quote the real output. On this PC use PowerShell:
+    $env:PYTHONPATH="src"; $env:MPLBACKEND="Agg"; python -m pytest
+    python -m ruff check src tests scripts
+    If the full suite is too heavy for 8 GB, run it in groups and add up the results, or use Kaggle.
+The full suite at 50a402f peaked at about 2 GB on Linux, so run it on the PC first. If it runs out of memory, run it in groups, or use GitHub Actions after KVS pushes, or Kaggle with code and invented data only.
+Do not call the task complete while any criterion that can be checked on invented data is unproven.
+</success_criteria>
+
+<how_we_work>
+Follow GUIDE_docs/guide_workflow.md and CLAUDE.md. Stop after every stage. Silence is not approval.
+1. Start: identify the user as KVS, check the branch, a clean tree and all named files. Keep the T1.B1 records the way the T0.B1 records were kept (prefix t1-b1-). Update GUIDE_state.md for T1.B2, create the branch, add the KNOWN_ISSUES.md record. Tell KVS in a few lines what you found. STOP.
+2a. Questions: write GUIDE_docs/discover/requirements/requirement-verification-questions.md. At most six, only where the answer changes the code, options A to D plus Other, your recommendation with one sentence why, and an [Answer]: line. STOP.
+2b. Requirements: after the answers, write GUIDE_docs/discover/requirements/requirements.md (short, each requirement with its test, assumptions listed). STOP.
+3. User stories: skip. The card does not ask for them.
+4. Execution plan: GUIDE_docs/discover/plans/execution-plan.md. STOP.
+5. Code generation plan with checkboxes: GUIDE_docs/build/plans/t1-b2-code-gen-plan.md. STOP.
+6. Implementation: tests first, small units, tick the boxes. STOP after each unit.
+7. Validation and Finish: run everything, report real evidence, say which checks are DEVELOPER ONLY. STOP. Commit only when KVS asks.
+Keep GUIDE_docs/audit.md as the workflow describes (append only, KVS's exact words, real UTC timestamps).
+
+Open points for stage 2a, if the files do not already settle them:
+- How the single "overall macro-F1" for G-P1 is computed, and whether over all 8 findings or only the proposed F.
+- What happens to a finding's macro-F1 when one of its three states has too few gold examples.
+- The proposed minimum number of gold examples per state.
+- One list of 50 disagreements, or 50 per gold set.
+- Lunguage entries marked past history, other source or assessment limitation.
+- Whether the real n1_validation.csv may be committed: main3 rule 9 wants committed evidence, the repository is public.
+
+At every stop use this layout:
+A. Where we are
+B. Checklist, each item PASS or FAIL with the quoted evidence
+C. TRACK 1, agent work: what you did and what you will do after approval
+D. TRACK 2, manual work for KVS: numbered steps, each marked [LOCAL PC], [KAGGLE], [COLAB] or [APPROVED MACHINE], with exact commands (PowerShell on the PC) and what the result must look like. Write "none" if there are none.
+E. What you need from KVS, and a table of files to review (path from the repository root, reason)
+
+For the real run, TRACK 2 must list the preconditions (both entries signed, real C02 and C05, frozen split hash, data access), how to set CXR_UNLOCK_TEST for that one run and remove it afterwards, which new files and registry rows must not be committed, and that only aggregate counts and metrics may be pasted back to you, never ids, rows or text.
+
+Keep questions for Saad that do not block the work on a list and continue with what is available.
+Now do stage 1 only, then stop.
+</how_we_work>
+````
+
+**Done:** Message received 2026-12-25T12:08:38.517Z. Checked the user (KVS), the clean tree and every named file (none missing). Pull request 4 is merged, so branch `t1-b2-n1-val` was created from `origin/main` (27a1620; same files as 50a402f). The T1.B1 records were renamed with the prefix `t1-b1-`, content unchanged. `GUIDE_state.md` updated; section T1.B2 with three records added to `KNOWN_ISSUES.md`. No code, no real data.
+**Test results:** baseline before any change to code: 46 test files, each in its own process, at most three at a time: 1246 passed, 0 failed, 0 errors, 0 skipped. Ruff clean.
+**Decision:** Stopped at Stage 1; awaiting KVS.
+
+## Stage 1 (Start, progress question), 2026-12-25T12:17:48Z
+
+**user said:** "is it done?"
+**Done:** Message received 2026-12-25T12:15:32.926Z. Answered with the progress of the baseline tests (22 of 46 files finished at that moment, no failures).
+**Decision:** None.
+
+## Stage 2a (Requirements, questions), 2026-12-25T12:36:22Z
+
+**user said:**
+
+````text
+I approve stage 1.
+
+Saad left the choices to me and agrees (relayed by me, 2026-12-25):
+1. Saad confirms the T1.B1 review (pull request 4). Record it as relayed by me, not as a GitHub review.
+2. Backend: use `patterns` for the T1.B2 real run, unless CheXbert has passed its check on the approved machine first. Never switch silently. Name the backend in the results.
+3. The mentor and Saad agree to D-T1B2-1 (relayed by me, 2026-12-25): gold patients' reports may be opened for T1.B2 validation only, on the approved machine, with the access logged. Record it as approved with that scope, signed off as relayed by me. If your wording of D-T1B2-1 goes beyond this, show me the difference. You still work on invented data only.
+4. The step name in configs/reproduce/paper2.yaml is Saad's to fix. Don't edit it.
+
+Carry your findings into the requirements:
+- Apply the test lock explicitly (split_df, plus your own check for C06). D-T1B2-1 is the only exception.
+- Show only counts in error messages, never patient ids.
+- Add a config entry for the gold attributes file.
+- Keep real-run outputs and registry rows out of commits until I approve them.
+
+Now do stage 2a only: write the questions file, then stop.
+````
+
+**Done:** Message received 2026-12-25T12:30:50.744Z. Wrote `GUIDE_docs/discover/requirements/requirement-verification-questions.md` with six questions. Q3, Q4 and Q5 come from the public documentation of the two gold sets (pages and paper only, no data). Added D-T1B2-1 to `DECISIONS.md` with the scope KVS gave, and two points for KVS to confirm. Recorded the backend decision in `KNOWN_ISSUES.md`. `configs/reproduce/paper2.yaml` was not changed. No code, no real data.
+**Decision:** Stage 1 approved. Relayed by KVS: Saad confirms the review of T1.B1 (not a GitHub review); Saad agrees with `patterns` as the backend of the T1.B2 real run, unless CheXbert passes its check first; Saad and the mentor agree to D-T1B2-1. Awaiting KVS's answers to Q1 to Q6.
+
+## Stage 2b (Requirements), 2026-12-25T12:43:20Z
+
+**user said** (two texts in one message):
+
+````text
+My answers:
+Q1: A
+Q2: A
+Q3: A
+Q4: A
+Q5: A. Note beside the lung_opacity score that this rule can only lower its POS precision on ImaGenome, because true positives are set aside and false positives stay.
+Q6: A
+Part 2: agreed.
+
+Record the Q1 to Q5 rules in D-T1B2-2. It stays PROPOSED until Saad signs, before anyone sees a real score.
+
+D-T1B2-1: keep the approved scope. Add these as PROPOSED until I confirm that the mentor and Saad agree:
+- opening the gold annotation files of the same patients, never the report text columns
+- me reading the reports behind at most 50 disagreements
+- "one run" means one run that produces scores. A run that stops before showing any score may be repeated, and every attempt is logged
+- N1 is not tuned on what I read there without a new decision entry
+
+Continue with stage 2b on invented data: write requirements.md, then stop.
+````
+
+````text
+The mentor and Saad approve the additions to D-T1B2-1 (relayed by me, 2026-12-25). Change them from PROPOSED to approved, signed off as relayed by me:
+- opening the gold annotation files of the same patients, never the report text columns
+- me reading the reports behind at most 50 disagreements
+- "one run" means one run that produces scores. A run that stops before showing any score may be repeated, and every attempt is logged
+- N1 is not tuned on what I read there without a new decision entry
+
+This does not sign D-T1B2-2. If stage 2b is not done yet, finish requirements.md, then stop.
+````
+
+**Done:** Message received 2026-12-25T12:40:47.206Z. Entered the answers in `requirement-verification-questions.md`. D-T1B2-1: the four additions are recorded as approved. D-T1B2-2 written with the scoring rules (A1 to A6, Q1 to Q6), status PROPOSED. Wrote `GUIDE_docs/discover/requirements/requirements.md`. No code, no real data.
+**Decision:** A to Q1 to Q6, Part 2 agreed. The mentor and Saad approve the additions to D-T1B2-1 (relayed by KVS). D-T1B2-2 is not signed by Saad. Awaiting KVS's approval of `requirements.md`.
+
+## Stage 4 (Execution plan), 2026-12-25T13:03:23Z
+
+**user said:**
+
+````text
+I approve GUIDE_docs/discover/requirements/requirements.md, including the four choices and the five assumptions, with three additions. Add them, then write the execution plan (stage 4) and stop.
+
+1. R5: for ImaGenome, take the list of annotated studies only from the gold attributes file (PhysioNet names it gold_attributes_relations_500pts_500studies1st.txt, NOT VERIFIED until download). The gold sentences file also holds second studies, which must never be scored. Test: a study found only in the sentences file is not scored.
+2. R19: check prints only gold-side counts and mapping misses, never N1's labels or any comparison with the gold. After a check run, only the mapping config may change. Changing a rule in D-T1B2-2 needs a new decision entry.
+3. R16: the results state that they measure the text-only reader, not the MIMIC labels after T1.B1's ImaGenome override.
+````
+
+**Done:** Message received 2026-12-25T13:00:15.095Z. Added the three points to `requirements.md` (R5, R19, R16) and two lines to the PROPOSED entry D-T1B2-2 (text-only reader; no rule change after a `check` run without a new entry). Wrote `GUIDE_docs/discover/plans/execution-plan.md` with two units and the zone-level rule. No code, no real data.
+**Decision:** Requirements approved with three additions, including the four choices and the five assumptions. Awaiting KVS's approval of `execution-plan.md`.
+
+## Stage 5 (Code generation plan), 2026-12-25T13:10:46Z
+
+**user said:**
+
+````text
+I approve GUIDE_docs/discover/plans/execution-plan.md, including the zone-level rule, with four changes. Update the plan, the requirements and D-T1B2-2 to match, then write the code generation plan (stage 5) and stop.
+
+1. Zone rule: a gold place the mapping does not know leaves its zones unscored and counted, whatever the state. NEG spreads only from a missing place, a side or the whole chest. Where a zone has both a POS or UNC area entry and a NEG area entry, do not mark it NEG.
+2. Sections: if the ImaGenome attributes file has no section column, take the section from the gold sentences file by sentence id, loading only the columns needed for the join and the section. That file never adds studies to the annotated list. Use "absent" only if the two cannot be joined.
+3. Code fixes: before the first score, a bug fix that changes no rule is allowed in the same round, with a dated note in DECISIONS.md naming the commit, followed by a new check. After a score, it needs a new entry and a new round.
+4. Tests write only to temporary folders. Write the synthetic result tables to reports/tables/ only when I ask.
+````
+
+**Done:** Message received 2026-12-25T13:08:11.702Z. Updated `execution-plan.md`, `requirements.md` and the PROPOSED entry D-T1B2-2 with the four changes. Wrote `GUIDE_docs/build/plans/t1-b2-code-gen-plan.md`. No code, no real data.
+**Decision:** Execution plan approved with four changes, including the zone-level rule. Awaiting KVS's approval of `t1-b2-code-gen-plan.md`.
+
+## Stage 6 (Code and test run, start of Unit 1), 2026-12-25T14:07:15Z
+
+**user said:**
+
+````text
+I approve GUIDE_docs/build/plans/t1-b2-code-gen-plan.md.
+
+Before any code, run the key check and commit the stage 1 to 5 documents on t1-b2-n1-val as a checkpoint. Do not push.
+
+Then build Unit 1 only, tests first. Stop after step 1.8 and show me configs/shared/n1_gold_map.yaml and the output of check on invented data.
+````
+
+**Done:** Message received 2026-12-25T14:06:57.242Z. Marked the code generation plan as approved. Next: the key check and one checkpoint commit with the documents of stages 1 to 5 on `t1-b2-n1-val` (not pushed), then Unit 1, tests first. The results of Unit 1 are recorded in the next entry.
+**Decision:** Code generation plan approved. Unit 1 only; stop after step 1.8.
