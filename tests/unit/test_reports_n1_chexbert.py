@@ -184,3 +184,43 @@ def test_checkpoints_with_code_or_in_the_old_format_are_refused(setup):
     assert Evil.ran is False
     with pytest.raises(Exception, match="(?i)zip|weights.?only"):
         setup({"model_state_dict": weights()}, zipped=False)
+
+
+# --- G3: device and batches ----------------------------------------------------------------------------------------
+
+def test_device_auto_and_cpu(setup, monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    for device in ("auto", "cpu"):
+        b = setup({"model_state_dict": weights()}, device=device)
+        assert b.device == "cpu" and {p.device.type for p in b.model.parameters()} == {"cpu"}
+        assert _states("no effusion.") == {EFF: "NEG"}
+
+
+def test_auto_takes_the_gpu_and_cpu_stays_cpu(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    assert [n1.pick_device(d, torch) for d in ("auto", "cuda", "cpu")] == ["cuda", "cuda", "cpu"]
+
+
+def test_cuda_without_a_gpu_is_an_error(setup, monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(ValueError, match="no GPU"):
+        setup({"model_state_dict": weights()}, device="cuda")
+    with pytest.raises(ValueError, match="device"):
+        setup({"model_state_dict": weights()}, device="tpu")
+
+
+def test_similar_lengths_share_a_batch_and_the_order_is_kept(setup, monkeypatch):
+    shapes, devices, real = [], set(), FakeBert.forward
+
+    def forward(self, input_ids, attention_mask):
+        shapes.append(tuple(input_ids.shape))
+        devices.update({input_ids.device.type, attention_mask.device.type, self.embeddings.weight.device.type})
+        return real(self, input_ids, attention_mask)
+
+    monkeypatch.setattr(FakeBert, "forward", forward)
+    long, longer = "clear " * 20, "clear " * 21
+    texts = [long + "effusion.", "edema.", longer + "no edema.", "no effusion.", "maybe lesion.", "effusion."]
+    b = setup({"model_state_dict": weights()}, batch_size=2)
+    assert b.label(texts) == [{EFF: "POS"}, {OED: "POS"}, {OED: "NEG"}, {EFF: "NEG"}, {NOD: "UNC"}, {EFF: "POS"}]
+    assert shapes == [(2, 3), (2, 4), (2, 25)] and devices == {b.device}
+    assert b.label([]) == []

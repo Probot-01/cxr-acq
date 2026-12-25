@@ -53,6 +53,7 @@ class ChexbertSettings(_Strict):
     status: str = "NOT VERIFIED"
     sha256_original: str | None = None
     sha256_converted: str | None = None
+    device: Literal["auto", "cpu", "cuda"] = "auto"
     batch_size: int = Field(32, ge=1)
     max_tokens: int = Field(512, ge=3)
 
@@ -107,6 +108,10 @@ class Wording(_Strict):
     change: list[str]
     enlarge: list[str]
     now: list[str]
+    no_change: list[str]
+    no_change_followers: list[str]
+    compared: list[str]
+    not_compared: list[str]
     new: list[str]
     fillers: list[str]
     still_present: list[str]
@@ -114,6 +119,10 @@ class Wording(_Strict):
     not_excluded_after: list[str]
     not_excluded_before: list[str]
     requests: list[str]
+    follow_up: list[str]
+    follow_up_requests: list[str]
+    follow_up_change: list[str]
+    follow_up_not: list[str]
     uncertain_before: list[str]
     uncertain_after: list[str]
     if_any: list[str]
@@ -129,6 +138,7 @@ class Ellipsis(_Strict):
     glue: list[str]
     describing: list[str]
     not_subjects: list[str]
+    other_subjects: list[str]
 
 
 class Headers(_Strict):
@@ -266,10 +276,23 @@ class _Rules:
         self.not_excluded_after = _phrase(w.not_excluded_after)
         self.not_excluded_before = _phrase(w.not_excluded_before)
         self.requests = _phrase(w.requests)
+        # a request about a finding that is already known (G2)
+        self.follow_up = re.compile(
+            rf"(?<![a-z])(?:(?:{_alt(w.follow_up)})(?!\s+for(?![a-z]))|(?:{_alt(w.follow_up_requests)})\s+"
+            rf"(?:(?:the|{_alt(w.fillers)})\s+)*(?:{_alt(w.follow_up_change)}))(?![a-z])")
+        self.follow_up_not = _phrase(w.follow_up_not)
         self.uncertain_before = re.compile(rf"{_phrase(w.uncertain_before).pattern}|(?:^|\s)\?")
         self.uncertain_after = _phrase(w.uncertain_after, rf"(?=\W*$|\s*[,.;)]|\s+(?:{_alt(w.followers)})(?![a-z]))")
 
         self.if_any = re.compile(rf"(?<![a-z])(?:{_alt(w.if_any)})[\s,-]+(?:[a-z-]+\s+){{0,2}}$")
+
+        # "worse on the right" (G6): the comparison ends where the location starts
+        self.compared = re.compile(
+            rf"(?<![a-z])(?:{_alt(w.compared)})"
+            rf"(?:\s+(?!(?:{_alt([*w.not_compared, *w.place])})(?![a-z]))[a-z-]+){{0,2}}"
+            rf"\s+(?:(?:{_alt(w.place)})\s+)?(?:the\s+)?$")
+        self.no_change = re.compile(rf"\W*{fill}(?:{_alt(w.no_change)})(?:\s+(?:{_alt(w.no_change_followers)})"
+                                    rf"(?![a-z])[^,;:]*)?\W*")
 
         self.contrast = _phrase(w.contrast)
         self.place = re.compile(rf"\W*(?:{_alt(w.place)})(?![a-z])")
@@ -307,9 +330,11 @@ class _Rules:
         self.describing = re.compile(rf"\W*(?:(?:and|the)\s+)*(?:{_alt(e.describing)})(?![a-z])")
         self.insert_at = _phrase([*w.verbs, *w.short_verbs, *w.seen, *w.negation_after, *w.place, "not", "no longer"])
         self.not_subject = re.compile(rf"[\s-]*(?:[a-z]+[\s-]+)?(?:{_alt(e.not_subjects)})(?![a-z])")
+        self.other_subject = _phrase(e.other_subjects)
         self.normal = _phrase(lex.normal_words, r"(?!\s+of(?![a-z]))")
         self.states_it = _phrase([*e.statement, *w.seen, *w.none, *w.negation_after, *w.change,
                                   "no", "not", "negative"])
+        self.place_words = {x for p in [*self.locations.kind, *lex.location_links] for x in p.split()}
         self.placed = re.compile(rf"(?<![a-z])(?:{_alt(w.place)})\s+(?:the\s+)?$")
         self.noun = re.compile(rf"(?:[\s-]+(?:sided|{_alt(lex.location_links)})(?![a-z]))*")
 
@@ -317,6 +342,60 @@ class _Rules:
         """Finding words of a lower-case text, without the heart; words that stand together are one run."""
         spans = [s for s in PatternBackend(self).spans(text) if set(s.findings) - {self.lex.heart.finding}]
         return _compounds(spans, text, self)
+
+    def separators(self, pattern: re.Pattern, text: str, begin: int = 0, end: int | None = None) -> list[re.Match]:
+        """Matches of ``pattern`` that separate two parts. Those inside a joined location are left out (G1)."""
+        out: list[re.Match] = []
+        for m in pattern.finditer(text, begin, len(text) if end is None else end):
+            if not self._in_location(text, out[-1].end() if out else 0, *m.span()):
+                out.append(m)
+        return out
+
+    def _in_location(self, text: str, start: int, a: int, b: int) -> bool:
+        """Is the separator text[a:b] inside one location, as in "right upper, mid and lower lung"? Only link words may
+        stand between the two places, and no new statement may start behind the separator. The part in front of it
+        starts at ``start``."""
+        token = self.locations.token
+        front, behind = list(token.finditer(text, start, a)), token.search(text, b)
+        if not front or not behind or not self.locations.link.fullmatch(text[front[-1].end():behind.start()]):
+            return False
+        nxt = _PART.search(text, behind.end())
+        left, part = text[start:a], text[b: nxt.start() if nxt else len(text)]
+        if not self.any_term.search(left) and not self.none.search(left):
+            # one subject: "the right and left lung bases are clear", but not "right lower lobe, left lung clear"
+            both = "and" in text[a:b] and (self.plural.search(part) or left[front[0].start() - start:].strip() in SIDES)
+            if both or not self.any_term.search(text[:a]):
+                return True
+        if self.normal.search(part) or self.other_subject.search(part):
+            return False                                # "and left lung is clear"
+        if self._own_verb(left) and self._own_verb(part):
+            return False                                # "has decreased on the right and the left has increased"
+        if term := self.any_term.search(part):          # "effusion on the right and left basilar atelectasis"
+            gap = part[behind.end() - b:term.start()]
+            if not any(p.search(gap) for p in (self.breaker, self.verb, self.uncertain_before)):
+                return False
+        # "effusion on the right, left unchanged"
+        levels = any(self.locations.kind[re.sub(r"[\s-]+", " ", m.group())][0] != "side" for m in token.finditer(part))
+        more = any(x not in self.place_words for x in re.findall(r"[a-z']+", part))
+        return "and" in text[a:b] or levels or not more
+
+    def _own_verb(self, text: str) -> bool:
+        """Is there a verb that does not belong to a part with "which" or "that"?"""
+        m = self.verb.search(text)
+        return bool(m) and not re.search(r"(?<![a-z])(?:which|that)(?![a-z])", text[: m.start()])
+
+    def known_finding(self, text: str, start: int) -> int:
+        """End of a request in front of ``start`` that is about a known finding: "to further evaluate the nodule" (G2).
+        0 if there is none."""
+        ends = [m.end() for m in self.follow_up.finditer(text, 0, start)]
+        return ends[-1] if ends and not self.follow_up_not.search(text[ends[-1]:start]) else 0
+
+    def unchanged_heading(self, text: str) -> bool:
+        """A finding heading and only "no change" words: "PNEUMOTHORAX: Stable." (G7)."""
+        m = self.finding_heading.match(text)
+        rest = text[m.end():] if m else ""
+        return self.is_finding_heading(text) and bool(self.no_change.fullmatch(rest)) \
+            and not self.locations.token.search(rest) and not self.any_term.search(rest)
 
     def is_finding_heading(self, text: str) -> bool:
         m = self.finding_heading.match(text)
@@ -337,7 +416,7 @@ class _Rules:
 
     def blank_asides(self, text: str) -> str:
         """Blank the locations in parts about something else: "right lung clear", "left hemidiaphragm is raised"."""
-        edges = [0, *(x for m in _PART.finditer(text) for x in m.span()), len(text)]
+        edges = [0, *(x for m in self.separators(_PART, text) for x in m.span()), len(text)]
         for a, b in zip(edges[::2], edges[1::2], strict=True):
             if self._aside(text[a:b], bool(self.any_term.search(text[:a]))):
                 text = text[:a] + self.locations.token.sub(lambda m: "~" * len(m.group()), text[a:b]) + text[b:]
@@ -396,8 +475,9 @@ class _Locations:
             re.compile(rf"(?<![a-z])not\s+(?:(?:{_alt(lex.wording.place)})\s+)?(?:the\s+)?{loc}(?:[\s-]+{links})*(?![a-z])"),
         )
 
-    def find(self, text: str) -> list[_Location]:
-        """Locations in a lower-case clause; words that set no zone must be blanked before."""
+    def find(self, text: str, stops: Sequence[int] = ()) -> list[_Location]:
+        """Locations in a lower-case clause; words that set no zone must be blanked before. A location never goes over
+        one of the positions in ``stops``."""
         text = self.compare.sub(lambda m: "both".ljust(len(m.group())), text)
         tokens = [(m.start(), m.end(), *self.kind[re.sub(r"[\s-]+", " ", m.group())])
                   for m in self.token.finditer(text)]
@@ -405,7 +485,8 @@ class _Locations:
         run: list[tuple] = []
         for t in tokens:
             gap = text[run[-1][1]:t[0]] if run else ""
-            if run and not (self.link.fullmatch(gap) or self.sized.fullmatch(gap)):
+            linked = self.link.fullmatch(gap) and not any(run and run[-1][1] <= s < t[0] for s in stops)
+            if run and not (linked or self.sized.fullmatch(gap)):
                 out.append(self._location(run, text))
                 run = []
             run.append(t)
@@ -487,16 +568,21 @@ class _State:
 _state: _State | None = None
 
 
-def _resolve(path: str | Path) -> Path:
+def resolve(path: str | Path) -> Path:
     p = Path(path)
     return p if p.is_absolute() else ROOT / p
+
+
+def valid_pairs() -> dict[str, list[str]]:
+    """Finding -> its valid zones."""
+    return _get().lex.valid_pairs
 
 
 def configure(path: str | Path | None = None) -> N1Settings:
     """Load the ``settings`` block of a run config (default: the real-run config) and clear the cache."""
     global _state
-    settings = load_config(_resolve(path or DEFAULT_CONFIG), _RunConfig).settings
-    lex = Lexicon.model_validate(yaml.safe_load(_resolve(settings.zones_file).read_text(encoding="ascii")))
+    settings = load_config(resolve(path or DEFAULT_CONFIG), _RunConfig).settings
+    lex = Lexicon.model_validate(yaml.safe_load(resolve(settings.zones_file).read_text(encoding="ascii")))
     _state = _State(settings, lex, _Rules(lex))
     return settings
 
@@ -730,7 +816,7 @@ class _Splitter:
 
     def _parts(self, seg: str) -> list[tuple[int, int]]:
         """Cut in front of a part that speaks about the same finding elsewhere: ", none on the left" (F1)."""
-        seps = list(_SEP_WITH.finditer(seg))
+        seps = self.r.separators(_SEP_WITH, seg)
         ends = [m.start() for m in seps[1:]] + [len(seg)]
         return [m.span() for m, end in zip(seps, ends, strict=False)
                 if self._elliptical(seg[m.end():end], seg[: m.start()], False)]
@@ -846,7 +932,7 @@ class _Splitter:
         cuts: list[tuple[int, int]] = []
         for i, v in enumerate(verbs):
             before = verbs[i - 1].end() if i else 0
-            seps = [m for m in _SEP.finditer(seg, before, v.start())]
+            seps = self.r.separators(_SEP, seg, before, v.start())
             seps = [m for m in seps if not self.r.no_subject.match(seg[m.end():v.end()])
                     or self._has_finding(seg[m.end():v.start()])]
             if not seps:
@@ -872,7 +958,7 @@ class _Splitter:
             return []
         cuts: list[tuple[int, int]] = []
         left = cue.end()
-        for m in _SEP_WITH.finditer(seg, cue.end()):
+        for m in self.r.separators(_SEP_WITH, seg, cue.end()):
             rest = seg[m.end():]
             if not self._has_finding(seg[left:m.start()]) or _OR.search(rest):
                 continue
@@ -916,6 +1002,8 @@ class PatternBackend:
         low = self.r.drop_heading(_blank(low, self.r.not_findings))
         text = _blank(low, self.r.other_doubt, *self.r.neutral)
         spans = self.spans(text)
+        if self.r.unchanged_heading(low):              # "no change" does not say whether there is one (G7)
+            return {f: "UNC" for s in spans for f in s.findings}
         out: dict[str, str] = {}
         subjects = [m.span() for m in self.r.heart_word.finditer(text)]
         for s in spans:
@@ -955,6 +1043,8 @@ class PatternBackend:
 
     def _state(self, text: str, s: Span, spans: list[Span]) -> str:
         r = self.r
+        if known := r.known_finding(text, s.start):    # the words of the request do not count (G2)
+            text = "~" * known + text[known:]
         if self._after(r.not_excluded_after, text, s, spans) or self._before(r.not_excluded_before, text, s):
             return "UNC"
         if self._before(r.requests, text, s):
@@ -1105,6 +1195,14 @@ class DoubleBackend:
 # backend: CheXbert
 # ---------------------------------------------------------------------------------------------
 
+def pick_device(wanted: str, torch) -> str:
+    """``auto`` takes the GPU if there is one. ``cuda`` without a GPU is an error, never a silent change."""
+    gpu = torch.cuda.is_available()
+    if wanted == "cuda" and not gpu:
+        raise ValueError("device is cuda, but there is no GPU that torch can use")
+    return "cuda" if gpu and wanted != "cpu" else "cpu"
+
+
 class ChexbertBackend:
     """Runs CheXbert weights from local files. Own code, written from the public description of the model:
     a BERT encoder whose first output position goes into 14 linear heads (13 with four classes, the
@@ -1113,7 +1211,7 @@ class ChexbertBackend:
     name = "chexbert"
 
     def __init__(self, cfg: ChexbertSettings, lex: Lexicon):
-        checkpoint, bert_dir = _resolve(cfg.checkpoint), _resolve(cfg.bert_dir)
+        checkpoint, bert_dir = resolve(cfg.checkpoint), resolve(cfg.bert_dir)
         for p in (checkpoint, bert_dir):
             if not p.exists():
                 raise FileNotFoundError(f"CheXbert file not found: {p}. "
@@ -1130,8 +1228,9 @@ class ChexbertBackend:
         self.model = torch.nn.ModuleDict({
             "bert": BertModel(config),
             "linear_heads": torch.nn.ModuleList([torch.nn.Linear(config.hidden_size, k) for k in sizes])})
+        self.device = pick_device(cfg.device, torch)
         self._load(checkpoint)
-        self.model.eval()
+        self.model.to(self.device).eval()
 
     def _load(self, checkpoint: Path) -> None:
         saved = self.torch.load(checkpoint, map_location="cpu", weights_only=True)["model_state_dict"]
@@ -1150,17 +1249,23 @@ class ChexbertBackend:
         return [t.cls_token_id, *ids[: self.cfg.max_tokens - 2], t.sep_token_id]
 
     def label(self, clauses: Sequence[str]) -> list[dict[str, str]]:
-        torch, out = self.torch, []
-        for i in range(0, len(clauses), self.cfg.batch_size):
-            ids = [torch.tensor(self.encode(c)) for c in clauses[i: i + self.cfg.batch_size]]
-            pad = torch.nn.utils.rnn.pad_sequence(ids, batch_first=True, padding_value=self.tokenizer.pad_token_id or 0)
+        """States per clause, in the order of ``clauses``. Clauses of similar length share a batch (less padding)."""
+        torch, n = self.torch, self.cfg.batch_size
+        ids = [self.encode(c) for c in clauses]
+        order = sorted(range(len(ids)), key=lambda i: len(ids[i]))
+        out: list[dict[str, str]] = [{} for _ in ids]
+        for start in range(0, len(order), n):
+            batch = order[start: start + n]
+            pad = torch.nn.utils.rnn.pad_sequence([torch.tensor(ids[i]) for i in batch], batch_first=True,
+                                                  padding_value=self.tokenizer.pad_token_id or 0).to(self.device)
             mask = torch.zeros_like(pad)
-            for row, x in enumerate(ids):
-                mask[row, : len(x)] = 1
+            for row, i in enumerate(batch):
+                mask[row, : len(ids[i])] = 1
             with torch.no_grad():
                 first = self.model["bert"](input_ids=pad, attention_mask=mask)[0][:, 0, :]
                 classes = [head(first).argmax(dim=1).tolist() for head in self.model["linear_heads"]]
-            out += [self._states([c[row] for c in classes]) for row in range(len(ids))]
+            for row, i in enumerate(batch):
+                out[i] = self._states([c[row] for c in classes])
         return out
 
     def _states(self, classes: list[int]) -> dict[str, str]:
@@ -1211,7 +1316,8 @@ def label_sentence(sentence: str) -> dict[str, str]:
 @dataclass(frozen=True)
 class ZoneHit:
     """Zones of one finding in one clause: zone -> zone_inferred, and the rule that gave them:
-    own | shared_forward | shared_backward | side_heading | unlocalised | invalid_zone | no_word | heart."""
+    own | shared_forward | shared_backward | side_heading | unlocalised | compared | invalid_zone | no_word | heart.
+    compared: all zones, because the only place is a comparison ("worse on the right", G6)."""
 
     zones: dict[str, bool]
     rule: str
@@ -1302,10 +1408,15 @@ def assign_zone(clause: str, findings: Iterable[str], side: str | None = None) -
     text = rules.drop_heading(text)
     single = len(rules.locations.find(text)) == 1
     text = rules.blank_asides(text)
-    locations = rules.locations.find(text)
+    # "effusion on the right and left basilar atelectasis" holds two locations (G1)
+    locations = rules.locations.find(text, [m.start() for m in rules.separators(_PART, text)])
     wanted = list(findings)
     runs = rules.runs(text)
     own = _attach(locations, runs, text, rules)
+    compared: list[list[_Group]] = [[] for _ in runs]
+    for i, (front, behind) in enumerate(own):          # "edema, worse on the right" does not limit the edema (G6)
+        if behind and not front and rules.compared.search(text[runs[i][-1].end:behind[0].start]):
+            compared[i], own[i] = [_with_side(g, side) for loc in behind for g in loc.groups], ([], [])
     located = [[_with_side(g, side) for loc in (*a, *b) for g in loc.groups] for a, b in own]
     out: dict[str, ZoneHit] = {}
     for f in wanted:
@@ -1314,12 +1425,15 @@ def assign_zone(clause: str, findings: Iterable[str], side: str | None = None) -
             continue
         mine = [i for i, run in enumerate(runs) if any(f in s.findings for s in run)]
         if not mine:                                   # A17: the backend sees a finding that has no word here
-            one = [_with_side(g, side) for g in locations[0].groups] if single and locations else None
-            zones = _own_zones(f, one, lex) if one else _all_zones(f, lex, [side] if side else BOTH)
+            one = [_with_side(g, side) for g in locations[0].groups] if single and locations else []
+            than = bool(one) and rules.compared.search(text[: locations[0].start])
+            zones = _all_zones(f, lex, [side] if side else BOTH) if than or not one else _own_zones(f, one, lex)
+            zones |= _named(f, one if than else [], lex)
             out[f] = ZoneHit(zones, "no_word" if zones else "invalid_zone")
             continue
         mine = [i for i in mine if located[i]] or mine     # "a nodule or mass in the left upper lobe" is one finding
-        hits = [_locate(f, i, located, own, lex, f not in no_share, side) for i in mine]
+        hits = [ZoneHit(_all_zones(f, lex, [side] if side else BOTH) | _named(f, compared[i], lex), "compared")
+                if compared[i] else _locate(f, i, located, own, lex, f not in no_share, side) for i in mine]
         zones: dict[str, bool] = {}
         for h in hits:
             for zone, inferred in h.zones.items():
@@ -1327,6 +1441,11 @@ def assign_zone(clause: str, findings: Iterable[str], side: str | None = None) -
         rules_used = [h.rule for h in hits if h.zones] or ["invalid_zone"]
         out[f] = ZoneHit(zones, rules_used[0])
     return out
+
+
+def _named(f: str, groups: list[_Group], lex: Lexicon) -> dict[str, bool]:
+    """Only the zones that are named with side and level."""
+    return {z: False for z, inferred in _own_zones(f, groups, lex).items() if not inferred}
 
 
 def _with_side(g: _Group, side: str | None) -> _Group:
@@ -1410,7 +1529,7 @@ def aggregate(study_id: str, mentions: Sequence[Mention],
     rows: list[dict] = []
     for f, zones in lex.valid_pairs.items():
         of_f = [m for m in mentions if m.finding == f]
-        spread = [m for m in of_f if m.rule == "unlocalised"]
+        spread = [m for m in of_f if m.rule in ("unlocalised", "compared")]
         for zone in zones:
             here = [m for m in of_f if zone in m.zones]
             win = max((m.state for m in here), key=STATE_ORDER.index, default="UNM")
@@ -1461,20 +1580,39 @@ def _with_heading_sides(text: str) -> list[tuple[str, str | None]]:
     return out
 
 
-def read_study(study_id: str, raw: str, imagenome: Iterable[tuple[str, str, str]] = ()) -> StudyResult:
-    """Read one raw report. No rows are returned if it has no usable text (no letters)."""
-    lex = _get().lex
+@dataclass(frozen=True)
+class StudyText:
+    """The clauses of one report as (sentence id, side of a RIGHT LUNG or LEFT LUNG heading, clause), what the
+    layout looked like, and why there is nothing to read (or None)."""
+
+    clauses: list[tuple[int, str | None, str]]
+    counts: Counter
+    section_type: str
+    reason: str | None = None
+
+
+def study_clauses(raw: str) -> StudyText:
+    """Raw report -> clauses. There are none if the report has no usable text (no letters)."""
     parsed = parse_sections(raw)
     counts = Counter({f"section not read: {n}": 1 for n in parsed.not_read})
     counts["unlisted_headers"] += parsed.unlisted
     if not re.search(r"[A-Za-z]", parsed.text):
-        return StudyResult([], counts, "no usable text", parsed.section_type)
+        return StudyText([], counts, parsed.section_type, "no usable text")
     read = _with_heading_sides(parsed.text)
     clauses = [(i, side, c) for i, (s, side) in enumerate(read) for c in split_clauses(s)]
-    labels = label_clauses([c for _, _, c in clauses])
+    return StudyText(clauses, counts, parsed.section_type)
+
+
+def label_study(study_id: str, text: StudyText, labels: Sequence[dict[str, str]],
+                imagenome: Iterable[tuple[str, str, str]] = ()) -> StudyResult:
+    """Rows and counters of one study. ``labels`` holds the states of each clause of ``text``."""
+    if text.reason:
+        return StudyResult([], text.counts, text.reason, text.section_type)
+    lex = _get().lex
+    counts = Counter(text.counts)
     mentions: list[Mention] = []
     extra = False
-    for (i, side, clause), states in zip(clauses, labels, strict=True):
+    for (i, side, clause), states in zip(text.clauses, labels, strict=True):
         extra |= lex.count_condition.name in states
         named = {f: s for f, s in states.items() if f in lex.valid_pairs and s != "UNM"}
         zones = assign_zone(clause, named, side)
@@ -1483,4 +1621,10 @@ def read_study(study_id: str, raw: str, imagenome: Iterable[tuple[str, str, str]
     counts.update(more)
     if extra and not any(m.finding in lex.count_condition.without for m in mentions):
         counts["condition_alone"] += 1
-    return StudyResult(rows, counts, None, parsed.section_type)
+    return StudyResult(rows, counts, None, text.section_type)
+
+
+def read_study(study_id: str, raw: str, imagenome: Iterable[tuple[str, str, str]] = ()) -> StudyResult:
+    """Read and label one raw report."""
+    text = study_clauses(raw)
+    return label_study(study_id, text, label_clauses([c for _, _, c in text.clauses]), imagenome)

@@ -51,6 +51,7 @@ Sign-off: decisions above given by KVS (2026-12-19); implementation awaiting KVS
 - Change: sentences with several clauses are labelled clause by clause. Single-clause sentences are unchanged.
 - Reason: one sentence can give different states for the same finding on different sides.
 - Risk: CheXbert may be less accurate on short text. To be measured in T1.B2.
+- Addition (2026-12-25): a clause without its own finding word gets the word of the clause before it, for example "none on the left" -> "no effusion on the left". This happens in memory only, and both backends read the completed clause. Asked for by KVS; not yet seen by Saad.
 Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
 
 ## D-T1B1-2 (2026-12-25) N1 leaves out test patients until G-P4

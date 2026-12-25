@@ -19,8 +19,12 @@ from tests.synthetic_n1 import (
     OED,
     OPA,
     PTX,
+    REVIEW_G1,
+    REVIEW_G2,
+    REVIEW_G6,
     SENTENCES,
     generated,
+    joined_locations,
     layout,
     mirrored,
 )
@@ -257,7 +261,8 @@ def test_f6_empty_main_headers():
 
 # --- F8: general safety tests over a large set of sentences ----------------------------------------------------
 
-POOL = list(dict.fromkeys([*SENTENCES, *generated(), *(t for t, _ in F1)]))
+POOL = list(dict.fromkeys([*SENTENCES, *generated(), *(t for t, _ in F1), *(t for t, *_ in joined_locations()),
+                           *(t for t, _ in REVIEW_G1 + REVIEW_G2 + REVIEW_G6)]))        # G1 asked for these
 NO_MIRROR = ("lingula", "rml", "middle lobe")                    # these have no counterpart on the other side
 # retrocardiac without a side of its own means the left lower zone (D7), so it has no mirror image
 SIDED_RETRO = re.compile(r"(?:left|right) retrocardiac|retrocardiac region on the (?:left|right)")

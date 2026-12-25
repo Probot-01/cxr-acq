@@ -999,3 +999,91 @@ PART C: UNIT 2
 **Done:** Message received 2026-12-24T21:41:41.582Z. Part A: tests for F1 to F8 written first in the new file `tests/unit/test_reports_n1_review.py`; most failed as intended. Then general rules in `reports_n1.py` and new word lists in `zones.yaml`. F1 to F8 and the answers are R31 to R38 in `requirements.md`. The addition of the finding word is noted under D-T1B1-1 in `DECISIONS.md` (not staged, because the commit is limited to Unit 1 files and GUIDE_docs). No older test was changed. A comparison with the reviewed version on 400 sentences showed 6 differences, all asked for.
 **Test results:** full suite in two parallel parts: 1028 passed (1003 and 25), 0 failed, 0 errors, 0 skipped. Ruff clean. The 100 T0.B1 reports match. The mirror test and the added-text test pass on more than 1,000 sentences.
 **Decision:** KVS approved choices 1 to 17 except 5, 13 and 14 (changed), approved Unit 1 once Part B is green, and approved starting Unit 2 (steps 2.1 to 2.11) without waiting. KVS authorised this commit. Not pushed.
+
+## Stage 6 (Code and test run, Unit 2), 2026-12-24T22:23:35Z
+
+**user said:** no new message. This is Part C of the message quoted in the entry "Stage 6 (Code and test run, review of Unit 1)".
+
+**Done:** Steps 2.1 to 2.11 of the code generation plan. Tests first (the first run stopped because the script did not exist). New: `scripts/t1b1_labels.py`, `tests/integration/test_t1b1_labels.py`, `reports/tables/synthetic_t1b1_label_distribution.csv`. Changed: `reports_n1.py` (`read_study` split into `study_clauses` and `label_study`; `resolve` and `valid_pairs` are public), `tests/synthetic_n1.py`, `n1.yaml`, `n1_synthetic.yaml`. Everything was synthetic and on the local PC. Nothing is committed.
+**Synthetic run:** 91 studies, 86 read, 5 without rows (one per reason), 1 test patient left out, 3,698 C06 rows. The script was run three times: once, then one refused run (the shards came from the script before a one-line path fix; recorded as `failed`), then again after the agent removed its own shard folder. The first and last C06 are the same. This gives three rows in `runs/registry.csv`.
+**Measurement:** 2,026 invented studies with `patterns`: 57 reports per second when the files are read for the first time, 194 when read again. Highest private memory 782 MB, never near 2 GB. Merge: 696,944 rows in 41.3 s with 840 MB. Estimate for the full run: 16 to 67 minutes of reading, 8 to 10 minutes of merging, about 3.5 GB (without test patients) to 4.1 GB (with them) for the merge. It does not cover CheXbert.
+**Test results:** full suite in 14 groups, two at a time: 1065 passed, 0 failed, 0 errors, 0 skipped (37 new). All 1028 tests of the Unit 1 run are still there and pass. Ruff clean. Four bugs were put into a temporary version of the script on purpose; the tests caught all four, and the script was restored.
+**Decision:** none yet. Waiting for KVS: step 2.12, then approval of Unit 2 and Finish.
+
+## Stage 6 (Code and test run, second review: G1 to G7), 2026-12-25T09:06:28Z
+
+**user said** (pasted, with `reports_n1.py` open in the editor):
+
+````text
+Unit 2 is not approved yet. My reviewer tested the uploaded files. F1 to F7 work on the quoted sentences, but F1 and F3 caused a regression that your tests do not cover. On 256 sentences with two joined locations, 208 now give wrong zones. The version before F1 to F8 had 4 wrong. Do G1 to G7 first. Write failing tests first.
+
+ANSWERS TO YOUR QUESTIONS
+- The new choices are approved, except "PNEUMOTHORAX: No change." (see G7).
+- Yes, include the synthetic rows of runs/registry.csv in the commit, the failed one too.
+- The known limits stay as they are, except "more severe on the right" (see G6). List the others in KNOWN_ISSUES.md.
+
+G1. A joined location is one unit (most important)
+    Cause: _parts and _elliptical (F1) and blank_asides and _aside (F3) cut inside a location phrase at "and" or ",".
+    Rule: when location words on both sides are joined only by location-link words, never cut there and never treat the second half as another part. An exception needs a real new statement, such as a normal word ("left lung clear") or its own state ("the left has increased").
+    Expected, all POS:
+    - "Opacities in the right mid and lower lung are unchanged." RMZ, RLZ
+    - "Opacities in the right middle and lower lobes are unchanged." RMZ, RLZ
+    - "Opacities at the right and left lung bases are unchanged." RLZ, LLZ
+    - "Consolidation in the right upper lobe and left mid lung has progressed." RUZ, LMZ
+    - "Opacities in the right upper, mid and lower lung zones are similar to prior." RUZ, RMZ, RLZ
+    - "Heterogeneous opacities in the right mid and lower lung are concerning for pneumonia." RMZ, RLZ
+    Grid test: 4 findings (opacities, consolidation, atelectasis, nodules), at least 8 joined locations, and at least 8 endings ("are unchanged", "is stable", "has improved", "are concerning for pneumonia", "are noted", "have increased since the prior study", "are present, right lung otherwise clear"). The zones must be exact.
+    Include "left upper and lower lobes ... right lung otherwise clear", which was already wrong before.
+    All F1 and F3 sentences must still pass.
+    Add these sentences to the pool of the F8 tests. Compare the reader before F1 to F8, the current one and the new one on the whole pool, and show me every difference that was not asked for.
+
+G2. Follow-up of a known finding (corrects M4, TO VALIDATE)
+    - "Consider CT to further evaluate the left upper lobe nodule." POS, LUZ
+    - "Radiographs are recommended to document resolution of the right lower lobe consolidation." POS, RLZ
+    - Still UNC: "Recommend CT to exclude nodule", "to assess for effusion", "evaluate for left effusion".
+
+G3. CheXbert device
+    - Add device: auto | cpu | cuda to the chexbert settings. auto uses the GPU if there is one. cuda without a GPU is an error.
+    - Move the model and its inputs to the device. Record the device in the run metrics.
+    - Group clauses of similar length into batches, and return the results in the original order.
+    - Test on CPU with the tiny checkpoint. Add the GPU run to the Kaggle steps.
+
+G4. Resume must not keep old gaps
+    - On resume, redo every shard that has missing_file or unreadable studies, and print how many shards were redone.
+    - Test: hide some reports, run, restore them, resume. The C06 must equal a full run.
+
+G5. Real config: set the dataset version to "2.1.0", as in main3.pdf section 5.1. KVS confirms it at download.
+
+G6. A comparison does not limit an unlocated finding (TO VALIDATE)
+    In "finding, worse / more / greater / most severe at a place", the finding keeps all its valid zones with zone_inferred=True. A zone named with side and level keeps zone_inferred=False.
+    - "Pulmonary edema, worse on the right." all six zones
+    - "Moderate pulmonary edema, more severe on the right." all six zones
+    - "Diffuse opacities, worse at the bases." all six zones
+    - "Multifocal opacities, most severe in the left lower lobe." all six zones, LLZ with zone_inferred=False
+    - "Consolidation, mostly in the right lower lobe." stays RLZ only
+    - "Bilateral opacities, worse on the right." stays both sides
+    - A finding that has its own location is not affected.
+
+G7. A finding heading followed only by a "no change" word is UNC (TO VALIDATE)
+    - "PNEUMOTHORAX: No change.", "PNEUMOTHORAX: Stable." and "PLEURAL EFFUSION: Unchanged." are UNC
+    - "PLEURAL EFFUSION: Small, unchanged." stays POS
+    - In normal sentences nothing changes: "The effusion is unchanged." stays POS
+
+THEN
+1. Run the new tests, the 100 reports, the full suite and ruff. No older test may be changed without telling me. If anything fails, stop.
+2. Repeat the synthetic run and the 2,000-report measurement.
+3. If all is green, Unit 2 is approved. Run the key check and commit Unit 2 and these fixes: "feat(t1b1): labelling script and reader fixes (Unit 2)". Include the synthetic outputs, their registry rows and the DECISIONS.md addition. Do not push.
+4. Do Finish steps 3.1 to 3.3: the Kaggle guide, KNOWN_ISSUES.md, the CLAUDE.md status line and the notes for Saad. Leave these uncommitted.
+5. Stop with the A-E layout. Include:
+   - results for G1 to G7, with the grid result as "wrong of total" for all three versions
+   - the test, ruff and suite output
+   - the paths of reports_n1.py, zones.yaml and t1b1_labels.py
+   - what KVS does next, each step marked [LOCAL PC], [KAGGLE] or [APPROVED MACHINE]
+Do not push or open a pull request until my reviewer has tested the new files.
+````
+
+**Done:** Message received 2026-12-25T08:32:59.062Z. Tests for G1 to G7 written first and seen to fail. Then the changes in `reports_n1.py`, `zones.yaml`, `n1.yaml` and `t1b1_labels.py`. G1 to G7 are R39 to R45 in `requirements.md`. The regression was reproduced: on my grid of 256 sentences the version before F1 to F8 had 4 wrong and the version after them 216.
+**Comparison of the three versions:** grid in the tests (480 sentences): 20 wrong before F1 to F8, 368 in commit 591d4e3, 0 now. A second set written after the fix (1,056 sentences): 160, 430, 0. On the 1,528 older pool sentences the new reader differs from 591d4e3 in one, which G2 asked for ("... to ensure resolution of the left lower lobe opacity" is now POS).
+**Test results:** full suite in 14 groups, two at a time: 1153 passed, 0 failed, 0 errors, 0 skipped. All 1028 tests of the Unit 1 run are still there. Ruff clean. No older test was changed; the sentence pool of the F8 tests was extended, as asked.
+**Synthetic run and measurement:** same distribution table as before the fixes. 2,026 invented studies: 48 reports per second on the first read, 153 when read again; highest private memory 793 MB.
+**Decision:** KVS approved Unit 2 on the condition that all is green, which it is, and authorised this commit with the synthetic outputs, their registry rows and the `DECISIONS.md` addition. Not pushed. KVS also approved Finish steps 3.1 to 3.3, to stay uncommitted.

@@ -1,6 +1,6 @@
 # T1.B1 Requirements: Four-State Report Reader N1
 
-Status: APPROVED by KVS on 25 Dec 2026, with answer A to Q1 to Q6, assumptions A1 to A17, and the additions D13 to D20 and M1 to M9. KVS changed A14: known sub-headings do not end a section. After the review of Unit 1 (25 Dec 2026) KVS added R31 to R38 and approved the open choices.
+Status: APPROVED by KVS on 25 Dec 2026, with answer A to Q1 to Q6, assumptions A1 to A17, and the additions D13 to D20 and M1 to M9. KVS changed A14: known sub-headings do not end a section. After the review of Unit 1 (25 Dec 2026) KVS added R31 to R38 and approved the open choices. After the second review (25 Dec 2026) KVS added R39 to R45.
 The T0.B1 version of this file is kept as `t0-b1-requirements.md`.
 
 ## 1. Goal
@@ -51,6 +51,13 @@ Read a chest X-ray report and write, for each finding and zone, one of four stat
 | R36 (F6) | A FINDINGS or IMPRESSION header without text counts as absent. If neither has text, R16 applies. | Empty headers in three combinations |
 | R37 (F7, TV) | "Interval clearing of" a finding is UNC. "Partial clearing" and "is clearing" are POS. "If any" and "if present" are UNC. "Infiltrate" counts as `lung_opacity`. | One test per phrase |
 | R38 (F8) | Mirror test: swapping left and right in the text swaps the zones. Exception: retrocardiac without a side. Added-text test: adding "Right lung clear", "No fracture" or a heart statement changes no other finding. | More than 1,000 invented sentences, as a new sentence and after a comma |
+| R39 (G1) | A joined location is one unit. If only link words stand between two places ("right mid and lower lung"), the text is never cut there. Exception: a real new statement behind the join, such as "and left lung is clear", "the left has increased", or a place that belongs to its own finding. | Grid of 4 findings, 12 joined places and 10 endings with exact zones; the six quoted sentences; the exceptions |
+| R40 (G2, TV) | Corrects R25: a request about a finding that is already known is POS. Signs of this are "further evaluate", "follow-up of" and "document resolution of". "To exclude", "assess for" and "evaluate for" stay UNC. | The five quoted phrases |
+| R41 (G3) | The `chexbert` settings have `device: auto`, `cpu` or `cuda`. `auto` takes the GPU if there is one; `cuda` without a GPU is an error. The device is in the run metrics. Clauses of similar length share a batch, and the results keep the original order. | On CPU with the tiny invented checkpoint; the GPU run is on Kaggle |
+| R42 (G4) | A resumed run reads every shard again that has `missing_file` or `unreadable` studies, and prints how many. | Hide reports, run, put them back, resume: C06 equals a full run |
+| R43 (G5) | The real config names MIMIC-CXR version 2.1.0, as in main3.pdf section 5.1. KVS confirms it at download. | The value in `n1.yaml` |
+| R44 (G6, TV) | "Worse", "more", "greater" or "most severe" at a place compares places and does not limit a finding without its own location: it keeps all valid zones with `zone_inferred=True`. A zone named with side and level gets `zone_inferred=False`. "Mostly in" still limits. | The six quoted sentences |
+| R45 (G7, TV) | A finding heading followed only by a "no change" word is UNC ("PNEUMOTHORAX: Stable."). With anything else, and in normal sentences, nothing changes. `patterns` only: CheXbert reads the heading itself. | The five quoted phrases |
 
 **Outputs**
 

@@ -63,36 +63,39 @@ In `scripts/t1b1_labels.py`: `main(config)`, as in `scripts/t2a1_acquisition.py`
 
 ## 3. Unit 2: the script and the safety tests
 
-- [ ] **2.1 Linked invented studies** (R3, R9, R12, R17)
+- [x] **2.1 Linked invented studies** (R3, R9, R12, R17)
   - Tests: the tables pass the C02 and C05 contracts; no ":" in file names; one test patient, one patient missing from C05, one study per reason for "no rows".
   - Code: second part of `tests/synthetic_n1.py`.
-- [ ] **2.2 Config and gatekeeping** (R11, R12, R17, R29, A2; guardrail "Run types kept apart")
+- [x] **2.2 Config and gatekeeping** (R11, R12, R17, R29, A2; guardrail "Run types kept apart")
   - Tests: a synthetic run refuses `data/processed/`; a real run refuses `syn:` and `fx:` ids and the test double; a real config without dataset name or version fails; locked `include_test` raises; files of the test patient and the unknown patient are never opened.
   - Code: full run configs, the config model, the study filter.
-- [ ] **2.3 Reading loop** (R3, R26, R27)
+- [x] **2.3 Reading loop** (R3, R26, R27)
   - Tests: each "no rows" reason is counted; nothing readable gives status `failed`; one backend call per unique clause and shard.
   - Code: the loop, one report at a time.
-- [ ] **2.4 Shards, resume, merge** (R12, R18, R27, A12)
+- [x] **2.4 Shards, resume, merge** (R12, R18, R27, A12)
   - Tests: stop halfway and resume gives the same C06; another shard size gives the same C06; each of the six fingerprint parts changed in turn is refused by name; a half-written shard is not used.
   - Code: shard writing, fingerprint, merge through `write_table`.
-- [ ] **2.5 Table and run record** (R12, R29, A10)
+- [x] **2.5 Table and run record** (R12, R29, A10)
   - Tests: 32 rows, zeros included; the totals match C06; backend, status, dataset, counters, speed and failures are in the run record; a crash is recorded as `failed`.
   - Code: the distribution table, `start_run`, `end_run`.
-- [ ] **2.6 Pilot** (R28, A16)
+- [x] **2.6 Pilot** (R28, A16)
   - Tests: only fit studies opened; same seed, same sample; the final path is refused; ids only in the pilot folder; counts only on the screen.
   - Code: `pilot_studies`.
-- [ ] **2.7 Safety tests on the whole script** (guardrails)
+- [x] **2.7 Safety tests on the whole script** (guardrails)
   - Tests: every fixture sentence is searched for in C06, shards, tables, logs, errors and run records; the run passes with sockets blocked; the UNM check stops the script on an injected bug.
   - Code: only what these tests show to be missing.
-- [ ] **2.8 Fit with Saad's N2** (R1, R11)
+- [x] **2.8 Fit with Saad's N2** (R1, R11)
   - Test: `make_reader` with reader `n1` on the real module, without editing `n2.yaml`; its sentence ids equal those in C06.
   - Code: none planned.
-- [ ] **2.9 Synthetic run** (R12)
+- [x] **2.9 Synthetic run** (R12)
   - Run the script once with `n1_synthetic.yaml`. Show the distribution table, the counts and the new row in `runs/registry.csv`.
-- [ ] **2.10 Measurement** (R27)
+- [x] **2.10 Measurement** (R27)
   - Check free memory first. Run 2,000 invented studies with `patterns`. Report seconds, reports per second and peak memory, and estimate the full run. Stop above 2 GB. The estimate does not cover CheXbert.
-- [ ] **2.11 Close Unit 2**
+- [x] **2.11 Close Unit 2**
   - Run the new tests, ruff, and the full suite in parallel parts. Write the short test report with real output. **Stop.**
+- [x] **2.13 Second review: fixes G1 to G7** (R39 to R45; asked for by KVS before 2.12)
+  - Tests first: `tests/unit/test_reports_n1_review2.py`, more cases in `test_reports_n1_chexbert.py` and `test_t1b1_labels.py`, and the new sentences in the pool of the F8 tests.
+  - Code: `reports_n1.py`, `zones.yaml`, `n1.yaml`, `t1b1_labels.py`. Then the synthetic run, the measurement and the full suite again.
 - [ ] **2.12 KVS [LOCAL PC]:** open the synthetic C06 and the distribution table, then approve Finish.
 
 ## 4. Finish (after KVS approves Unit 2)

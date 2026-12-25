@@ -173,6 +173,16 @@ wording:
   # "previously enlarged, now normal": the judgement behind one of these words counts
   now: [now, currently, today]
   enlarge: [enlargement, enlarging]                                  # for the heart these words are the finding itself
+  # G7, TO VALIDATE: a finding heading followed only by one of these (and a comparison with an older film) is UNC
+  no_change: [unchanged, stable, similar, "no ... change", "no ... changes", not ... changed, without ... change]
+  no_change_followers: [from, since, to, as, versus, vs, compared, in comparison, in size, in appearance, in extent,
+                        in the interval]
+  # G6, TO VALIDATE: "edema, worse on the right" compares two places; it does not say that the left is free
+  compared: [worse, worst, more, greater, greatest, larger, largest, smaller, smallest, less, most severe,
+             most pronounced, most prominent, most marked, most extensive, most conspicuous, most confluent, most dense,
+             most notable, most evident, most apparent]
+  # not a comparison of places: "more likely on the right", "larger than before at the left base"
+  not_compared: [likely, probably, possibly, than, compared, since, from, versus, vs]
   # "no new ..." and "no new or worsening ..." stay NEG (D13, A13, TO VALIDATE)
   new: [new]
   # words that may stand between "no" and the word it belongs to
@@ -193,6 +203,15 @@ wording:
   # M4: a request is not a finding: UNC (TO VALIDATE)
   requests: [to exclude, exclude, to rule out, rule out, r/o, to assess for, assess for, to evaluate for, evaluate for,
              evaluation for, evaluation of, to evaluate, look for, to look for, to ensure, to document, to confirm]
+  # G2, TO VALIDATE: these say that the finding is already known, so the request says nothing against it: POS
+  follow_up: [further evaluate, further evaluation of, further characterize, further characterization of, further assess,
+              further assessment of, better evaluate, better characterize, better assess, follow up of, followup of]
+  # ... and so does a request about its change: "to document resolution of the consolidation"
+  follow_up_requests: [document, ensure, confirm, assess, assess for, evaluate, evaluate for, show, demonstrate, until,
+                       follow up to, followup to]
+  follow_up_change: [resolution of, clearing of, improvement of, improvement in, stability of]
+  # "to further evaluate the lungs for a nodule" is a question again
+  follow_up_not: [for, presence]
   # D4: doubt before the finding
   uncertain_before: [possible, possibly, probable, probably, likely, unlikely, suspected, suspicious for, suspicion of,
                      suspicion for, suggest, suggests, suggesting, suggestive of, concerning for, concern for,
@@ -229,8 +248,12 @@ ellipsis:
   # "left lung unchanged" speaks about the lung; "none in the left lung" is about the finding
   not_subjects: [lung, lungs, hemithorax, chest, hemidiaphragm, angle, angles, sulcus, sulci, apex, apices, base, bases,
                  field, fields]
+  # G1: "effusion on the left and right hemidiaphragm is elevated": the second half speaks about something else
+  other_subjects: [hemidiaphragm, hemidiaphragms, diaphragm]
 # F3: in a part without a finding, a location next to one of these belongs to a normal statement ("right lung clear")
-normal_words: [clear, normal, unremarkable, aerated, expanded, inflated, sharp, intact, preserved, negative]
+# G1: the last two are not normal, but they speak about the lung itself in the same way
+normal_words: [clear, normal, unremarkable, aerated, expanded, inflated, sharp, intact, preserved, negative, hyperinflated,
+               hyperexpanded]
 
 # A location stands directly in front of a finding unless one of these is in between.
 phrase_breakers: [and, or, nor, with, without, in, at, of, "on", to, from, by, for, due, near, along, over, within, into,

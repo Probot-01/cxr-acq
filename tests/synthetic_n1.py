@@ -7,9 +7,16 @@ names and dates). Each entry says which findings the reader must label; all othe
 
 from __future__ import annotations
 
+import random
 import re
+import sys
 import textwrap
 from dataclasses import dataclass, field
+from pathlib import Path
+
+import pandas as pd
+
+from cxr.shared.io import write_table
 
 TITLE = " " * 33 + "FINAL REPORT"
 
@@ -465,8 +472,197 @@ def generated() -> list[str]:
     return out
 
 
+# --- second review of the reader (G1, G2, G6): sentences with the expected result -----------------------------------
+# (finding, state, zones); a star means zone_inferred=True
+
+R3, L3, ER, EL = "RUZ* RMZ* RLZ*", "LUZ* LMZ* LLZ*", "RLZ* RCP*", "LLZ* LCP*"
+JOINED = {
+    "in the right mid and lower lung": "RMZ RLZ", "in the right middle and lower lobes": "RMZ RLZ",
+    "at the right and left lung bases": "RLZ LLZ", "in the right upper lobe and left mid lung": "RUZ LMZ",
+    "in the right upper, mid and lower lung zones": "RUZ RMZ RLZ", "in the left upper and lower lobes": "LUZ LLZ",
+    "in the right upper and left lower lobes": "RUZ LLZ", "in the left mid lung and the right lung base": "LMZ RLZ",
+    "in the right and left upper lobes": "RUZ LUZ", "in the upper and lower lungs bilaterally": "RUZ RLZ LUZ LLZ",
+    "in the right lower lobe, left lower lobe and left upper lobe": "RLZ LLZ LUZ",
+    "in the left upper lung as well as the left lung base": "LUZ LLZ"}
+JOINED_ENDINGS = ["are unchanged", "is stable", "has improved", "has progressed", "are concerning for pneumonia",
+                  "are noted", "have increased since the prior study", "are similar to prior",
+                  "are present, right lung otherwise clear", "are present, left lung otherwise clear"]
+
+
+def joined_locations() -> list[tuple[str, str, str]]:
+    """The G1 grid as (sentence, finding, zones): 4 findings x joined locations x endings, all POS."""
+    names = {"Opacities": OPA, "Consolidation": CON, "Atelectasis": ATE, "Nodules": NOD}
+    return [(f"{name} {place} {end}.", f, zones)
+            for name, f in names.items() for place, zones in JOINED.items() for end in JOINED_ENDINGS]
+
+
+REVIEW_G1 = [
+    ("Opacities in the right mid and lower lung are unchanged.", [(OPA, "POS", "RMZ RLZ")]),
+    ("Opacities in the right middle and lower lobes are unchanged.", [(OPA, "POS", "RMZ RLZ")]),
+    ("Opacities at the right and left lung bases are unchanged.", [(OPA, "POS", "RLZ LLZ")]),
+    ("Consolidation in the right upper lobe and left mid lung has progressed.", [(CON, "POS", "RUZ LMZ")]),
+    ("Opacities in the right upper, mid and lower lung zones are similar to prior.", [(OPA, "POS", "RUZ RMZ RLZ")]),
+    ("Heterogeneous opacities in the right mid and lower lung are concerning for pneumonia.",
+     [(OPA, "POS", "RMZ RLZ")]),
+    # the same joined places in other sentence forms
+    ("There are opacities in the right mid and lower lung, unchanged.", [(OPA, "POS", "RMZ RLZ")]),
+    ("There are opacities at the right and left lung bases that have increased.", [(OPA, "POS", "RLZ LLZ")]),
+    ("Opacities that were present in the right mid and lower lung are unchanged.", [(OPA, "POS", "RMZ RLZ")]),
+    ("There are opacities in the right mid and lower lung which may represent atelectasis.",
+     [(OPA, "POS", "RMZ RLZ"), (ATE, "UNC", R3)]),
+    ("There are opacities in the right mid and lower lung, and effusions have increased.",
+     [(OPA, "POS", "RMZ RLZ"), (EFF, "POS", f"{ER} {EL}")]),
+    ("There are opacities in the right mid and lower lung, effusions have increased.",
+     [(OPA, "POS", "RMZ RLZ"), (EFF, "POS", f"{ER} {EL}")]),
+    ("Opacities are seen in the right upper and left lower lobes and have increased.", [(OPA, "POS", "RUZ LLZ")]),
+    ("Opacities in the right mid and lower lung with a small left effusion.",
+     [(OPA, "POS", "RMZ RLZ"), (EFF, "POS", EL)]),
+    ("Opacities in the right lung and left lung base are unchanged.", [(OPA, "POS", f"{R3} LLZ")]),
+    ("Opacities in the right lower lobe, the left lower lobe and the lingula are noted.",
+     [(OPA, "POS", "RLZ LLZ LMZ")]),
+    ("Opacities in the right mid and lower lung are unchanged, none on the left.",
+     [(OPA, "POS", "RMZ RLZ"), (OPA, "NEG", L3)]),
+    ("Right mid and lower lung opacities are unchanged, left lung clear.", [(OPA, "POS", "RMZ RLZ")]),
+    ("Left upper and lower lobe consolidation, right lung otherwise clear.", [(CON, "POS", "LUZ LLZ")]),
+    ("No opacity is seen in the right upper and lower lobes.", [(OPA, "NEG", "RUZ RLZ")]),
+    # a real new statement behind the "and" or the comma still counts
+    ("Opacity in the right upper lobe and left lung is clear.", [(OPA, "POS", "RUZ")]),
+    ("Opacities in the right upper and mid lung, left lung clear.", [(OPA, "POS", "RUZ RMZ")]),
+    ("Effusion on the right, left lung clear.", [(EFF, "POS", ER)]),
+    ("The effusion has decreased on the right and the left has increased.", [(EFF, "POS", f"{ER} {EL}")]),
+    ("Opacity in the left lung and right lung hyperinflated.", [(OPA, "POS", L3)]),
+    ("A moderate right and a small left effusion are unchanged.", [(EFF, "POS", f"{ER} {EL}")]),
+    ("Effusion on the right, left unchanged.", [(EFF, "POS", f"{ER} {EL}")]),
+    ("Effusion on the left and the right hemidiaphragm is elevated.", [(EFF, "POS", EL)]),
+    ("There is an effusion on the right and left basilar atelectasis.", [(EFF, "POS", ER), (ATE, "POS", "LLZ")]),
+    ("No effusion on the right and left basilar atelectasis.", [(EFF, "NEG", ER), (ATE, "POS", "LLZ")]),
+    ("The right and left lung bases are clear.", []),
+    ("Small right effusion, right upper and left lower lobes are clear.", [(EFF, "POS", ER)]),
+    ("Consolidation, right lower lobe and left lung is clear.", [(CON, "POS", "RLZ")]),
+    ("Right upper and left lower lobes are clear, small right effusion.", [(EFF, "POS", ER)]),
+]
+
+REVIEW_G2 = [
+    ("Consider CT to further evaluate the left upper lobe nodule.", [(NOD, "POS", "LUZ")]),
+    ("Radiographs are recommended to document resolution of the right lower lobe consolidation.",
+     [(CON, "POS", "RLZ")]),
+    ("CT is recommended for further characterization of the left upper lobe nodule.", [(NOD, "POS", "LUZ")]),
+    ("Follow-up is suggested to ensure complete resolution of the left lower lobe opacity.", [(OPA, "POS", "LLZ")]),
+    ("Consider follow-up of the left upper lobe nodule.", [(NOD, "POS", "LUZ")]),
+    ("Recommend follow-up to resolution of the right lower lobe consolidation.", [(CON, "POS", "RLZ")]),
+    ("Follow up radiographs to confirm resolution of right lower lobe consolidation.", [(CON, "POS", "RLZ")]),
+    # still a question
+    ("Recommend CT to exclude nodule.", [(NOD, "UNC", f"{R3} {L3}")]),
+    ("Lateral view to assess for effusion.", [(EFF, "UNC", f"{ER} {EL}")]),
+    ("Ultrasound to evaluate for left effusion.", [(EFF, "UNC", EL)]),
+    ("CT to further evaluate for left upper lobe nodule.", [(NOD, "UNC", "LUZ")]),
+    ("Consider CT for further evaluation of a possible left upper lobe nodule.", [(NOD, "UNC", "LUZ")]),
+    ("Consider CT to further evaluate the left upper lobe nodule and to exclude effusion.",
+     [(NOD, "POS", "LUZ"), (EFF, "UNC", EL)]),
+    ("Interval resolution of the right effusion.", [(EFF, "NEG", ER)]),
+]
+
+REVIEW_G6 = [
+    ("Pulmonary edema, worse on the right.", [(OED, "POS", f"{R3} {L3}")]),
+    ("Moderate pulmonary edema, more severe on the right.", [(OED, "POS", f"{R3} {L3}")]),
+    ("Diffuse opacities, worse at the bases.", [(OPA, "POS", f"{R3} {L3}")]),
+    ("Multifocal opacities, most severe in the left lower lobe.", [(OPA, "POS", f"{R3} LUZ* LMZ* LLZ")]),
+    ("Consolidation, mostly in the right lower lobe.", [(CON, "POS", "RLZ")]),
+    ("Bilateral opacities, worse on the right.", [(OPA, "POS", f"{R3} {L3}")]),
+    ("Pulmonary edema, greater on the left.", [(OED, "POS", f"{R3} {L3}")]),
+    ("Pulmonary edema is more severe on the right.", [(OED, "POS", f"{R3} {L3}")]),
+    ("Opacities, greatest at the right base and in the left upper lobe.",
+     [(OPA, "POS", "RUZ* RMZ* RLZ LUZ LMZ* LLZ*")]),
+    ("Effusions, larger on the right.", [(EFF, "POS", f"{ER} {EL}")]),
+    ("Small left effusion and diffuse opacities, worse on the right.",
+     [(EFF, "POS", EL), (OPA, "POS", f"{R3} {L3}")]),
+    ("Edema has improved, more so on the left.", [(OED, "POS", f"{R3} {L3}")]),
+    # a place of its own, or no comparison
+    ("Right lung opacities, most severe in the right lower lobe.", [(OPA, "POS", "RLZ")]),
+    ("Opacities in both lungs, worse on the right.", [(OPA, "POS", f"{R3} {L3}")]),
+    ("Atelectasis, more than before at the left base.", [(ATE, "POS", "LLZ")]),
+    ("Consolidation, most likely in the right lower lobe.", [(CON, "UNC", "RLZ")]),
+    ("Consolidation, predominantly in the right lower lobe.", [(CON, "POS", "RLZ")]),
+]
+
+
 def mirrored(text: str) -> str:
     """The same text with left and right swapped, also in the lobe abbreviations and in "R > L"."""
     swap = {"left": "right", "right": "left", "Left": "Right", "Right": "Left", "LEFT": "RIGHT", "RIGHT": "LEFT",
             "RUL": "LUL", "LUL": "RUL", "RLL": "LLL", "LLL": "RLL", "R": "L", "L": "R"}
     return re.sub(r"(?<![A-Za-z])(?:" + "|".join(swap) + r")(?![A-Za-z0-9])", lambda m: swap[m.group()], text)
+
+
+# --- linked studies for scripts/t1b1_labels.py (Unit 2) ---------------------------------------------------------
+
+DATASET = "invented reports (tests/synthetic_n1.py)"
+NO_ROWS = {"syn:s900": "no_path", "syn:s901": "missing_file", "syn:s902": "unreadable", "syn:s903": "empty_file",
+           "syn:s904": "no_usable_text"}
+TEST_STUDY, UNKNOWN_STUDY = "syn:s910", "syn:s911"
+REGIONS = [("right lower lung zone", EFF, "NEG"), ("left lower lung zone", EFF, "POS"), ("right lung", CON, "POS")]
+
+
+@dataclass(frozen=True)
+class World:
+    """Paths of the linked tables, and the readable reports: study_id -> raw text."""
+
+    studies: Path
+    split: Path
+    imagenome: Path
+    reports: Path
+    texts: dict[str, str]
+
+
+def build_world(folder: str | Path, n_random: int = 60, seed: int = 0, edge_cases: bool = True) -> World:
+    """Write invented reports with linked C02 and C05 tables and an ImaGenome table into ``folder``.
+
+    The layout reports come first, then ``n_random`` reports drawn from the sentence pool. ``edge_cases`` adds one
+    test patient, one patient who is not in the split, and one study for each reason to have no rows.
+    """
+    folder = Path(folder)
+    rng = random.Random(seed)
+    pool = [s if s[-1] in ".?" else s + "." for s in (*SENTENCES, *generated())]
+    texts = {f"syn:s{i:03d}": r.raw for i, r in enumerate(LAYOUT_REPORTS)}
+    for i in range(n_random):
+        body = " ".join(rng.sample(pool, rng.randint(3, 9)))
+        texts[f"syn:r{i:06d}"] = layout("INDICATION: ___-year-old with cough.", f"FINDINGS: {body}",
+                                        f"IMPRESSION: {rng.choice(pool)}")
+    rows, split = [], []
+    names = ["fit", "fit", "fit", "val", "cal_p1", "cal_p2"]
+
+    def add(study: str, part: str | None, path: str | None, text: bytes | None) -> None:
+        subject = study.replace("syn:", "syn:p-")
+        rows.append({"study_id": study, "subject_id": subject, "study_datetime": pd.NaT, "order_in_patient": 1,
+                     "n_frontal": 1, "report_path": path})
+        if part:
+            split.append({"subject_id": subject, "split": part, "held_out_benchmark": False})
+        if text is not None:
+            (folder / "reports" / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / "reports" / path).write_bytes(text)
+
+    for i, (study, raw) in enumerate(texts.items()):
+        name = study.replace(":", "_")
+        add(study, names[i % len(names)], f"files/{name[-2:]}/{name}.txt", raw.encode())
+    if edge_cases:
+        add("syn:s900", "fit", None, None)
+        add("syn:s901", "fit", "files/syn_s901.txt", None)
+        add("syn:s902", "fit", "files/syn_s902.txt", None)
+        (folder / "reports/files/syn_s902.txt").mkdir(parents=True, exist_ok=True)      # a folder cannot be read
+        add("syn:s903", "fit", "files/syn_s903.txt", b" \n")
+        add("syn:s904", "fit", "files/syn_s904.txt", b"FINDINGS: ___.\n")
+        add(TEST_STUDY, "test", "files/syn_s910.txt", b"FINDINGS: Test patient with a large mass.\n")
+        add(UNKNOWN_STUDY, None, "files/syn_s911.txt", b"FINDINGS: Unknown patient with a large mass.\n")
+    folder.mkdir(parents=True, exist_ok=True)
+    out = World(folder / "C02_studies.parquet", folder / "C05_split.parquet", folder / "imagenome.csv",
+                folder / "reports", texts)
+    studies = pd.DataFrame(rows)
+    studies["study_datetime"] = pd.to_datetime(studies["study_datetime"])
+    write_table("studies", studies, out.studies)
+    write_table("split", pd.DataFrame(split), out.split)
+    pd.DataFrame([(s, *r) for s in ("syn:s000", TEST_STUDY) for r in REGIONS],
+                 columns=["study_id", "region", "finding", "state"]).to_csv(out.imagenome, index=False)
+    return out
+
+
+if __name__ == "__main__":                       # python -m tests.synthetic_n1 data/interim/t1b1_synthetic
+    build_world(sys.argv[1], n_random=int(sys.argv[2]) if len(sys.argv) > 2 else 60)

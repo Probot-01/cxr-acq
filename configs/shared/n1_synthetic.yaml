@@ -1,5 +1,21 @@
 # T1.B1 report reader N1: SYNTHETIC run (invented reports only). ASCII only.
-# Unit 1 holds the settings block; the script's keys are added in Unit 2.
+# The inputs are written by: python -m tests.synthetic_n1 data/interim/t1b1_synthetic
+run_type: synthetic                                    # refuses every output path under data/processed/
+seed: 0
+paper: shared
+experiment: T1.B1
+dataset: {name: invented reports of tests/synthetic_n1.py, version: "1"}
+studies: data/interim/t1b1_synthetic/C02_studies.parquet
+split: data/interim/t1b1_synthetic/C05_split.parquet
+report_root: data/interim/t1b1_synthetic/reports
+imagenome: data/interim/t1b1_synthetic/imagenome.csv
+include_test: false
+pilot_studies: 0
+pilot_dir: data/interim/t1b1_synthetic/pilot
+shard_size: 50
+shard_dir: data/interim/t1b1_synthetic/shards
+out: data/interim/t1b1_synthetic/labels_n1.parquet
+out_distribution: reports/tables/synthetic_t1b1_label_distribution.csv
 settings:
   backend: patterns                                    # chosen explicitly, not as a fallback
   zones_file: configs/shared/zones.yaml
