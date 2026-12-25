@@ -1631,3 +1631,14 @@ Saad has given me permission to settle D-T1B2-2 and the strongest-state question
 
 **Done:** Message received 2026-12-25T21:45:06.294Z. Before it, Unit 2 was committed as 00fa1df, not pushed. Points 1 to 4 done. `resampling.py` is the seventh watched code file; tests first (seen failing), with a new invented world (seed 9301) and two changed ways to draw patients. To match the approved rule, the script now proposes "keep, not validated" for a finding with too little gold in both sets, and its messages no longer wait for Saad's signature; only the comment beside `rules_signed` changed, the value is still false. main3.pdf T1.B1 checked: "POS beats UNC beats NEG; UNM if no mention". Full suite: 50 of 50 test files, 1603 passed, 0 failed, with the new seeds 9401 and 9402; ruff clean. Invented data only. Next: key check, then the commit, not pushed.
 **Decision:** D-T1B2-2 APPROVED by KVS, with Saad's permission relayed by KVS. Strongest state kept. Commit on `t1-b2-n1-val` approved, no push. Still open: the real run (step 3.2).
+
+## Stage 7 (Finish, T1.B1 status in CLAUDE.md), 2026-12-25T22:54:05Z
+
+**user said:**
+
+````text
+Yes, correct the T1.B1 status in section 12 of CLAUDE.md: that branch is merged. Change nothing else there. Commit on t1-b2-n1-val without pushing.
+````
+
+**Done:** Message received 2026-12-25T22:53:47.246Z. Before it, the changes of the entry above were committed as 9bcf2c5, not pushed. Checked that pull request 4 (27a1620) is in `origin/main`, then changed "not merged" to "merged 2026-12-25" in section 12. Nothing else in `CLAUDE.md` changed. No code changed, so no tests were run.
+**Decision:** Correction and commit on `t1-b2-n1-val` approved, no push.
