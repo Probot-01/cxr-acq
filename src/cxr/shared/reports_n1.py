@@ -94,6 +94,8 @@ class HeartWords(_Strict):
 class Wording(_Strict):
     contrast: list[str]
     place: list[str]
+    place_of_finding: list[str]
+    linking: list[str]
     verbs: list[str]
     plural_verbs: list[str]
     no_subject: list[str]
@@ -111,6 +113,9 @@ class Wording(_Strict):
     no_change: list[str]
     no_change_followers: list[str]
     compared: list[str]
+    compared_always: list[str]
+    widespread: list[str]
+    compared_never: list[str]
     not_compared: list[str]
     new: list[str]
     fillers: list[str]
@@ -122,6 +127,8 @@ class Wording(_Strict):
     follow_up: list[str]
     follow_up_requests: list[str]
     follow_up_change: list[str]
+    follow_up_if_known: list[str]
+    known_words: list[str]
     follow_up_not: list[str]
     uncertain_before: list[str]
     uncertain_after: list[str]
@@ -276,10 +283,12 @@ class _Rules:
         self.not_excluded_after = _phrase(w.not_excluded_after)
         self.not_excluded_before = _phrase(w.not_excluded_before)
         self.requests = _phrase(w.requests)
-        # a request about a finding that is already known (G2)
+        # a request about a finding that is already known (G2, H3)
         self.follow_up = re.compile(
             rf"(?<![a-z])(?:(?:{_alt(w.follow_up)})(?!\s+for(?![a-z]))|(?:{_alt(w.follow_up_requests)})\s+"
             rf"(?:(?:the|{_alt(w.fillers)})\s+)*(?:{_alt(w.follow_up_change)}))(?![a-z])")
+        self.seen = _phrase(w.seen)
+        self.follow_up_if_known, self.known_word = _phrase(w.follow_up_if_known), _phrase(w.known_words)
         self.follow_up_not = _phrase(w.follow_up_not)
         self.uncertain_before = re.compile(rf"{_phrase(w.uncertain_before).pattern}|(?:^|\s)\?")
         self.uncertain_after = _phrase(w.uncertain_after, rf"(?=\W*$|\s*[,.;)]|\s+(?:{_alt(w.followers)})(?![a-z]))")
@@ -291,6 +300,7 @@ class _Rules:
             rf"(?<![a-z])(?:{_alt(w.compared)})"
             rf"(?:\s+(?!(?:{_alt([*w.not_compared, *w.place])})(?![a-z]))[a-z-]+){{0,2}}"
             rf"\s+(?:(?:{_alt(w.place)})\s+)?(?:the\s+)?$")
+        self.widespread = re.compile(rf"(?<![a-z])(?:{_alt(w.widespread)})(?:,?\s+[a-z-]+){{0,3}}\s*$")
         self.no_change = re.compile(rf"\W*{fill}(?:{_alt(w.no_change)})(?:\s+(?:{_alt(w.no_change_followers)})"
                                     rf"(?![a-z])[^,;:]*)?\W*")
 
@@ -303,6 +313,8 @@ class _Rules:
         self.restart = re.compile(rf"\s*(?:{_alt(w.restart)})(?![a-z])")
         self.seen_end = re.compile(rf"(?:{_alt(w.seen)})\W*$")
 
+        self.linking = _phrase(w.linking)
+        self.behind_finding = re.compile(rf"\s+(?:{_alt(w.place_of_finding)})\s+(?:the\s+)?")
         self.breaker = re.compile(rf"(?<![a-z])(?:{_alt(lex.phrase_breakers)})(?![a-z])|[,;:()/~]")
         self.locations = _Locations(lex)
 
@@ -368,16 +380,29 @@ class _Rules:
                 return True
         if self.normal.search(part) or self.other_subject.search(part):
             return False                                # "and left lung is clear"
+        # "effusion on the right, left base likely atelectasis": a new side and a finding of its own (H2)
+        if text[a:b].strip() == "," and self._kind(behind) != "level" and (term := self.any_term.search(text, b)) \
+                and self.links(text[behind.end():term.start()]):
+            return False
         if self._own_verb(left) and self._own_verb(part):
             return False                                # "has decreased on the right and the left has increased"
         if term := self.any_term.search(part):          # "effusion on the right and left basilar atelectasis"
             gap = part[behind.end() - b:term.start()]
-            if not any(p.search(gap) for p in (self.breaker, self.verb, self.uncertain_before)):
+            if not any(p.search(gap) for p in (self.breaker, self.verb, self.linking, self.uncertain_before)):
                 return False
         # "effusion on the right, left unchanged"
-        levels = any(self.locations.kind[re.sub(r"[\s-]+", " ", m.group())][0] != "side" for m in token.finditer(part))
+        levels = any(self._kind(m) != "side" for m in token.finditer(part))
         more = any(x not in self.place_words for x in re.findall(r"[a-z']+", part))
         return "and" in text[a:b] or levels or not more
+
+    def links(self, gap: str) -> bool:
+        """Does ``gap`` link a place to the finding behind it: "(left base) likely representing (atelectasis)" (H2)? Not
+        inside a list of places: "(right) middle and left lower lobes likely representing (atelectasis)"."""
+        return bool(self.linking.search(gap) or self.uncertain_before.search(gap)) \
+            and not re.search(r"[,;:]|(?<![a-z])(?:and|or)(?![a-z])", gap)
+
+    def _kind(self, token: re.Match) -> str:
+        return self.locations.kind[re.sub(r"[\s-]+", " ", token.group())][0]
 
     def _own_verb(self, text: str) -> bool:
         """Is there a verb that does not belong to a part with "which" or "that"?"""
@@ -385,10 +410,26 @@ class _Rules:
         return bool(m) and not re.search(r"(?<![a-z])(?:which|that)(?![a-z])", text[: m.start()])
 
     def known_finding(self, text: str, start: int) -> int:
-        """End of a request in front of ``start`` that is about a known finding: "to further evaluate the nodule" (G2).
-        0 if there is none."""
+        """End of a request in front of ``start`` that is about a known finding: "to further evaluate the nodule" (G2),
+        "to evaluate the nodule", but not "to evaluate the lungs and nodule" (H3). 0 if there is none."""
         ends = [m.end() for m in self.follow_up.finditer(text, 0, start)]
-        return ends[-1] if ends and not self.follow_up_not.search(text[ends[-1]:start]) else 0
+        for m in self.follow_up_if_known.finditer(text, 0, start):
+            term = self.any_term.search(text, m.end())
+            before = self.seen.sub("", text[m.end():term.start() if term else start])
+            the = [k.end() for k in self.known_word.finditer(before)]
+            if the and not self.breaker.search(before[the[-1]:]) and not self.verb.search(before[the[-1]:]):
+                ends.append(m.end())
+        return max(ends) if ends and not self.follow_up_not.search(text[max(ends):start]) else 0
+
+    def spreads(self, finding: str, front: str, between: str) -> bool:
+        """Does ``finding`` keep all its zones although a place follows? Only if the place is a comparison (G6): "edema,
+        worse on the right". With a verb only for some findings (H1). ``front`` is the text before the finding,
+        ``between`` the text from the finding to the place."""
+        w, m = self.lex.wording, self.compared.search(between)
+        if m is None or finding in w.compared_never:
+            return False
+        return finding in w.compared_always or not self.verb.search(between[: m.start()]) \
+            or bool(self.widespread.search(front))
 
     def unchanged_heading(self, text: str) -> bool:
         """A finding heading and only "no change" words: "PNEUMOTHORAX: Stable." (G7)."""
@@ -1376,14 +1417,20 @@ def _attach(locations: list[_Location], runs: list[list[Span]], text: str, rules
         nxt = next((i for i, r in enumerate(runs) if r[0].start >= loc.end), None)
         prev = next((i for i in reversed(range(len(runs))) if runs[i][-1].end <= loc.start), None)
         link = text[runs[prev][-1].end:loc.start] if prev is not None else ""
-        if nxt is not None and prev is not None and len(loc.groups) > 1 and rules.place_word.search(link) \
+        if nxt is not None and rules.behind_finding.fullmatch(link) and any(
+                x not in rules.place_words for x in re.findall(r"[a-z']+", text[loc.end:runs[nxt][0].start])):
+            # "opacity at the right base likely representing atelectasis": the place belongs to the opacity (H2)
+            own[prev][1].append(loc)
+        elif nxt is not None and prev is not None and len(loc.groups) > 1 and rules.place_word.search(link) \
                 and not rules.breaker.search(text[loc.end:runs[nxt][0].start]):
             # "effusion at both bases and right apical pneumothorax": the last place belongs to what follows
             *first, last = loc.groups
             own[prev][1].append(_Location(loc.start, first[-1].end, first))
             own[nxt][0].append(_Location(last.start, loc.end, [last]))
-        elif nxt is not None and not rules.breaker.search(text[loc.end:runs[nxt][0].start]):
-            own[nxt][0].append(loc)
+        elif nxt is not None and (not rules.breaker.search(text[loc.end:runs[nxt][0].start]) or (
+                own[prev][1] if prev is not None else []) and text[own[prev][1][-1].end:loc.start].strip() == ","
+                and rules.links(text[loc.end:runs[nxt][0].start])):
+            own[nxt][0].append(loc)                    # also "effusion on the right, left base may be atelectasis" (H2)
         elif prev is not None and not (nxt is not None and re.fullmatch(
                 r"\W*(?:and|or|with)\W+(?:\w+\W+)?", link)):
             own[prev][1].append(loc)
@@ -1413,10 +1460,12 @@ def assign_zone(clause: str, findings: Iterable[str], side: str | None = None) -
     wanted = list(findings)
     runs = rules.runs(text)
     own = _attach(locations, runs, text, rules)
-    compared: list[list[_Group]] = [[] for _ in runs]
-    for i, (front, behind) in enumerate(own):          # "edema, worse on the right" does not limit the edema (G6)
-        if behind and not front and rules.compared.search(text[runs[i][-1].end:behind[0].start]):
-            compared[i], own[i] = [_with_side(g, side) for loc in behind for g in loc.groups], ([], [])
+    compared: dict[int, tuple[list[_Group], set[str]]] = {}
+    for i, (front, behind) in enumerate(own):          # "edema, worse on the right" does not limit the edema (G6, H1)
+        spread = {f for s in runs[i] for f in s.findings if behind and not front and rules.spreads(
+            f, text[: runs[i][0].start], text[runs[i][-1].end:behind[0].start])}
+        if spread:
+            compared[i], own[i] = ([_with_side(g, side) for loc in behind for g in loc.groups], spread), ([], [])
     located = [[_with_side(g, side) for loc in (*a, *b) for g in loc.groups] for a, b in own]
     out: dict[str, ZoneHit] = {}
     for f in wanted:
@@ -1426,14 +1475,21 @@ def assign_zone(clause: str, findings: Iterable[str], side: str | None = None) -
         mine = [i for i, run in enumerate(runs) if any(f in s.findings for s in run)]
         if not mine:                                   # A17: the backend sees a finding that has no word here
             one = [_with_side(g, side) for g in locations[0].groups] if single and locations else []
-            than = bool(one) and rules.compared.search(text[: locations[0].start])
+            verb = rules.verb.search(text)
+            than = bool(one) and rules.spreads(f, text[: verb.start()] if verb else "", text[: locations[0].start])
             zones = _all_zones(f, lex, [side] if side else BOTH) if than or not one else _own_zones(f, one, lex)
             zones |= _named(f, one if than else [], lex)
             out[f] = ZoneHit(zones, "no_word" if zones else "invalid_zone")
             continue
         mine = [i for i in mine if located[i]] or mine     # "a nodule or mass in the left upper lobe" is one finding
-        hits = [ZoneHit(_all_zones(f, lex, [side] if side else BOTH) | _named(f, compared[i], lex), "compared")
-                if compared[i] else _locate(f, i, located, own, lex, f not in no_share, side) for i in mine]
+        hits: list[ZoneHit] = []
+        for i in mine:
+            groups, spread = compared.get(i, ([], set()))
+            if f in spread:
+                hits.append(ZoneHit(_all_zones(f, lex, [side] if side else BOTH) | _named(f, groups, lex), "compared"))
+            else:
+                hits.append(_locate(f, i, [*located[:i], groups or located[i], *located[i + 1:]], own, lex,
+                                    f not in no_share, side))
         zones: dict[str, bool] = {}
         for h in hits:
             for zone, inferred in h.zones.items():

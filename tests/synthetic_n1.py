@@ -586,6 +586,85 @@ REVIEW_G6 = [
 ]
 
 
+# --- third review of the reader (H1, H2, H3) ------------------------------------------------------------------------
+
+REVIEW_H1 = [
+    ("Opacity is worse in the left lower lobe.", [(OPA, "POS", "LLZ")]),
+    ("Consolidation is worse in the right lower lobe.", [(CON, "POS", "RLZ")]),
+    ("Consolidation has become more dense at the left base.", [(CON, "POS", "LLZ")]),
+    ("The opacities are more confluent in the right lower lobe.", [(OPA, "POS", "RLZ")]),
+    ("Atelectasis is less severe at the left base.", [(ATE, "POS", "LLZ")]),
+    ("Pleural effusion is larger on the right.", [(EFF, "POS", ER)]),
+    ("Pneumothorax is smaller at the right apex.", [(PTX, "POS", "RUZ")]),
+    ("Pneumothorax, larger at the right apex.", [(PTX, "POS", "RUZ")]),
+    ("The nodule is larger in the left upper lobe.", [(NOD, "POS", "LUZ")]),
+    ("Nodules, larger in the left upper lobe.", [(NOD, "POS", "LUZ")]),
+    # must not change
+    ("Edema is worse on the right.", [(OED, "POS", f"{R3} {L3}")]),
+    ("Diffuse opacities are worse at the bases.", [(OPA, "POS", f"{R3} {L3}")]),
+    ("Widespread patchy opacities are worse on the left.", [(OPA, "POS", f"{R3} {L3}")]),
+    ("Multifocal opacities are most severe in the left lower lobe.", [(OPA, "POS", f"{R3} LUZ* LMZ* LLZ")]),
+    ("Bilateral effusions are larger on the right.", [(EFF, "POS", f"{ER} {EL}")]),
+]
+
+REVIEW_H2 = [
+    ("Opacity at the right base likely representing atelectasis.", [(OPA, "POS", "RLZ"), (ATE, "UNC", R3)]),
+    ("Hazy opacification of the right hemithorax suggesting layering effusion.", [(OPA, "POS", R3), (EFF, "UNC", ER)]),
+    ("Effusion on the right, left base likely atelectasis.", [(EFF, "POS", ER), (ATE, "UNC", "LLZ")]),
+    # must not change
+    ("Opacity in the left lung, right base probably atelectasis.", [(OPA, "POS", L3), (ATE, "UNC", "RLZ")]),
+    ("Small left effusion and right lower lobe likely atelectasis.", [(EFF, "POS", EL), (ATE, "UNC", "RLZ")]),
+    ("Right effusion with left basilar probable atelectasis.", [(EFF, "POS", ER), (ATE, "UNC", "LLZ")]),
+    ("Opacity at the left base and right lower lobe atelectasis.", [(OPA, "POS", "LLZ"), (ATE, "POS", "RLZ")]),
+    ("Opacities in the right upper, right middle and left lower lobes are concerning for consolidation.",
+     [(OPA, "POS", "RUZ RMZ LLZ"), (CON, "UNC", f"{R3} {L3}")]),
+    ("Bibasilar opacities likely reflecting atelectasis.", [(OPA, "POS", "RLZ LLZ"), (ATE, "UNC", "RLZ LLZ")]),
+]
+
+REVIEW_H3 = [
+    ("CT is recommended for evaluation of the left upper lobe nodule.", [(NOD, "POS", "LUZ")]),
+    ("CT to evaluate the left upper lobe nodule.", [(NOD, "POS", "LUZ")]),
+    ("CT for evaluation of the pulmonary nodules.", [(NOD, "POS", f"{R3} {L3}")]),
+    ("CT for evaluation of this left upper lobe nodule.", [(NOD, "POS", "LUZ")]),
+    ("CT to evaluate known left upper lobe nodule.", [(NOD, "POS", "LUZ")]),
+    # still a question
+    ("CT for evaluation of pneumothorax.", [(PTX, "UNC", f"{R3} RCP* {L3} LCP*")]),
+    ("CT for evaluation of possible nodule.", [(NOD, "UNC", f"{R3} {L3}")]),
+    ("CT for evaluation of the possible left upper lobe nodule.", [(NOD, "UNC", "LUZ")]),
+    ("Recommend evaluation of the lungs for nodule.", [(NOD, "UNC", f"{R3} {L3}")]),
+    ("CT to evaluate for left upper lobe nodule.", [(NOD, "UNC", "LUZ")]),
+    # "the" stands in front of the lungs, not in front of the finding: as before
+    ("CT to evaluate the lungs and nodule.", [(NOD, "UNC", f"{R3} {L3}")]),
+    ("CT to evaluate the chest and effusion.", [(EFF, "UNC", f"{ER} {EL}")]),
+    # "the" stands in front of a list of findings, or later in the request
+    ("CT to evaluate the left upper lobe nodule and consolidation.", [(NOD, "POS", "LUZ"), (CON, "POS", L3)]),
+    ("CT for evaluation of the previously seen nodule.", [(NOD, "POS", f"{R3} {L3}")]),
+    ("CT to evaluate the previously noted left upper lobe nodule.", [(NOD, "POS", "LUZ")]),
+    ("CT to evaluate the size of the nodule.", [(NOD, "POS", f"{R3} {L3}")]),
+]
+
+LINKS = ["likely representing", "representing", "likely reflecting", "reflecting", "likely represents", "represents",
+         "suggesting", "suggestive of", "compatible with", "consistent with", "probably", "likely", "most likely",
+         "likely due to", "due to", "may be", "could be", "favoring", "probable", "possibly", "presumably",
+         "potentially", "indicating", "with", "and"]
+
+
+def linked_findings() -> list[tuple[str, str, str, str]]:
+    """The H2 grid as (sentence, finding 1, its zones, finding 2): finding 2 shares only the right or left side."""
+    places = {"at the right base": "RLZ", "in the left upper lobe": "LUZ", "of the right hemithorax": R3,
+              "in the right mid lung": "RMZ", "in the right mid and lower lung": "RMZ RLZ"}
+    names = {OPA: "opacity", CON: "consolidation", ATE: "atelectasis"}
+    return [(f"{names[a].capitalize()} {place} {link} {names[b]}.", a, zones, b)
+            for a, b in ((OPA, ATE), (CON, ATE), (OPA, CON)) for link in LINKS for place, zones in places.items()]
+
+
+def new_side_statements() -> list[tuple[str, str]]:
+    """The third H2 sentence with every link: a new side behind a comma starts a statement of its own. "with" and "and"
+    are left out: "right base, left base with atelectasis" can also be a list of two places."""
+    links = [link for link in LINKS if link not in ("with", "and")]
+    return [(f"Effusion on the right, left base {link} atelectasis.", link) for link in links]
+
+
 def mirrored(text: str) -> str:
     """The same text with left and right swapped, also in the lobe abbreviations and in "R > L"."""
     swap = {"left": "right", "right": "left", "Left": "Right", "Right": "Left", "LEFT": "RIGHT", "RIGHT": "LEFT",

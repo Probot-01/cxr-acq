@@ -134,6 +134,12 @@ wording:
              aside from, with the exception of]
   # a part that starts with one of these and names no finding only says where: "In the right upper lobe, there is ..."
   place: [in, at, "on", within, over, along, throughout]
+  # H2: a location behind a finding and one of these belongs to that finding, also if another finding follows
+  place_of_finding: [at, in, of, "on", over]
+  # H2: "right mid and lower lung representing atelectasis": these link the finding in front to the one behind
+  linking: [representing, represents, represent, representative of, reflecting, reflects, reflect, suggesting, suggests,
+            suggestive of, indicating, indicates, indicative of, favoring, favors, favored, compatible with, consistent with,
+            due to]
   # finite verbs: two parts of a sentence that each have one are two clauses
   verbs: [is, are, was, were, has, have, had, remains, remain, persists, persist, appears, appear, shows, show,
           demonstrates, demonstrate, reveals, reveal, may, might, can, could, cannot, should, would, projects,
@@ -181,6 +187,12 @@ wording:
   compared: [worse, worst, more, greater, greatest, larger, largest, smaller, smallest, less, most severe,
              most pronounced, most prominent, most marked, most extensive, most conspicuous, most confluent, most dense,
              most notable, most evident, most apparent]
+  # H1, TO VALIDATE: with a verb ("opacity is worse in the left lower lobe") the place does limit the finding, except for
+  # these findings and for a finding with one of the words in `widespread` in front of it
+  compared_always: [pulmonary_oedema]
+  widespread: [diffuse, widespread, multifocal]
+  # H1, TO VALIDATE: for these the place always limits the finding, with or without a verb
+  compared_never: [pneumothorax, nodule_mass]
   # not a comparison of places: "more likely on the right", "larger than before at the left base"
   not_compared: [likely, probably, possibly, than, compared, since, from, versus, vs]
   # "no new ..." and "no new or worsening ..." stay NEG (D13, A13, TO VALIDATE)
@@ -210,6 +222,9 @@ wording:
   follow_up_requests: [document, ensure, confirm, assess, assess for, evaluate, evaluate for, show, demonstrate, until,
                        follow up to, followup to]
   follow_up_change: [resolution of, clearing of, improvement of, improvement in, stability of]
+  # H3, TO VALIDATE: so does a request about "the", "this" or "known" finding: "evaluation of the nodule"
+  follow_up_if_known: [evaluate, evaluation of]
+  known_words: [the, this, known]
   # "to further evaluate the lungs for a nodule" is a question again
   follow_up_not: [for, presence]
   # D4: doubt before the finding

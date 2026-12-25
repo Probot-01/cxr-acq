@@ -302,7 +302,7 @@ OTHER = [  # my own sentences: the rules must hold beyond the quoted wording
     ("Left base atelectasis or consolidation.", {ATE: "UNC", CON: "UNC"}),
     ("The effusion may have increased slightly.", {EFF: "POS"}),
     ("The left effusion is likely unchanged.", {EFF: "POS"}),
-    ("CT is recommended for evaluation of the left upper lobe nodule.", {NOD: "UNC"}),
+    ("CT is recommended for evaluation of the left upper lobe nodule.", {NOD: "POS"}),
     ("Pneumothorax: None.", {PTX: "NEG"}),
     ("The heart is mildly enlarged.", {HEART: "POS"}),
     ("The heart is not enlarged.", {HEART: "NEG"}),
