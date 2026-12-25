@@ -1,0 +1,144 @@
+# T1.B2: how the two gold sets are read into the findings, states and zones of C06. Owner: KVS. ASCII only.
+#
+# NOT VERIFIED: every file name, column name and value below comes from the public documentation (the PhysioNet pages
+# of Chest ImaGenome 1.0.0 and Lunguage 1.0.0, and the ImaGenome paper, arXiv 2108.00316), or is a reasoned first
+# guess. "documented" marks what is written there; "guess" marks what is not. Check everything with "mode: check".
+#
+# Names are compared in lower case, with single spaces. Quote "yes" and "no": YAML reads them bare as true and false.
+# A column name can also be:  null = not known yet, the run stops  |  absent = the file has no sections (sections only)
+#                             sentences_file = take the section from the sentences file (sections only)
+
+status: NOT VERIFIED                                                 # KVS changes this after the first real check
+empty_values: ["", "null", "none", "nan"]                            # guess: ways to write "nothing here"
+not_marked: ["0", "false", "no"]                                     # in mark columns only: written, but means "not marked"
+text_columns: [sent, report, section_report, sentence, sentences, phrase, phrases, text]   # report text: never loaded
+
+# ---------------------------------------------------------------------------------------------
+# Chest ImaGenome, gold set: first study of 500 patients
+# ---------------------------------------------------------------------------------------------
+imagenome:
+  file: data/raw/chest-imagenome/gold_dataset/gold_attributes_relations_500pts_500studies1st.txt   # documented name
+  separator: auto                                                    # auto = tab if the header has one, else comma
+  documented: {studies: 500, patients: 500, rows: 21594}             # paper; the PhysioNet page says 21,593 rows
+  columns:                                                           # the documentation gives no column names for this file
+    subject: null                                                    # the sentences file has patient_id (documented)
+    study: null                                                      # guess: study_id
+    sentence: null                                                   # only for the sentences file; guess: row_id or sent_loc
+    section: null                                                    # a column name, or sentences_file, or absent
+    finding: null                                                    # guess: label_name
+    state: null                                                      # guess: context or relation
+    place: null                                                      # guess: bbox or bbox_name
+  sentences:                                                         # used only if section is sentences_file; adds no study
+    file: data/raw/chest-imagenome/gold_dataset/gold_all_sentences_500pts_1000studies.txt   # documented name
+    separator: auto                                                  # as above
+    columns:
+      study: null                                                    # guess: study_id
+      sentence: null                                                 # the same id as in the attributes file
+      section: section                                               # documented
+  sections:
+    use: [finalreport]                                               # documented; wider than FINDINGS and IMPRESSION
+    leave_out: [history, prelimread]                                 # documented; not read by N1
+  states:
+    POS: ["yes"]                                                     # documented: "affirmed"; probable counts as yes
+    NEG: ["no"]                                                      # documented: "specifically negated"
+  findings:                                                          # names: attribute list of the paper (documented)
+    pleural_effusion: [pleural effusion, hydropneumothorax]          # hydropneumothorax is both, as in N1 (D19)
+    consolidation: [consolidation]                                   # same finding
+    atelectasis: [atelectasis, linear/patchy atelectasis, lobar/segmental collapse]   # N1 reads "collapse" as this too
+    lung_opacity: [lung opacity, airspace opacity, infiltration]     # N1 reads "infiltrate" as lung opacity
+    pulmonary_oedema: [pulmonary edema/hazy opacity, vascular congestion]   # N1 reads "vascular congestion" as this
+    pneumothorax: [pneumothorax, hydropneumothorax]                  # as above
+    nodule_mass: [mass/nodule (not otherwise specified), multiple masses/nodules, calcified nodule]   # same finding
+    enlarged_cardiac_silhouette: [enlarged cardiac silhouette]       # same finding; see "normal" below
+  # known names that are none of the 8 findings; counted, not used. TO VALIDATE:
+  # "normal" may be how this set marks a normal heart (N1: NEG); "lung lesion" may be a parent of mass/nodule;
+  # "costophrenic angle blunting" gives no finding in N1
+  other_findings: [normal, abnormal, lung lesion, costophrenic angle blunting,                     # see the lines above
+                   vascular redistribution, increased reticular markings/ild pattern, pleural/parenchymal scarring,
+                   bronchiectasis, mediastinal displacement, mediastinal widening, enlarged hilum, tortuous aorta,
+                   vascular calcification, pneumomediastinum, superior mediastinal mass/enlargement, rib fracture,
+                   clavicle fracture, spinal fracture, hyperaeration, cyst/bullae, elevated hemidiaphragm,
+                   diaphragmatic eventration (benign), subdiaphragmatic air, subcutaneous air, hernia, scoliosis,
+                   spinal degenerative changes, shoulder osteoarthritis, bone lesion, pneumonia,
+                   fluid overload/heart failure, copd/emphysema, granulomatous disease, interstitial lung disease, goiter,
+                   lung cancer, aspiration, alveolar hemorrhage, pericardial effusion, chest tube, mediastinal drain,
+                   pigtail catheter, endotracheal tube, tracheostomy tube, picc, ij line, chest port, subclavian line,
+                   swan-ganz catheter, intra-aortic balloon pump, enteric tube, sternotomy wires, cabg grafts,
+                   aortic graft/repair, prosthetic valve, cardiac pacer and wires]
+  places:                                                            # names: Table 4 of the PhysioNet page (documented)
+    RUZ: [right upper lung zone, right apical zone]                  # the exact zones equal imagenome_regions in zones.yaml
+    RMZ: [right mid lung zone]                                       # same third
+    RLZ: [right lower lung zone]                                     # same third
+    RCP: [right costophrenic angle]                                  # same place
+    LUZ: [left upper lung zone, left apical zone]                    # same third
+    LMZ: [left mid lung zone]                                        # same third
+    LLZ: [left lower lung zone]                                      # same third
+    LCP: [left costophrenic angle]                                   # same place
+    CS: [cardiac silhouette]                                         # same place
+    right: [right lung]                                              # a side, not a zone
+    left: [left lung]                                                # a side, not a zone
+    both: []                                                         # the documentation lists no region for both lungs
+    # known places without one of our zones: zones are not scored, whatever the state
+    unknown: [right hilar structures, left hilar structures, mediastinum, upper mediastinum, trachea,   # see above
+              carina, svc, right atrium, cavoatrial junction, aortic arch, right hemidiaphragm, left hemidiaphragm,
+              right clavicle, left clavicle, spine, abdomen]
+
+# ---------------------------------------------------------------------------------------------
+# Lunguage: 1,473 reports of 230 patients
+# ---------------------------------------------------------------------------------------------
+lunguage:
+  file: data/raw/lunguage/Lunguage.csv                               # documented name; folder as in benchmarks.yaml
+  separator: auto                                                    # as above
+  documented: {studies: 1473, patients: 230, rows: null}             # documented; the number of rows is not
+  columns:                                                           # documented names, spelled as in the page's example
+    subject: subject_id                                              # with the letter p in the example
+    study: study_id                                                  # with the letter s in the example
+    section: section                                                 # documented
+    finding: normed_ent                                              # the normalised name of the finding
+    state: dx_status                                                 # present or absent in the current study
+    certainty: dx_certainty                                          # definitive or tentative
+    place: location                                                  # a list with commas
+    change: improved                                                 # "regressed or resolved" since the earlier study
+    marks: [past_hx, other_source, assessment_limitations]           # spelled with spaces elsewhere on the page
+  sections:
+    use: [find, findings, impression]                                # "find" is the example; the full list is not documented
+    leave_out: [history, indication, history/indication]             # documented as annotated; the spelling is a guess
+  states:
+    POS: [positive]                                                  # documented
+    NEG: [negative]                                                  # documented
+  certainty:
+    certain: [definitive]                                            # documented; the state stays as it is
+    uncertain: [tentative]                                           # documented; the state becomes UNC
+  resolved: [resolved, has resolved, have resolved, completely resolved, interval resolution]   # guess, whole phrases only
+  findings:                                                          # guess: the page does not list the names; see check
+    pleural_effusion: [effusion, pleural effusion, pleural fluid, hydrothorax, hydropneumothorax]   # words of zones.yaml
+    consolidation: [consolidation, airspace consolidation, airspace disease]   # airspace disease as in N1, TO VALIDATE
+    atelectasis: [atelectasis, collapse, lobar collapse, lung collapse]        # as in N1
+    lung_opacity: [opacity, lung opacity, pulmonary opacity, airspace opacity, opacification, infiltrate,   # as in N1
+                   infiltration]
+    pulmonary_oedema: [edema, pulmonary edema, interstitial edema, alveolar edema, vascular congestion,   # as in N1
+                       pulmonary vascular congestion, pulmonary congestion]
+    pneumothorax: [pneumothorax, hydropneumothorax]                  # hydropneumothorax is both, as in N1 (D19)
+    nodule_mass: [nodule, lung nodule, pulmonary nodule, mass, lung mass, pulmonary mass]   # same finding
+    enlarged_cardiac_silhouette: [cardiomegaly, enlarged heart, cardiac enlargement,                      # same finding
+                                  enlarged cardiac silhouette]
+  other_findings: [pericardial effusion, pneumonia, fracture]        # none of the 8 findings; KVS adds more after check
+  # A lobe is not the same as a third of the lung height: every lobe below is TO VALIDATE.
+  places:                                                            # guess: the form of the names is not documented
+    RUZ: [right upper lobe, right upper lung, right upper zone, right apex, right apical, biapical,   # upper third
+          bilateral apices]
+    RMZ: [right middle lobe, right mid lung, right mid zone, right midlung]           # middle third
+    RLZ: [right lower lobe, right lower lung, right lower zone, right base, right lung base, right basilar,   # lower third
+          bibasilar, bibasal, bilateral lower lobes, bilateral lung bases, bilateral bases, lung bases]
+    RCP: [right costophrenic angle, right costophrenic sulcus, bilateral costophrenic angles]   # same place
+    LUZ: [left upper lobe, left upper lung, left upper zone, left apex, left apical, biapical,        # upper third
+          bilateral apices]
+    LMZ: [left mid lung, left mid zone, left midlung, lingula, lingular]              # lingula as in N1 (D19)
+    LLZ: [left lower lobe, left lower lung, left lower zone, left base, left lung base, left basilar,   # lower third
+          bibasilar, bibasal, bilateral lower lobes, bilateral lung bases, bilateral bases, lung bases]
+    LCP: [left costophrenic angle, left costophrenic sulcus, bilateral costophrenic angles]   # same place
+    CS: [heart, cardiac, cardiac silhouette]                         # the heart
+    right: [right, right lung, right-sided, right hemithorax, right pleural, right pleural space]   # a side
+    left: [left, left lung, left-sided, left hemithorax, left pleural, left pleural space]          # a side
+    both: [bilateral, both, both lungs, bilateral lungs, lung, lungs, pleural, pleural space]       # names no side, or both
+    unknown: [retrocardiac, perihilar, hilar, right hilar, left hilar, mediastinum]   # known, but not one of our zones

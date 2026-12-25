@@ -21,3 +21,6 @@ __pycache__/
 venv/
 *.zip
 runs/
+# T1.B2: results of the real run stay local until KVS approves a commit
+reports/tables/n1_validation.csv
+reports/tables/n1_validation_info.json

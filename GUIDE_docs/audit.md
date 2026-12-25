@@ -1557,3 +1557,34 @@ Then build Unit 1 only, tests first. Stop after step 1.8 and show me configs/sha
 
 **Done:** Message received 2026-12-25T14:06:57.242Z. Marked the code generation plan as approved. Next: the key check and one checkpoint commit with the documents of stages 1 to 5 on `t1-b2-n1-val` (not pushed), then Unit 1, tests first. The results of Unit 1 are recorded in the next entry.
 **Decision:** Code generation plan approved. Unit 1 only; stop after step 1.8.
+
+## Stage 6 (Code and test run, Unit 1 finished), 2026-12-25T14:47:09Z
+
+**user said:**
+
+````text
+done?
+````
+
+**Done:** No new instruction; this entry closes the work approved in the entry before. Checkpoint commit 1308e58 (documents of stages 1 to 5, not pushed). Unit 1, steps 1.1 to 1.8, tests first: `configs/shared/n1_gold_map.yaml`, `configs/shared/n1_validation.yaml`, `configs/shared/n1_validation_synthetic.yaml`, `src/cxr/shared/n1_gold.py`, `scripts/t1b2_n1_validation.py` (mode `check` only), three test files, two lines for real results in `.gitignore`. Full suite: 48 of 48 test files, 1,478 passed, 0 failed, with the new seeds 5207, 5208 and 20261225; ruff clean; 18 of 18 deliberate errors in temporary copies found by the tests. Added beyond the plan: a real run must keep its local files in `data/interim/`. Invented data only.
+**Decision:** None yet. Awaiting KVS's review of `n1_gold_map.yaml` and the output of `check`, and approval of Unit 2.
+
+## Stage 6 (Code and test run, Unit 1 approved with fixes), 2026-12-25T15:16:10Z
+
+**user said:**
+
+````text
+I approve Unit 1 with the fixes below. Do fixes 1 to 4, tests first with new samples, then run the key check, commit Unit 1 on t1-b2-n1-val without pushing, and build Unit 2 (steps 2.1 to 2.9).
+
+1. src/cxr/shared/n1_gold.py and check: the zone level must leave out set-aside study and finding cases (resolved, lung opacity), as execution plan section 3 says.
+2. Mark columns: "0", "false" and "no" mean not marked. Apply this to mark columns only, because "no" is an ImaGenome state.
+3. configs/shared/n1_gold_map.yaml: add "bibasal" wherever "bibasilar" is. N1 reads both.
+4. check: also write to the local file how often each other-finding name occurs at each place, so I can see how ImaGenome uses "normal".
+
+In Unit 2:
+5. scripts/t1b2_n1_validation.py: add n1_validation.py and scripts/t1b1_labels.py to code_files, and the split hash to frozen(), so none can change between check and score unnoticed.
+6. docs/t1b2_real_run.md: before score, I must review every unknown section and finding name, because those entries read as UNM and count against N1.
+````
+
+**Done:** Message received 2026-12-25T15:12:50.894Z. Before it, KVS's three test commands had failed with `No module named 'pyarrow'`, because the terminal used Miniconda's Python; with `.venv` the same commands pass. Fixes 1 to 4 done, tests first (22 failing tests seen, then all green): 172 unit and 52 integration tests with the new seeds 6301 and 6302. Points 5 and 6 are F5 and F6 in `t1-b2-code-gen-plan.md`. Next: key check, commit of Unit 1 (not pushed), then Unit 2.
+**Decision:** Unit 1 approved with fixes. Commit of Unit 1 approved, no push. Unit 2, steps 2.1 to 2.9, approved; stop after step 2.9.

@@ -3,7 +3,7 @@
 - **Active Task:** T1.B2 — Validation of N1 and confirmation of the finding list (S2)
 - **Developer:** KVS (reviewer: Saad)
 - **Branch:** `t1-b2-n1-val`, created from `origin/main` (27a1620)
-- **Current Stage:** Stage 6 (code and test run), Unit 1: reading the gold sets, and `check`. Stop after step 1.8 of `build/plans/t1-b2-code-gen-plan.md`. The documents of stages 1 to 5 are committed as a checkpoint; nothing is pushed.
+- **Current Stage:** Stage 6 (code and test run). Unit 1 (reading the gold sets, and `check`) is approved by KVS with fixes F1 to F4 and committed. Unit 2 (scoring, and `score`) is approved, steps 2.1 to 2.9 of `build/plans/t1-b2-code-gen-plan.md`, with F5 and F6; stop after step 2.9. Nothing is pushed.
 - **Stages Completed:**
   - Stage 1 — Start (approved by KVS, 2026-12-25)
   - Stage 2a — Questions (answered by KVS, 2026-12-25: A to Q1 to Q6)
@@ -12,6 +12,7 @@
   - Stage 4 — Execution plan (approved by KVS with four changes, 2026-12-25)
   - Stage 5 — Code generation plan (approved by KVS, 2026-12-25)
 - **Carry into the requirements (KVS, 2026-12-25):** apply the test lock explicitly (`split_df`, plus an own check for C06, which has no `subject_id`), with D-T1B2-1 as the only exception; only counts in error messages, never patient ids; a config entry for the ImaGenome gold attributes file; real-run outputs and registry rows stay out of commits until KVS approves them; backend `patterns`, named in the results.
+- **For Saad when he signs D-T1B2-2 (found 2026-12-25):** the ImaGenome paper builds its own report level from the *last* annotation of each place and finding. Our rule takes the strongest state, on the gold side and in N1. No change made.
 - **Upstream sync:** pull request 4 (T1.B1) was merged into `origin/main` on 2026-12-25 (27a1620). The files are the same as in 50a402f. Local `main` (3e5b123) has diverged from `origin/main`; left alone.
 - **Test command (PowerShell):** `$env:PYTHONPATH="src"; $env:MPLBACKEND="Agg"; python -m pytest`. On this PC run it in parts: 8 GB RAM.
 - **Data:** no real data is in use. Work is on invented data only.

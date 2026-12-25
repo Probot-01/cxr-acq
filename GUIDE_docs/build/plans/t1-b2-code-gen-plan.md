@@ -1,6 +1,6 @@
 # T1.B2 Code Generation Plan: Validation of N1 and the Finding List
 
-Status: APPROVED by KVS on 25 Dec 2026. Unit 1 is being built; Unit 2 needs a new approval.
+Status: APPROVED by KVS on 25 Dec 2026. Unit 1 approved with the fixes in section 2a; Unit 2 (steps 2.1 to 2.9) approved on the same day.
 Requirements R1 to R19 and guardrails G1 to G11 are in `../../discover/requirements/requirements.md`. Files and the zone-level rule are in `../../discover/plans/execution-plan.md`. The scoring rules are in `DECISIONS.md`, D-T1B2-2.
 
 **How each step works:** write the tests and see them fail, write the code, run only the tests named in the step, then tick the box. After two failed fixes I stop and look for the cause again. If a step needs a decision that is not written down, I stop and ask.
@@ -37,30 +37,39 @@ F1 is 4/5 = 0.800 for POS, 6/8 = 0.750 for NEG and 4/7 = 0.571 for UNM. The macr
 
 ## 2. Unit 1: reading the gold sets, and `check`
 
-- [ ] **1.1 Mapping and run configs** (R1, G7, G9, G10, G11)
+- [x] **1.1 Mapping and run configs** (R1, G7, G9, G10, G11)
   - Tests: a comment on every entry; ASCII only; an unknown key fails; the exact zones of ImaGenome equal `imagenome_regions` in `zones.yaml`; every number of D-T1B2-2 is in the config with its value; a real config refuses the test double; a report text column in the mapping is refused.
   - Code: `n1_gold_map.yaml`, `n1_validation.yaml`, `n1_validation_synthetic.yaml`, `load_map`. Undocumented column names stay empty.
-- [ ] **1.2 Ids** (R7, G5)
+- [x] **1.2 Ids** (R7, G5)
   - Tests: `p` and `s`, spaces, `.0`, a wrong length, letters, an id that already has a prefix; the error text holds no id.
   - Code: `repo_id`, using `normalise_subject`.
-- [ ] **1.3 Invented gold data** (used by all later steps)
+- [x] **1.3 Invented gold data** (used by all later steps)
   - Tests: the tables pass the C02 and C05 contracts; every gold patient is in test with the flag; the gold labels equal the parts the generator chose; some patients have several studies; the sentences file has second studies; the same seed gives the same files.
   - Code: `tests/synthetic_n1_gold.py`, using `random_reports`. It also writes a copy of the real mapping with invented paths and column names, so the tests use the real value lists.
-- [ ] **1.4 Reading a gold file** (R2, R4, R5, G4)
+- [x] **1.4 Reading a gold file** (R2, R4, R5, G4)
   - Tests: a missing and an empty column name; an unknown state stops; an unknown section, finding and place is counted; the section from the sentences file; an entry that matches no sentence or two stops; `absent`; a study found only in the sentences file is not in the list; the text columns are never loaded.
   - Code: `read_gold`.
-- [ ] **1.5 Gold states at study level** (R3, R5, G6, and the rules for resolved findings, lung opacity and marked entries)
+- [x] **1.5 Gold states at study level** (R3, R5, G6, and the rules for resolved findings, lung opacity and marked entries)
   - Tests: every value; several entries in one study; a study with only unrelated entries; "resolved" alone, and with another positive entry; lung opacity alone, and with each finding of the list; no missing entry ever becomes NEG.
   - Code: `study_states`.
-- [ ] **1.6 Gold states at zone level** (R14)
+- [x] **1.6 Gold states at zone level** (R14)
   - Tests: the seven examples of the plan; UNC for an area together with NEG; an unknown place with each state; the heart; a zone that is not valid for the finding.
   - Code: `zone_states`.
-- [ ] **1.7 The script and `check`** (R6, R19, G1 to G5, G7, G9)
+- [x] **1.7 The script and `check`** (R6, R19, G1 to G5, G7, G9)
   - Tests: without `include_test` or without the variable no gold file is opened; a gold patient outside test, or without the flag, stops the run and only the count is shown; N1 and report files are never touched in `check`; the counts equal the invented data; column names go to the local file, not to the screen; every output is searched for invented text and ids; a changed code file without its note stops, and with a note it continues; a changed rule stops; the tracked registry stays unchanged.
   - Code: first part of `scripts/t1b2_n1_validation.py`; the lines in `.gitignore`.
-- [ ] **1.8 Close Unit 1**
+- [x] **1.8 Close Unit 1**
   - Run the new tests with the fixed seeds and with new ones, then the full suite in parallel parts, and ruff. Change one mapping entry in a temporary copy and show that a test fails. **Stop.**
-- [ ] **1.9 KVS [LOCAL PC]:** review `n1_gold_map.yaml` and the output of `check` on invented data, then approve Unit 2.
+- [x] **1.9 KVS [LOCAL PC]:** review `n1_gold_map.yaml` and the output of `check` on invented data, then approve Unit 2.
+
+## 2a. Fixes from KVS's review of Unit 1 (25 Dec 2026)
+
+- [x] **F1** Zone level leaves out the cases that are set aside (resolved, lung opacity), as in the execution plan, section 3.
+- [x] **F2** In mark columns, "0", "false" and "no" mean not marked. Nowhere else: "no" is a state in ImaGenome.
+- [x] **F3** `n1_gold_map.yaml`: "bibasal" wherever "bibasilar" is.
+- [x] **F4** `check` also writes to the local file how often each other-finding name occurs at each place.
+- [ ] **F5** (in Unit 2) `n1_validation.py` and `scripts/t1b1_labels.py` count as code, and the split hash is fixed within a round.
+- [ ] **F6** (in Unit 2) The guide says: before `score`, KVS reviews every unknown section and finding name, because those entries read as UNM and count against N1.
 
 ## 3. Unit 2: scoring, and `score`
 
