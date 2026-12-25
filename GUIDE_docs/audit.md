@@ -1087,3 +1087,93 @@ Do not push or open a pull request until my reviewer has tested the new files.
 **Test results:** full suite in 14 groups, two at a time: 1153 passed, 0 failed, 0 errors, 0 skipped. All 1028 tests of the Unit 1 run are still there. Ruff clean. No older test was changed; the sentence pool of the F8 tests was extended, as asked.
 **Synthetic run and measurement:** same distribution table as before the fixes. 2,026 invented studies: 48 reports per second on the first read, 153 when read again; highest private memory 793 MB.
 **Decision:** KVS approved Unit 2 on the condition that all is green, which it is, and authorised this commit with the synthetic outputs, their registry rows and the `DECISIONS.md` addition. Not pushed. KVS also approved Finish steps 3.1 to 3.3, to stay uncommitted.
+
+## Stage 7 (Finish, steps 3.1 to 3.3), 2026-12-25T09:10:39Z
+
+**user said:** no new message. This is part THEN, items 3 to 5, of the message quoted in the entry "Stage 6 (Code and test run, second review: G1 to G7)".
+
+**Done:** Unit 2 and the fixes committed as f8864d2 on `t1-b1-n1` after an empty key check. Not pushed, no pull request. Then written and left uncommitted: `docs/t1b1_kaggle_checks.md`, `docs/t1b1_notes_for_saad.md`, the T1.B1 section of `KNOWN_ISSUES.md`, and the status line in section 12 of `CLAUDE.md`.
+**Checks:** the Python cells of the Kaggle guide that need only our own code were run on the local PC with an invented checkpoint and stand-ins; one label changed on purpose was found by the comparison. The cells for the real weights, the GPU and CheXbert's own program have not been run.
+**Found and not changed:** "opacity at the right base likely representing atelectasis" gives the place to the atelectasis only. It was wrong in all three versions and is in `KNOWN_ISSUES.md`.
+**Decision:** none yet. Waiting for the reviewer's test of the new files, then KVS's answers and approval to commit the Finish documents.
+
+## Stage 7 (Finish, third review: H1 to H3), 2026-12-25T10:12:25Z
+
+**user said:**
+
+````text
+My reviewer tested commit f8864d2. G1 to G5 and G7 pass. G6 needs a correction (H1). Your two open points are approved as H2 and H3. This is the last round of wording rules in T1.B1: list anything else you find in KNOWN_ISSUES.md for T1.B2, and do not fix it. Write failing tests first.
+
+H1. The verb form of G6 is too wide (TO VALIDATE)
+    With a verb between the finding and the comparison, the location limits the finding, as before G6. Two exceptions keep all valid zones: pulmonary_oedema, and a finding with "diffuse", "widespread" or "multifocal" in front of it (put these words in zones.yaml).
+    G6 never applies to pneumothorax or nodule_mass, with or without a verb.
+    Expected, all POS:
+    - "Opacity is worse in the left lower lobe." LLZ only
+    - "Consolidation is worse in the right lower lobe." RLZ only
+    - "Consolidation has become more dense at the left base." LLZ only
+    - "The opacities are more confluent in the right lower lobe." RLZ only
+    - "Atelectasis is less severe at the left base." LLZ only
+    - "Pleural effusion is larger on the right." RLZ, RCP
+    - "Pneumothorax is smaller at the right apex." RUZ only
+    - "Pneumothorax, larger at the right apex." RUZ only
+    - "The nodule is larger in the left upper lobe." LUZ only
+    Must not change:
+    - "Edema is worse on the right." all six zones
+    - "Diffuse opacities are worse at the bases." all six zones
+    - "Multifocal opacities are most severe in the left lower lobe." all six zones, LLZ with zone_inferred=False
+    - "Bilateral effusions are larger on the right." both sides
+    - all six sentences of G6
+
+H2. A finding keeps the location that directly follows it
+    In "finding 1 + at/in/of/on/over + location + linking words + finding 2", the location belongs to finding 1. Finding 2 shares only the side, as already approved.
+    Do NOT solve this only by adding words to phrase_breakers. My reviewer tried that, and it breaks the sentences under "Must not change" and the "Effusion on the right, left base ..." sentence.
+    Expected:
+    - "Opacity at the right base likely representing atelectasis." opacity POS RLZ; atelectasis UNC, right side
+    - "Hazy opacification of the right hemithorax suggesting layering effusion." opacity POS RUZ, RMZ, RLZ; effusion UNC RLZ, RCP
+    - "Effusion on the right, left base likely atelectasis." effusion POS RLZ, RCP; atelectasis UNC LLZ
+    Must not change:
+    - "Opacity in the left lung, right base probably atelectasis." opacity POS LUZ, LMZ, LLZ; atelectasis UNC RLZ
+    - "Small left effusion and right lower lobe likely atelectasis." effusion POS LLZ, LCP; atelectasis UNC RLZ
+    - "Right effusion with left basilar probable atelectasis." effusion POS RLZ, RCP; atelectasis UNC LLZ
+    - "Opacity at the left base and right lower lobe atelectasis." opacity POS LLZ; atelectasis POS RLZ
+    - "Bibasilar opacities likely reflecting atelectasis." opacity POS RLZ, LLZ; atelectasis UNC RLZ, LLZ
+    Grid test, finding 1 must have exactly its own zones:
+    - links: likely representing, representing, likely reflecting, reflecting, likely represents, represents, suggesting, suggestive of, compatible with, consistent with, probably, likely, most likely, likely due to, due to, may be, could be, favoring, probable, possibly, presumably, potentially, indicating, with, and
+    - locations: at the right base; in the left upper lobe; of the right hemithorax; in the right mid lung; in the right mid and lower lung
+    - pairs: opacity + atelectasis, consolidation + atelectasis, opacity + consolidation
+
+H3. "Evaluation of" and "to evaluate" a known finding is POS (TO VALIDATE)
+    It is known if "the", "this" or "known" stands in front of it, and there is no word of doubt and no "for".
+    - "CT is recommended for evaluation of the left upper lobe nodule." POS LUZ
+    - "CT to evaluate the left upper lobe nodule." POS LUZ
+    - "CT for evaluation of the pulmonary nodules." POS, all six zones
+    - Still UNC: "CT for evaluation of pneumothorax.", "CT for evaluation of possible nodule.", "Recommend evaluation of the lungs for nodule.", "CT to evaluate for left upper lobe nodule."
+    You may change the one older test that expects UNC. Show me its old and new lines. Change no other older test, except a test of the G6 verb form that contradicts H1. Show me those too.
+
+ANSWERS
+- All other new choices in your report are approved.
+- Yes, commit the Finish documents on this branch, without pushing.
+
+THEN
+1. Compare f8864d2 with the new version on the whole sentence pool. Show me every difference that H1, H2 or H3 did not ask for.
+2. Run the new tests, the 100 reports, the full suite and ruff. If anything fails, stop.
+3. Repeat the synthetic run. Run the key check. Commit the code, tests and synthetic outputs: "fix(t1b1): comparison, linked finding and evaluation rules".
+4. Update the Finish documents. Add to KNOWN_ISSUES.md for T1.B2:
+   - a second finding that explains the first ("opacity at the right base likely representing atelectasis") gets the whole side with zone_inferred=True, not the exact zone
+   - H1 and H3 are TO VALIDATE
+   Commit them: "docs(t1b1): Kaggle checks, notes for Saad, known issues".
+5. Stop with the A-E layout, manual and agent steps separate, each manual step marked [LOCAL PC], [KAGGLE] or [APPROVED MACHINE]. Include:
+   - results for H1 to H3, with the H2 grid as "wrong of total" for both versions
+   - the test, ruff and suite output, and both commit hashes
+   - the exact PowerShell commands for the push, and a pull request title and description for Saad. Do not run them.
+From now on, give every file you mention or ask for as a path from the repository root, for example src/cxr/shared/reports_n1.py. For files KVS must upload, add a table with path and reason.
+Do not push or open a pull request.
+````
+
+**Done:** Message received 2026-12-25T09:41:54.469Z. Tests for H1 to H3 written first and seen to fail. Then the changes in `src/cxr/shared/reports_n1.py` and `configs/shared/zones.yaml`. H1 to H3 are R46 to R48 in `requirements.md`. Committed as 07e578e on `t1-b1-n1` after an empty key check, with the tests and one registry row. Not pushed, no pull request.
+**Comparison with f8864d2:** the 2,066 sentences of the pool differ in one, which H3 asked for. H2 grid of 375 sentences: finding 1 wrong in 240 before, 0 now. A second set for "Effusion on the right, left base ..." with 23 linking words: 18 wrong before, 0 now. All 21 comparison words of the config with 7 findings (1,029 sentences, not in the tests): 546 wrong before, 0 now.
+**Found and corrected on the way:** three side effects of my own first versions: "to evaluate the lungs and nodule" became POS; "effusion on the right, left base representing atelectasis" lost its side; a list "right upper, right middle and left lower lobes" was cut in two. Each has a test now.
+**Test results:** full suite in 14 groups, two at a time: 1202 passed, 0 failed, 0 errors, 0 skipped. All 1028 tests of the Unit 1 run are still there. Ruff clean. One older test was changed, as allowed in H3: `tests/unit/test_reports_n1.py`, line 305, UNC to POS. No test of the G6 verb form contradicted H1.
+**Synthetic run:** repeated. All 3,698 rows of C06 and the distribution table are the same as before; the invented reports do not contain the changed wordings.
+**Found and not changed:** the remaining wording limits are in `KNOWN_ISSUES.md` for T1.B2.
+**Decision:** KVS approved the other new choices of the last report and the commit of the Finish documents on this branch, without pushing. The push and the pull request are left to KVS.

@@ -96,13 +96,14 @@ In `scripts/t1b1_labels.py`: `main(config)`, as in `scripts/t2a1_acquisition.py`
 - [x] **2.13 Second review: fixes G1 to G7** (R39 to R45; asked for by KVS before 2.12)
   - Tests first: `tests/unit/test_reports_n1_review2.py`, more cases in `test_reports_n1_chexbert.py` and `test_t1b1_labels.py`, and the new sentences in the pool of the F8 tests.
   - Code: `reports_n1.py`, `zones.yaml`, `n1.yaml`, `t1b1_labels.py`. Then the synthetic run, the measurement and the full suite again.
-- [ ] **2.12 KVS [LOCAL PC]:** open the synthetic C06 and the distribution table, then approve Finish.
+- [x] **2.12 KVS [LOCAL PC]:** open the synthetic C06 and the distribution table, then approve Finish. (Finish was approved on 2026-12-25. Whether KVS opened the files is not recorded.)
 
 ## 4. Finish (after KVS approves Unit 2)
 
-- [ ] **3.1 AGENT [LOCAL PC]:** write `docs/t1b1_kaggle_checks.md`: the CheXbert check, the conversion with both SHA-256 values, and the optional merge test with about 8 million invented rows (R21, R27).
-- [ ] **3.2 AGENT [LOCAL PC]:** add the approved entries to `DECISIONS.md` and `KNOWN_ISSUES.md`, update the status line in `CLAUDE.md`, and write the notes for Saad.
-- [ ] **3.3 AGENT [LOCAL PC]:** list every file to be committed (R30). **Stop.** Commit only after KVS's yes.
+- [x] **3.1 AGENT [LOCAL PC]:** write `docs/t1b1_kaggle_checks.md`: the CheXbert check, the conversion with both SHA-256 values, and the optional merge test with about 8 million invented rows (R21, R27).
+- [x] **3.2 AGENT [LOCAL PC]:** add the approved entries to `DECISIONS.md` and `KNOWN_ISSUES.md`, update the status line in `CLAUDE.md`, and write the notes for Saad.
+- [x] **3.3 AGENT [LOCAL PC]:** list every file to be committed (R30). **Stop.** Commit only after KVS's yes.
+- [x] **3.3a Third review: fixes H1 to H3** (R46 to R48; asked for by KVS before the push). Tests first: `tests/unit/test_reports_n1_review3.py`. Then comparison, full suite and synthetic run.
 - [ ] **3.4 KVS [LOCAL PC]:** push the branch and open the pull request.
 - [ ] **3.5 KVS [KAGGLE]:** CheXbert check, on invented text only, if the licence allows the upload (R21).
 - [ ] **3.6 KVS [KAGGLE]:** optional merge test (R27).
