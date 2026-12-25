@@ -104,9 +104,10 @@ In `scripts/t1b1_labels.py`: `main(config)`, as in `scripts/t2a1_acquisition.py`
 - [x] **3.2 AGENT [LOCAL PC]:** add the approved entries to `DECISIONS.md` and `KNOWN_ISSUES.md`, update the status line in `CLAUDE.md`, and write the notes for Saad.
 - [x] **3.3 AGENT [LOCAL PC]:** list every file to be committed (R30). **Stop.** Commit only after KVS's yes.
 - [x] **3.3a Third review: fixes H1 to H3** (R46 to R48; asked for by KVS before the push). Tests first: `tests/unit/test_reports_n1_review3.py`. Then comparison, full suite and synthetic run.
+- [x] **3.3b Generated reports with new variations** (R50): generator in `tests/synthetic_n1.py`, tests in `tests/unit/test_reports_n1_generated.py`. No change to `src/`, `scripts/` or `configs/`.
 - [ ] **3.4 KVS [LOCAL PC]:** push the branch and open the pull request.
-- [ ] **3.5 KVS [KAGGLE]:** CheXbert check, on invented text only, if the licence allows the upload (R21).
-- [ ] **3.6 KVS [KAGGLE]:** optional merge test (R27).
+- [ ] **3.5 KVS [APPROVED MACHINE]: PENDING.** CheXbert check, on invented text only (R49). Not on Kaggle or Colab without Stanford's written permission.
+- [x] **3.6 Merge test** (R27). Done by KVS's reviewer on Linux: 8,008,320 invented rows, 120 seconds, at most 2.8 GB.
 - [ ] **3.7 KVS [APPROVED MACHINE]:** pilot, then read the listed reports by hand (R28).
 - [ ] **3.8 KVS [APPROVED MACHINE]:** full run with `pilot_studies: 0`. Real outputs stay out of git (R30).
 

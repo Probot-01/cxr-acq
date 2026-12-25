@@ -61,6 +61,8 @@ Read a chest X-ray report and write, for each finding and zone, one of four stat
 | R46 (H1, TV) | Corrects R44: with a verb between the finding and the comparison, the place limits the finding ("Opacity is worse in the left lower lobe" is LLZ). Exceptions that keep all valid zones: `pulmonary_oedema`, and a finding with "diffuse", "widespread" or "multifocal" in front of it. The comparison rule never applies to `pneumothorax` or `nodule_mass`. | The 13 sentences of H1 and the six of G6 |
 | R47 (H2) | In "finding 1 + at/in/of/on/over + place + linking words + finding 2", the place belongs to finding 1, and finding 2 shares only the side. A comma with a new side in front of finding 2 starts a new statement. | The eight sentences of H2; the grid of 375 sentences; 23 comma sentences |
 | R48 (H3, TV) | Adds to R40: "evaluation of" and "evaluate" are about a known finding if "the", "this" or "known" stands in front of the finding, without a word of doubt and without "for". | The seven sentences of H3 |
+| R49 | Changes R21: the CheXbert check does not run on Kaggle or Colab without Stanford's written permission (licence, clause 5). It is PENDING. | The note at the top of `docs/t1b1_kaggle_checks.md` |
+| R50 | Random invented reports and two-statement sentences with labels that come from the generator. Three fixed seeds, more through `N1_TEST_SEEDS`. | `tests/unit/test_reports_n1_generated.py`, under 60 seconds; it fails without the word "infiltrate" |
 
 **Outputs**
 

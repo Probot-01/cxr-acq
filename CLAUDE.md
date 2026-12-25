@@ -63,6 +63,8 @@ Treat its example as an example, not as project requirements.
 
 - Run relevant tests yourself.
 - Start with targeted tests and small samples.
+- Do not test only with the same samples: add new variations in
+  every round, with recorded seeds.
 - Never claim success without actual execution.
 - Quote real command output.
 - Preserve relevant error messages.

@@ -8,6 +8,12 @@ Set `settings.reader: n1` in `configs/paper2/n2.yaml` once T1.B1 is merged. Your
 
 N2 asks for one clause at a time. With CheXbert this gains nothing from batches and may be slow.
 
+## Pending: CheXbert
+
+- **The check has not run.** Clause 5 of CheXbert's licence forbids moving the software to another location without Stanford's written permission, so it cannot run on Kaggle or Colab. It may run later on the approved machine, or on Kaggle after written permission. Until then the `chexbert` backend is NOT VERIFIED. Steps: `docs/t1b1_kaggle_checks.md`.
+- **We have to decide together before the real run:** wait for this check, or use `patterns`, the fallback named in main3.pdf. The script never switches by itself.
+- **Question for the mentor:** clause 6 says that programs based on CheXbert belong to Stanford. Does this concern our own loader, which was written from the public description?
+
 ## Please decide or confirm
 
 1. **D-T1B1-1, addition:** a clause without its own finding word gets the word of the clause before it, in memory only: "none on the left" becomes "no effusion on the left".

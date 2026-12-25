@@ -1177,3 +1177,52 @@ Do not push or open a pull request.
 **Synthetic run:** repeated. All 3,698 rows of C06 and the distribution table are the same as before; the invented reports do not contain the changed wordings.
 **Found and not changed:** the remaining wording limits are in `KNOWN_ISSUES.md` for T1.B2.
 **Decision:** KVS approved the other new choices of the last report and the commit of the Finish documents on this branch, without pushing. The push and the pull request are left to KVS.
+
+## Stage 7 (Finish, CheXbert check pending and generated tests), 2026-12-25T11:20:41Z
+
+**user said:**
+
+````text
+My reviewer retested commit 4739825 with new inputs. The reader passes, and your three effects are accepted. Do not change src/, scripts/ or configs/ in this step. Do the three parts below, commit, and stop.
+
+PART 1. CheXbert check: PENDING, not on Kaggle
+Clause 5 of CheXbert's LICENSE.pdf forbids transferring the software to another location without Stanford's written permission. So neither the weights nor CheXbert's program go to Kaggle or Colab.
+- docs/t1b1_kaggle_checks.md: put "PENDING, do not run on Kaggle or Colab" at the top, with the reason. Say that the check may run later on the approved machine, with invented text only and the weights downloaded there directly from Stanford, or on Kaggle after written permission. Adapt the CheXbert steps to that. Remove the steps that upload the weights or clone CheXbert on Kaggle.
+- Merge test: mark it done. My reviewer merged 8,008,320 invented rows with the script's own merge(): 120 seconds, at most 2.8 GB, on Linux. Remove it from the open steps.
+- KNOWN_ISSUES.md, section T1.B1: add a list "Pending":
+  1. CheXbert check, with the reason and the two ways above. The backend stays NOT VERIFIED.
+  2. Before the real run, KVS and Saad decide: wait for the check, or use `patterns`, the fallback named in main3.pdf. Never switch silently.
+  3. Clause 6 says that programs based on CheXbert belong to Stanford. Ask the mentor whether this concerns our own loader, which was written from the public description.
+  Update the older lines about the licence and the merge memory.
+- KNOWN_ISSUES.md, known limits for T1.B2, add:
+  - "Suspect early left lower lobe consolidation." is POS, should be UNC
+  - "No pneumothorax status post right thoracentesis." is NEG on the right only, should be NEG on both sides. "No pneumothorax following left lung biopsy." has the same problem.
+- docs/t1b1_notes_for_saad.md: add the pending check, the decision in point 2 and the question in point 3.
+
+PART 2. Tests with new variations
+Fixed sentences alone are not enough. Add a seeded generator to tests/synthetic_n1.py and tests in tests/unit/test_reports_n1_generated.py. The expected labels must come from the parts the generator chose, never from the reader.
+- Random reports: 0 to 3 present or uncertain findings, a negated list, a heart sentence, device and bone sentences, several layouts (FINDINGS only, FINDINGS and IMPRESSION, numbered IMPRESSION, Windows line ends, capitals). The INDICATION names findings that must never count.
+- Sentences with two statements, at least 10 patterns ("A at x and B at y", "no B, but A", "A has resolved, but B persists", "A has increased, while B has decreased").
+- Swapping left and right must swap the zones. Leave out words that exist on one side only, such as lingula.
+- Sentence order, repetition, capitals and line wraps must not change a state.
+- Use three fixed seeds, so that the suite always gives the same result. The environment variable N1_TEST_SEEDS adds other seeds. A failure prints the seed and the invented sentence.
+- Keep it under 60 seconds on this PC.
+- Prove that it finds errors: with "infiltrate" removed from a temporary copy of the word list, it must fail.
+Then run it once with five seeds you have not used before, and report the seeds. If it finds a wrong label, do not fix the reader: add the sentence to KNOWN_ISSUES.md. If an unmentioned finding becomes NEG, or a present finding becomes NEG, stop and tell me.
+CLAUDE.md: add one line to the testing rules: "Do not test only with the same samples: add new variations in every round, with recorded seeds." Mention it in the pull request text, because Saad follows the same file.
+
+PART 3. Check, commit, stop
+1. Run the full suite and ruff. Run the key check.
+2. Commit twice: "test(t1b1): generated reports with new variations" and "docs(t1b1): CheXbert check pending, merge test done".
+3. Show that `git diff 4739825 --stat -- src scripts configs` prints nothing.
+4. Stop with the A-E layout, manual and agent steps separate. Give every path from the repository root. Include the updated pull request title and text with the new test count, the pending CheXbert check, the decision for Saad and the new line in CLAUDE.md.
+Do not push or open a pull request.
+````
+
+**Done:** Message received 2026-12-25T10:53:53.887Z. Generator in `tests/synthetic_n1.py` and tests in `tests/unit/test_reports_n1_generated.py` (R50), committed as eef7001 on `t1-b1-n1` after an empty key check. Then the CheXbert check marked PENDING (R49), the merge test marked done, the known issues, the notes for Saad and the new testing rule in `CLAUDE.md`. No change to `src/`, `scripts/` or `configs/`. Not pushed, no pull request.
+**Seeds:** fixed 2101, 2102, 2103. Run once with five new random seeds: 323401, 655383, 759609, 883163, 905336. 114 tests passed, no wrong label. Seed 1 was used while writing the generator, also without a wrong label.
+**Proof that the tests can fail:** without "infiltrate" in a temporary copy of the word list, the report test and the sentence test both fail. This is a test of its own.
+**Test results:** first full run: 1245 passed, 1 failed (`tests/integration/test_t0b1_end_to_end.py::test_t0b1_taix_only_refresh_leaves_nih_and_zones_untouched`; matplotlib could not read a Tk file of the Python installation). The file exists and the test then passed three times in a row. Second full run, nothing changed in between: 1246 passed, 0 failed, 0 errors, 0 skipped. Ruff clean.
+**Not checked by the agent:** the text of CheXbert's licence, the merge measurement of the reviewer, and the fallback named in main3.pdf. They are recorded as KVS gave them.
+**Open for KVS:** Q6 allows the conversion of an old-format checkpoint only on Kaggle. On the approved machine, loading such a file could run code next to the real reports. The guide stops there.
+**Decision:** KVS asked for these two commits. The push and the pull request are left to KVS.

@@ -111,11 +111,20 @@ No real data has been run. Open method questions are listed for the point where 
 
 ## T1.B1 (report reader N1, C06)
 Built and tested on invented reports only. Every word list and rule marked TO VALIDATE is measured in T1.B2.
-- The `chexbert` backend is NOT VERIFIED: the real weights have not been loaded. Steps: `docs/t1b1_kaggle_checks.md`.
-  CheXbert's licence (`LICENSE.pdf` in its repository) still has to be read.
+- Pending:
+  1. **CheXbert check.** Clause 5 of CheXbert's `LICENSE.pdf` forbids moving the software to another location without
+     Stanford's written permission, so the weights and the program do not go to Kaggle or Colab. The check may run later on
+     the approved machine, with invented text only and everything downloaded there directly from Stanford, or on Kaggle
+     after written permission. Until then the `chexbert` backend stays NOT VERIFIED. Steps: `docs/t1b1_kaggle_checks.md`.
+     Open for KVS: if the weights are in an old format, loading them can run code hidden in the file. Q6 allowed that only
+     on Kaggle, away from the real reports. The guide stops there until KVS decides again.
+  2. **Backend of the real run.** Before it, KVS and Saad decide: wait for the CheXbert check, or use `patterns`, the
+     fallback named in main3.pdf. Never switch silently.
+  3. **Question for the mentor.** Clause 6 of the licence says that programs based on CheXbert belong to Stanford. Does this
+     concern our own loader, which was written from the public description?
 - C06 has no test patients until G-P4 (D-T1B1-2). How T1.B2 gets gold patients is open.
-- The merge step holds the whole table in memory: about 3.5 GB for 8 million rows, 4.1 GB with test patients (estimated
-  from 0.7 million invented rows).
+- The merge step holds the whole table in memory. Measured by KVS's reviewer on Linux: 8,008,320 invented rows in 120
+  seconds with at most 2.8 GB. With test patients (about 9.8 million rows) expect about a quarter more.
 - Known limits of the `patterns` backend:
   - "Small on the right. None on the left.": a separate sentence without a finding word is not linked to the one before.
   - "Small effusion on the right, none on the left or in the lingula" loses the left side.
@@ -137,6 +146,9 @@ Built and tested on invented reports only. Every word list and rule marked TO VA
     UNC ("CT to evaluate left upper lobe nodule").
   - "Evaluation of the lungs shows consolidation", "... shows no consolidation" and "evaluation of the bases is limited due to
     effusion" are UNC, because "evaluation of" counts as a question. They should be POS, NEG and POS.
+  - "Suspect early left lower lobe consolidation." is POS, should be UNC.
+  - "No pneumothorax status post right thoracentesis." is NEG on the right only, should be NEG on both sides. "No
+    pneumothorax following left lung biopsy." has the same problem.
 - Airspace disease counts as consolidation, as in `n2.yaml`. CheXpert's phrase list puts it under lung opacity, so
   `patterns` and CheXbert may disagree.
 - On resume, a shard with reports that never existed is read again every time (G4). This only costs time.
