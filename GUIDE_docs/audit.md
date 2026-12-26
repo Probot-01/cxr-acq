@@ -1692,3 +1692,23 @@ Add VinDr-CXR to item 1, noting that it is only needed later for the external te
 
 **Done:** Message received 2026-12-26T11:19:31.860Z. Added VinDr-CXR to item 1 of the new section in `KNOWN_ISSUES.md`. Nothing else in the section changed. Next: key check, then the commit, not pushed.
 **Decision:** Section approved with this addition. Commit on `docs-pending-work` approved, no push.
+
+## Documentation: GUIDE state corrected, 2026-12-26T11:21:39Z
+
+**user said:**
+
+````text
+Correct GUIDE_docs/GUIDE_state.md now, on docs-pending-work. You don't need my approval for this change. Change only that file, plus the audit entry the workflow requires.
+
+Update it to match the repository:
+- T1.B2 code is merged into main through pull request 5 (7f5d3ab). Nothing about it is waiting to be pushed.
+- T1.B2 is not complete: no real score and no decision on F. The real run is deferred until there is licensed data and an approved machine (planned: the college GPU machine). Point to the "Deferred work" section in KNOWN_ISSUES.md.
+- Local main no longer diverges from origin/main; check this with git before writing it.
+- Active task: none. Next: T2.B1, not started.
+- Keep the T1.B2 decisions and the "Previous tasks" history, and move T1.B2 under "Previous tasks" as code merged, real run deferred.
+
+Do not write that Saad reviewed or approved anything unless the repository shows it. Then commit. Do not push.
+````
+
+**Done:** Message received 2026-12-26T11:21:07.859Z. Before it, the deferred work section was committed as d8c92e6. Checked with git: `main` and `origin/main` are both 7f5d3ab, with no commits of their own, and every commit of `t1-b2-n1-val` is in `origin/main`. GitHub shows pull request 5 as merged, without a review. Rewrote `GUIDE_state.md`: no active task, next T2.B1 (not started), T1.B2 under "Previous tasks" with its decisions. No code changed, no tests were run. Next: key check, then the commit, not pushed.
+**Decision:** Change and commit on `docs-pending-work` approved by KVS in advance, no push.
