@@ -1,0 +1,33 @@
+# T1.B2 validation of N1: REAL run (approved machine only). ASCII only. Rules: DECISIONS.md, D-T1B2-1 and D-T1B2-2.
+# It opens gold patients of the test split, so it also needs CXR_UNLOCK_TEST. Only KVS sets that, for this run only.
+run_type: real                                         # refuses invented ids and the test double
+mode: check                                            # check = counts of the gold side only | score = one run per round
+round: 1                                               # a new round needs a new decision entry
+round_entry: null                                      # rounds above 1: the id of that entry, for example D-T1B2-3
+code_fix_commit: null                                  # after a bug fix before the first score: its commit, also in DECISIONS.md
+rules_signed: false                                    # D-T1B2-2 is approved; KVS sets true on the approved machine; score needs it
+include_test: false                                    # KVS sets true for the real run (D-T1B2-1)
+seed: 0                                                # for the resamples of patients
+paper: shared
+experiment: T1.B2
+studies: data/processed/manifest/studies.parquet       # C02, from T1.A1
+split: data/processed/split/split.parquet              # C05, from T1.A2
+report_root: data/raw/mimic-cxr-reports                # as in n1.yaml
+gold_map: configs/shared/n1_gold_map.yaml              # the only file that may change after a check
+work_dir: data/interim/t1b2                            # local files and run records; never committed
+out_table: reports/tables/n1_validation.csv            # in .gitignore until KVS approves a commit
+out_info: reports/tables/n1_validation_info.json       # in .gitignore until KVS approves a commit
+rules:                                                 # D-T1B2-2: changing one needs a new entry and a new round
+  bar: 0.80                                            # macro-F1 on POS, NEG and UNM for each finding; TO VALIDATE
+  gate: 0.70                                           # overall macro-F1 for G-P1
+  min_gold: 30                                         # studies for each of POS, NEG and UNM; TO VALIDATE
+  n_boot: 2000                                         # resamples of patients (main2.pdf, section 5.5)
+  ci: 0.95                                             # level of the intervals
+  list_size: 50                                        # disagreements for KVS to read
+  list_per_set: 25                                     # of these from each gold set
+  imagenome_unc_is_pos: true                           # Q3: ImaGenome counts probable findings as present
+  opacity_with: [consolidation, atelectasis, pulmonary_oedema]   # Q5: ImaGenome only; TO VALIDATE
+settings:                                              # N1, as in n1.yaml
+  backend: patterns                                    # chexbert only after its check on the approved machine
+  zones_file: configs/shared/zones.yaml
+  cache_size: 50000

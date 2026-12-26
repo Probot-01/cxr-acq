@@ -122,7 +122,7 @@ Built and tested on invented reports only. Every word list and rule marked TO VA
      fallback named in main3.pdf. Never switch silently.
   3. **Question for the mentor.** Clause 6 of the licence says that programs based on CheXbert belong to Stanford. Does this
      concern our own loader, which was written from the public description?
-- C06 has no test patients until G-P4 (D-T1B1-2). How T1.B2 gets gold patients is open.
+- C06 has no test patients until G-P4 (D-T1B1-2). T1.B2 reads the gold patients under D-T1B2-1.
 - The merge step holds the whole table in memory. Measured by KVS's reviewer on Linux: 8,008,320 invented rows in 120
   seconds with at most 2.8 GB. With test patients (about 9.8 million rows) expect about a quarter more.
 - Known limits of the `patterns` backend:
@@ -152,3 +152,34 @@ Built and tested on invented reports only. Every word list and rule marked TO VA
 - Airspace disease counts as consolidation, as in `n2.yaml`. CheXpert's phrase list puts it under lung opacity, so
   `patterns` and CheXbert may disagree.
 - On resume, a shard with reports that never existed is read again every time (G4). This only costs time.
+
+## T1.B2 (validation of N1, finding list)
+Recorded at the start of the task, 2026-12-25.
+- **Backend of the T1.B2 real run: decided** (KVS; Saad agrees, relayed by KVS, 2026-12-25). Use `patterns`, unless CheXbert
+  has passed its check on the approved machine first. Never switch silently; the results name the backend. The first
+  proposal was: `patterns` if CheXbert's file cannot be loaded safely, and back to CheXbert only if `patterns` is below
+  the bar. The backend of the real C06 run (T1.B1, point 2 above) is a separate decision.
+- `tests/integration/test_t0b1_end_to_end.py` failed once on Windows because Matplotlib opened a window. Setting
+  `MPLBACKEND=Agg` before the tests should avoid it. Fix later on a separate branch.
+- For Saad: `configs/reproduce/paper2.yaml` calls the scorer step T1.B2 (`t1b2_scorer`), but in main3.pdf the scorer is T2.B3
+  and T1.B2 is this validation.
+- **Status (2026-12-26):** `check` and `score` are built and tested on invented data only. No real run yet, so N1's real scores
+  and the finding list are NOT VERIFIED. The invented reports use wording that N1 reads correctly, so their scores say nothing
+  about real reports. The synthetic tables are not in `reports/tables/` (KVS): they contain planted errors.
+- **Before the real run** (`docs/t1b2_real_run.md`): the real C02 and C05 exist, the split hash is frozen, and the approved
+  machine is known. D-T1B2-2 is approved (KVS, with Saad's permission, relayed by KVS on 2026-12-26). `rules_signed` stays
+  false in the repository; KVS sets it on the approved machine.
+- `configs/shared/n1_gold_map.yaml` is NOT VERIFIED. The columns of the ImaGenome gold file are not documented, so the first real
+  `check` will stop and list them. If the file has another structure, the reading step needs a code change.
+- An unknown section or finding name reads as UNM, and an unknown phrase for "resolved" stays positive. Both count against N1.
+  KVS reviews all of them before `score`.
+- G-P1 can be reached on one gold set alone, if the other has no finding with enough gold (D-T1B2-2). The output names it.
+- Zone level: a positive entry for a whole side leaves its zones unscored, so few POS zones may remain.
+- The script notices changes in the rules, seed, backend, split hash, mapping and seven code files, including
+  `src/cxr/stats/resampling.py`, which draws the patients for the intervals. It does not notice changes in C02, the gold
+  files, the reports or other code, for example `src/cxr/shared/io.py`.
+- **Settled (2026-12-26):** the ImaGenome paper builds its report level from the last annotation of each place and finding.
+  D-T1B2-2 takes the strongest state on both sides, as main3.pdf T1.B1 does. Our numbers are therefore not directly comparable
+  with that paper's report level.
+- A finding with too little gold in both sets stays in F, marked "not validated". KVS confirms this after `check` and before
+  `score`; the script does not ask for it.

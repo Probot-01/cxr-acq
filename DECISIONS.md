@@ -70,3 +70,39 @@ Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in th
 - Check: every use is counted, for T1.B2.
 - Not yet seen by Saad: the same rule when the location comes last ("Atelectasis and effusion at the left base").
 Sign-off: KVS, Saad (approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+## D-T1B2-1 (2026-12-25) Gold patients' reports may be opened for the validation of N1
+- Plan: main3.pdf rule 5 says nothing touches test patients before G-P4, except to count them. Its card T1.B2 needs the gold patients before G-P1, and all of them are in the test split (held_out_benchmark=True). This settles the open point of D-T1B1-2.
+- **Approved scope:** gold patients' reports may be opened for the T1.B2 validation only, on the approved machine, with the access logged.
+- Reason: N1 can only be measured on reports that experts annotated.
+- How: the existing test lock stays as it is. The run needs include_test: true in the config and CXR_UNLOCK_TEST, which only KVS sets, for this run only.
+- Not opened: images, features, model scores, and reports of any other test patient.
+- Log: the access appears in runs/test_unlock_log.txt on the approved machine. Git ignores this file, so G-P4 and T4.B3 have to inspect it there.
+- Risk: ImaGenome gold is also a later test set of both papers. If N1 is changed after its result is seen, a new score on the same patients is too optimistic.
+- Additions, approved (2026-12-25):
+  1. The gold annotation files of the same patients are opened too, never their report text columns.
+  2. KVS reads the reports behind at most 50 disagreements.
+  3. "One run" means one run that produces scores. A run that stops before showing any score may be repeated, and every attempt is logged. A further run with scores needs a new entry here.
+  4. N1 is not tuned on what KVS reads there without a new decision entry.
+Sign-off: KVS; Saad and the mentor (scope and additions, approval relayed by KVS, 2026-12-25). To be confirmed in the G-P1 record.
+
+## D-T1B2-2 (2026-12-25) How N1 is scored and how the finding list is decided - APPROVED
+Fixed before anyone sees a real score. The real run produces scores only after KVS has set rules_signed: true on the approved machine.
+- **One label per study and finding:** the strongest state over its zones, POS > UNC > NEG > UNM. This follows main3.pdf T1.B1 (POS beats UNC beats NEG, UNM if there is no mention), not the ImaGenome paper, which uses the last annotation. The zone level is always reported beside it, split by zone_inferred. (A1; reason added 2026-12-26)
+- **Bar:** macro-F1 on POS, NEG and UNM of at least 0.80 (main2.pdf section 4.2, TO VALIDATE).
+- **Uncertain:** studies with gold UNC are left out of the bar and reported separately. A predicted UNC on a gold POS, NEG or UNM counts as wrong. (A2) Exception for ImaGenome, whose gold counts probable findings as present and has no uncertain state: there a predicted UNC counts as POS for the bar, and the strict score is shown beside it. (Q3)
+- **Two gold sets:** scored separately, never pooled. A finding must reach the bar in every gold set that has enough examples. (A3)
+- **Enough gold:** at least 30 studies for each of POS, NEG and UNM (TO VALIDATE). Otherwise the finding gets "not enough gold" in that gold set and no macro-F1. A finding with not enough gold in both sets stays in F, marked "not validated". KVS confirms this after check and before score. It never passes silently. (A4, Q2; changed 2026-12-26)
+- **Resolved findings in Lunguage:** the gold calls them positive, N1 calls them NEG. They are set aside: left out of the bar, counted, and the score without this rule is shown. This applies if the change column says resolved and the study has no other positive entry for the finding. (Q4)
+- **Marked entries in Lunguage** (past history, other source, limited assessment): they count for the bar like every other entry. A second score at study level is shown beside it and decides nothing. It leaves out the whole study and finding case if any of its entries is marked, not only the marked entry, because the case could otherwise turn into UNM although the report mentions the finding. (added 2026-12-26)
+- **Lung opacity in ImaGenome:** set aside in studies where the gold has it present together with consolidation, atelectasis or oedema (list TO VALIDATE), because the gold may add it to these findings. This rule can only lower the POS precision of lung_opacity on ImaGenome, because true positives are set aside and false positives stay. (Q5)
+- **Overall macro-F1 for G-P1 (at least 0.70):** per gold set, the mean over all findings with enough gold, not only those in the proposed F. The gate looks at the lower gold set. (Q1) If one gold set has no finding with enough gold, the other one decides alone. **So G-P1 can be reached on one gold set alone.** The output then names the set that is missing. (added 2026-12-26)
+- **Backend:** patterns, unless CheXbert has passed its check on the approved machine first. Never switched silently. (A5)
+- **Disagreements to read:** at most 50, 25 per gold set; POS against NEG first, then NEG against UNM, then the rest; within each by the number of wrong zones, then by ids. Order TO VALIDATE. (A6, Q6)
+- **Validity:** a result holds only for the backend, reports_n1.py and zones.yaml that were measured. Their hashes are stored with the result. It measures the text-only reader, not the MIMIC labels after T1.B1's ImaGenome override.
+- **Zone level:** a gold place is an exact zone, an area (a side or the whole chest; also an entry without a place) or unknown to the mapping. NEG for an area holds for all its zones. POS or UNC for an area, and any state at an unknown place, leave the zones unscored and counted, unless a clear entry gives the same or a stronger state. A zone with a POS or UNC area entry and a NEG area entry is never marked NEG. The split by zone_inferred shows precision only.
+- **Sections:** only gold entries from FINDINGS and IMPRESSION count. If the ImaGenome attributes file has no section, it comes from the gold sentences file by sentence id; that file never adds studies.
+- **Changes:** runs without scores (mode check) show only counts from the gold side and what the mapping misses. From the first run of a round that starts to read the gold sets, even if it stops there, only the mapping config may change in that round, followed by a new check. One exception: before the first score, a bug fix that changes no rule is allowed in the same round, with a dated note in this file naming the commit, followed by a new check. Each further fix needs its own commit and note. After a score the round is closed: every further run needs a new entry and a new round. Changing a rule of this entry, the seed or the backend always needs a new entry and a new round, also before the first score. (made exact 2026-12-26)
+- **Split:** the split hash is fixed within a round in the same way. Another split needs a new entry and a new round, also before the first score. (added 2026-12-26)
+- **What the script enforces:** it stops if one of these changed within a round: the numbers and lists under rules in the config, the seed, the backend with its CheXbert settings (device and batch size may change), or the split hash. It also stops if one of seven code files changed without a commit that this file names: reports_n1.py, zones.yaml, n1_gold.py, n1_validation.py, t1b2_n1_validation.py, t1b1_labels.py and resampling.py. A score needs a finished check with the same code and mapping. The script cannot judge whether a fix changes a rule, and it does not ask whether KVS confirmed the "not validated" findings. It does not notice a change in C02, the gold files, the reports or any other code file, so KVS keeps these the same. (added 2026-12-26)
+Sign-off: KVS (2026-12-25; additions 2026-12-26). Saad: permission given to KVS, relayed by KVS on 2026-12-26.

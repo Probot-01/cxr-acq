@@ -1,0 +1,34 @@
+# T1.B2 validation of N1: SYNTHETIC run (invented data only). ASCII only. The rules equal those of the real run.
+# The inputs are written by: python -m tests.synthetic_n1_gold data/interim/t1b2_synthetic
+# The invented gold patients are in the test split too, so the same lock applies. Tests use temporary folders.
+run_type: synthetic                                    # refuses data/processed/ and names without synthetic_
+mode: check
+round: 1
+round_entry: null
+code_fix_commit: null
+rules_signed: false
+include_test: true
+seed: 0
+paper: shared
+experiment: T1.B2
+studies: data/interim/t1b2_synthetic/C02_studies.parquet
+split: data/interim/t1b2_synthetic/C05_split.parquet
+report_root: data/interim/t1b2_synthetic/reports
+gold_map: data/interim/t1b2_synthetic/n1_gold_map.yaml
+work_dir: data/interim/t1b2_synthetic/work
+out_table: reports/tables/synthetic_n1_validation.csv
+out_info: reports/tables/synthetic_n1_validation_info.json
+rules:
+  bar: 0.80
+  gate: 0.70
+  min_gold: 30
+  n_boot: 2000
+  ci: 0.95
+  list_size: 50
+  list_per_set: 25
+  imagenome_unc_is_pos: true
+  opacity_with: [consolidation, atelectasis, pulmonary_oedema]
+settings:
+  backend: patterns
+  zones_file: configs/shared/zones.yaml
+  cache_size: 50000

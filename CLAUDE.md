@@ -142,7 +142,7 @@ When resuming:
 ## 12. N1 report labels (T1.B1, owner KVS)
 
 Status: reader and script are built and tested on invented reports
-(branch t1-b1-n1, not merged). No real run yet; CheXbert is NOT
+(branch t1-b1-n1, merged 2026-12-25). No real run yet; CheXbert is NOT
 VERIFIED. Open points: KNOWN_ISSUES.md, section T1.B1.
 
 - D-T1B1-1: labels are made per clause, not per whole sentence.
