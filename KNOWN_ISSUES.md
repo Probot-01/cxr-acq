@@ -14,6 +14,63 @@
   The file names and columns in that config follow the PhysioNet pages; the MS-CXR CSV columns are not
   documented there, so the config reads the COCO JSON image paths. Check them against the downloads.
 
+## Deferred work: KVS (Workstream B), logged 2026-12-26
+Checked against this repository and the task cards in main3.pdf. No approved machine is recorded yet. The plan is the college
+GPU machine (item 2). Task numbers in brackets are the cards.
+
+### A. Waiting for licensed data and the approved machine
+- [ ] **1. KVS's PhysioNet access (T0.B2):** MIMIC-CXR, MIMIC-CXR-JPG, Chest ImaGenome, Lunguage, MS-CXR, MS-CXR-T.
+  Also VinDr-CXR, which is only needed later, for the external test (T4.B3).
+  - Left: status not recorded (`docs/data_governance.md` says "requested on TBD"). Each dataset needs its own signed agreement.
+  - Waits for: KVS and PhysioNet. Saad: not needed.
+- [ ] **2. College machine recorded as approved (T0.A1, Saad's card).**
+  - Left: `docs/data_governance.md` is a draft. Machine, access, storage with encryption, and the date the mentor was informed
+    are all TBD. Saad and KVS both sign. Minimum hardware: `docs/setup.md`.
+  - Waits for: the details of the machine. Saad: needed.
+- [ ] **3. Real C02 and C05 (T1.A1, T1.A2, Saad's cards).**
+  - Left: the scripts are merged but have not run on real data. See the T1.A1 and T1.A2 points at the top of this file. The split
+    hash is "Not set yet" in `DECISIONS.md`.
+  - Waits for: licensed data and item 2. Saad: needed. Saad freezes the split hash, and both sign it (main3.pdf, end of P1).
+- [ ] **4. T1.B1: real run of N1, with the label distribution table.**
+  - Left: see "Pending" in section T1.B1 (CheXbert check, backend). Then the pilot and the full run. Test patients are left out
+    until G-P4 (D-T1B1-2), so C06 needs a second run then.
+  - Waits for: items 1 to 3. Saad: needed for the choice of the backend.
+- [ ] **5. T1.B2: `check`, mapping review, `score`, then the decision on the finding list F.**
+  - Left: every step of `docs/t1b2_real_run.md`. See section T1.B2. The task is not complete before the decision, and no model may
+    be trained before it.
+  - Waits for: items 1 to 3. Saad: needed, reviews the decision.
+
+### B. GPU work, set aside for the college GPU (Kaggle for open or invented data only)
+- [ ] **6. T0.B2: RAD-DINO speed check.**
+  - Left: `scripts/t0b2_gpu_check.py` is not written yet. Then run it on 64 dev-kit images and write `reports/compute_check.md`
+    (images per second, peak memory, projected time for 240,000 images).
+  - Waits for: the college GPU, no licensed data. Saad: not needed.
+- [ ] **7. T2.B2: real feature extraction (C08).**
+  - Left: all of it. For the licence check of RAD-DINO see section T4.A3.
+  - Waits for: items 1, 2, 9 and 11. Item 6 shows how long it takes. Saad: not needed.
+- [ ] **8. T2.B3: real training of the scorer S4 (C09).**
+  - Left: the code too (`src/cxr/shared/scorer.py` is not written yet), then training, calibration and the frozen version.
+  - Waits for: items 4 (its labels), 5 and 7. Saad: needed, reviews.
+
+### C. Parts of the next task that need licensed data
+- [ ] **9. T2.B1: zones for MIMIC images (C07), and the zone overlap table against Chest ImaGenome boxes.**
+  - Left: the real run, the overlay figure and `reports/tables/zone_iou.csv`. Open: the card uses gold and silver boxes, but the
+    gold patients are in the test split. D-T1B2-1 opens them for T1.B2 only, and not their images.
+  - Waits for: items 1 to 3 (C01 comes from the same run as C02) and 10. Saad: needed for the open point, and both check the
+    overlays.
+
+### D. Independent work, can be done now (not deferred)
+- [ ] **10. T2.B1 code on open and invented data (next task).**
+  - Left: reading the CheXmask file for MIMIC, resampling to image size, the run script, the overlay figure and the overlap table.
+    Done in T0.B1 and tested (`src/cxr/shared/zones.py`): RLE decoding, the zone rule and the zone boxes.
+  - Waits for: nothing. Saad: only for "Confirm with T2.B1" in section T2.A1 / T2.A2.
+- [ ] **11. T2.B2 code, tested on invented data.**
+  - Left: `src/cxr/shared/features.py`, a script that can resume, and the test that masks and images are transformed alike.
+  - Waits for: nothing. Saad: only to confirm the C08 shard layout, which section T4.A3 assumes.
+- [ ] **12. T3.B2: novelty search for Paper 1.**
+  - Left: all of it: at least 30 candidates, 5 read in full, `docs/novelty_p1.md`.
+  - Waits for: nothing, no data needed. Saad: needed, the card says "KVS with Saad".
+
 ## T4.A1 / T4.A2 (Paper 2 reference, conformal decision)
 - Raw LightGBM quantiles under-cover by 2-3 points on synthetic data at n = 5,000 with deeper trees
   (0.87-0.88 at 90%); shallow trees (num_leaves 3) stay within 2 points, so 3 is in the tuning grid.
