@@ -1642,3 +1642,73 @@ Yes, correct the T1.B1 status in section 12 of CLAUDE.md: that branch is merged.
 
 **Done:** Message received 2026-12-25T22:53:47.246Z. Before it, the changes of the entry above were committed as 9bcf2c5, not pushed. Checked that pull request 4 (27a1620) is in `origin/main`, then changed "not merged" to "merged 2026-12-25" in section 12. Nothing else in `CLAUDE.md` changed. No code changed, so no tests were run.
 **Decision:** Correction and commit on `t1-b2-n1-val` approved, no push.
+
+## Documentation: deferred work, 2026-12-26T11:05:48Z
+
+**user said:**
+
+````text
+Documentation-only task. Do not change code, configs, tests or contracts. No requirements or plan documents are needed.
+
+Before editing: check that `git status` is clean (if not, stop and tell me), update main, and create the branch docs-pending-work from it.
+
+Read KNOWN_ISSUES.md in full. Add one section near the top called "Deferred work: KVS (Workstream B), logged 2026-12-26", as a checklist. Where an item is already described further down, point to that section instead of repeating it. For each item give: what is left, what it waits for, and whether Saad is needed.
+
+A. Waiting for licensed data and the college GPU machine (the approved machine)
+1. KVS's PhysioNet access (T0.B2): MIMIC-CXR, MIMIC-CXR-JPG, Chest ImaGenome, Lunguage, MS-CXR, MS-CXR-T. Status: not recorded. Saad not needed.
+2. College machine recorded as approved in docs/data_governance.md. Saad and KVS both sign; mentor informed.
+3. Real C02 and C05 (T1.A1, T1.A2): the scripts are merged. The split hash is frozen by Saad.
+4. T1.B1: real run of N1 on all MIMIC reports, label distribution table. CheXbert check still pending.
+5. T1.B2: `check`, mapping review, `score` (docs/t1b2_real_run.md), then the decision on finding list F, reviewed by Saad. T1.B2 is not complete until then, and no model may be trained before it.
+
+B. GPU work, set aside for the college GPU (Kaggle for open or invented data only)
+6. T0.B2: RAD-DINO speed check and reports/compute_check.md.
+7. T2.B2: real feature extraction.
+8. T2.B3: real scorer training. Needs item 5 and T2.B2.
+
+C. Parts of the next task that need licensed data
+9. T2.B1: zones for MIMIC images, and the zone overlap table against Chest ImaGenome boxes.
+
+D. Independent work, can be done now (not deferred)
+10. T2.B1 code on open and invented data (next task).
+11. T2.B2 code, tested on invented data.
+12. T3.B2: novelty search. No data needed; the task card shares it with Saad.
+
+Check every item against the repository. If something is already done or is wrong, tell me instead of writing it. Do not guess dates or statuses. This repository is public: no names of people other than KVS and Saad, no ids, no data.
+
+Then show me the diff and wait. Commit only after I approve. Never push.
+````
+
+**Done:** Message received 2026-12-26T11:02:39.234Z. `git status` was clean. `main` fast-forwarded to `origin/main` (7f5d3ab, which holds T1.B2 through pull request 5), branch `docs-pending-work` created from it. Added the section "Deferred work: KVS (Workstream B)" to `KNOWN_ISSUES.md`, each item checked against the repository and main3.pdf; what did not match was reported to KVS. No code, config, test or contract changed. No tests were run.
+**Decision:** None yet. Awaiting KVS's approval of the diff before the commit. No push.
+
+## Documentation: deferred work approved, 2026-12-26T11:19:41Z
+
+**user said:**
+
+````text
+Add VinDr-CXR to item 1, noting that it is only needed later for the external test (T4.B3). Change nothing else. Then commit that section with the audit entry on docs-pending-work. Do not push.
+````
+
+**Done:** Message received 2026-12-26T11:19:31.860Z. Added VinDr-CXR to item 1 of the new section in `KNOWN_ISSUES.md`. Nothing else in the section changed. Next: key check, then the commit, not pushed.
+**Decision:** Section approved with this addition. Commit on `docs-pending-work` approved, no push.
+
+## Documentation: GUIDE state corrected, 2026-12-26T11:21:39Z
+
+**user said:**
+
+````text
+Correct GUIDE_docs/GUIDE_state.md now, on docs-pending-work. You don't need my approval for this change. Change only that file, plus the audit entry the workflow requires.
+
+Update it to match the repository:
+- T1.B2 code is merged into main through pull request 5 (7f5d3ab). Nothing about it is waiting to be pushed.
+- T1.B2 is not complete: no real score and no decision on F. The real run is deferred until there is licensed data and an approved machine (planned: the college GPU machine). Point to the "Deferred work" section in KNOWN_ISSUES.md.
+- Local main no longer diverges from origin/main; check this with git before writing it.
+- Active task: none. Next: T2.B1, not started.
+- Keep the T1.B2 decisions and the "Previous tasks" history, and move T1.B2 under "Previous tasks" as code merged, real run deferred.
+
+Do not write that Saad reviewed or approved anything unless the repository shows it. Then commit. Do not push.
+````
+
+**Done:** Message received 2026-12-26T11:21:07.859Z. Before it, the deferred work section was committed as d8c92e6. Checked with git: `main` and `origin/main` are both 7f5d3ab, with no commits of their own, and every commit of `t1-b2-n1-val` is in `origin/main`. GitHub shows pull request 5 as merged, without a review. Rewrote `GUIDE_state.md`: no active task, next T2.B1 (not started), T1.B2 under "Previous tasks" with its decisions. No code changed, no tests were run. Next: key check, then the commit, not pushed.
+**Decision:** Change and commit on `docs-pending-work` approved by KVS in advance, no push.
