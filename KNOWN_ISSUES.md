@@ -209,6 +209,10 @@ Built and tested on invented reports only. Every word list and rule marked TO VA
 - Airspace disease counts as consolidation, as in `n2.yaml`. CheXpert's phrase list puts it under lung opacity, so
   `patterns` and CheXbert may disagree.
 - On resume, a shard with reports that never existed is read again every time (G4). This only costs time.
+- [ ] **For KVS, before the first real run of T1.B1:** `scripts/t1b1_labels.py` calls `start_run` without `runs_dir`, so a real run
+  adds a row to `runs/registry.csv`, which git tracks in a public repository. Fix it on its own branch, for example with a
+  `runs_dir` in the config, as `scripts/t1b2_n1_validation.py` does. It is one of the seven code files that T1.B2 watches
+  (D-T1B2-2). (Noted 2026-12-27.)
 
 ## T1.B2 (validation of N1, finding list)
 Recorded at the start of the task, 2026-12-25.
@@ -242,7 +246,7 @@ Recorded at the start of the task, 2026-12-25.
   `score`; the script does not ask for it.
 
 ## T2.B1 (zones from CheXmask, C07)
-In progress since 2026-12-26 on branch `t2-b1-zones`. No code yet.
+In progress since 2026-12-26 on branch `t2-b1-zones`. Unit 1 (masks to C07) is written and tested on invented masks only.
 - **Requirement for T2.B2 (KVS, 2026-12-26): make no feature for a zone with `area_px` 0.** `quality_ok` depends only on the RCA,
   so an empty zone can have `quality_ok` True. Without a feature the zone gets no score, and Paper 2 drops it: `build_pair_table`
   (`src/cxr/paper2/inputs.py`) and `build_nodes` (`src/cxr/paper2/graph_build.py`) keep only rows with a score on both films
@@ -255,3 +259,7 @@ In progress since 2026-12-26 on branch `t2-b1-zones`. No code yet.
 - **For Saad, blocks nothing; to be decided before the split hash is frozen (KVS, 2026-12-27):** ImaGenome's `images_to_avoid.csv`
   lists images of 1,000 patients that its authors want kept out of training and validation. Of ImaGenome, main3.pdf section 5.2
   and T1.A2 put only the gold patients (500) into test. Source: the dataset page, https://physionet.org/content/chest-imagenome/1.0.0/
+- **For Saad, to be decided before the first real run; blocks nothing now (KVS, 2026-12-27):** scripts that call `start_run` without
+  `runs_dir` write the record of a real run to `runs/registry.csv`, for example `scripts/t1a1_build_manifest.py`,
+  `scripts/t1a2_build_split.py` and `scripts/t2a1_acquisition.py`. main3.pdf section 3.4 wants a row there for every run, but git
+  tracks the file and the repository is public. T2.B1 writes its real and NIH records to `data/interim/t2b1/runs/`.

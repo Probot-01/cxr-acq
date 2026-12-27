@@ -2247,3 +2247,128 @@ No application code yet. Stop with my manual steps and your agent steps in two s
 **Checked with commands:** `runs/registry.csv` is tracked by git, so the old plan was wrong. Reading by row position equals pandas in 12 of 12 small invented files, and four of five planted cuts are found. The fifth, a cut inside the last number of the file, cannot be seen in the file itself. PhysioNet's `SHA256SUMS.txt` and Hugging Face show the same SHA-256 for `ChestX-Ray8.csv`; the CSV was not downloaded.
 **Added by the agent, marked "my addition" in requirements.md:** the expected SHA-256 of the CheXmask file is in the config, and the run stops if it differs (R1); a lung whose four zones do not add up to it is refused (R7).
 **Decision:** Execution plan approved with the changes above, including reading by row position, almost square films counted as square in R6, and the stop in R6 for every run.
+
+## Stage 5 (Code generation plan), 2026-12-27T18:57:58Z
+
+**user said:** the message quoted in the entry above; this entry covers its part C.
+**Done:** Committed the documents as 8868c48 (9 files, key check without a match, not pushed). Wrote `GUIDE_docs/build/plans/t2-b1-code-gen-plan.md`: signatures, config keys with start values, counters, columns of `zone_iou.csv`, 16 steps for Unit 1, 13 for Unit 2, KVS's runs and Finish. No application code. This plan, this entry and the state file are not committed; they go into commit 2.
+**Tried on a temporary copy of today's code, outside the repository:** five wrong changes in `zones.py`. `tests/unit/test_zones.py` and `tests/unit/test_devkit.py` found one of them (RLE starts read as 0-based: "1 failed, 13 passed in 3.50s"). With the CP zone on the inner side, a box one pixel too large, a CP fraction of 0.25, or `quality_ok` only above 0.7 they still gave "14 passed". The new tests must find all of them.
+**Found:** the approved limit for the CP fraction (below 1/3) does not prevent double counting at every lung height. With 0.15 only heights 1 and 2 are affected (checked up to 4,000), with 0.25 also 5. `make_zones` therefore checks that the four zones add up.
+**Decision:** Awaiting KVS's approval of the code generation plan.
+
+## Stage 5 (Code generation plan approved), 2026-12-27T21:05:37Z
+
+**user said:**
+
+````text
+I approve GUIDE_docs/build/plans/t2-b1-code-gen-plan.md with the changes below, including your three added points (SHA-256 in
+the config, zones must add up to the lung, a fourth commit at Finish). Update the plan, then build Unit 1, steps 1.1 to 1.14,
+and stop.
+
+CHANGES
+1. Two more deliberate errors in step 1.13, because swapped sides would put labels on the wrong lung without any error:
+   12. right and left lung exchanged when the zones are named or when the columns are read (try both places)
+   13. Height and Width exchanged when the row is read
+   Today's tests/unit/test_zones.py does not notice exchanged lungs either: 4 passed. Add a test from start to end: an
+   invented film whose two lungs clearly differ in size, with the expected area_px and bbox of all nine zones worked out by
+   hand.
+2. Deliberate errors on my PC: for each wrong change run only the test files that should find it, with -x, one at a time. Run
+   all files only for the unchanged copy. If the 13 changes together take more than 15 minutes, tell me the time so far and
+   continue with the rest in Unit 2 on Kaggle.
+3. Open runs: run_type "open" accepts only the id prefix "nih:" and refuses every other one, also "mimic:". So a MIMIC file
+   can never go through the open config on Kaggle by mistake. Test both.
+4. Real run records. scripts/t1b1_labels.py writes the record of its real run to runs/registry.csv, which git tracks. Do not
+   change it now. Add to KNOWN_ISSUES.md:
+   - section T1.B1, for me: fix this on its own branch before the first real run of T1.B1.
+   - for Saad: his scripts that call start_run without runs_dir do the same, for example scripts/t1a1_build_manifest.py,
+     scripts/t1a2_build_split.py and scripts/t2a1_acquisition.py. main3.pdf section 3.4 wants a row in runs/registry.csv for
+     every run, but the repository is public. To be decided before the first real run. It blocks nothing now.
+5. Step 2.8, for later: the guide also tells me to enter dataset, version, download date and SHA-256 in docs/datasets.md, as
+   main3.pdf section 3.4 asks.
+6. Step 1.14: the smoke test reports the time per film and the peak memory of the 5 large invented films.
+
+WHILE YOU BUILD
+- Do not change a test to make it pass. If a test is wrong, show me its old and new lines in the report.
+- If the hand-worked values and the existing zone rule disagree, stop and show me. Do not adjust the numbers.
+- Use only invented data. Do not open anything under data/raw/.
+
+REPORT AT THE END OF UNIT 1
+- For each new test file: the failing first run and the passing run, with pytest's summary line.
+- The four existing test files and ruff.
+- A table: every counter, planted number, printed number.
+- A table: the 13 deliberate errors, the test that found each one, and any that was not found at first.
+- The hand-worked film: expected and actual area_px and bbox for all nine zones.
+- Every choice you made that the requirements do not settle.
+- The paths of all new and changed files.
+
+Commit nothing and push nothing. Stop with my manual steps and your agent steps in two separate lists.
+````
+
+**Done:** Message received 2026-12-27T21:01:32.974Z. The changes are in `GUIDE_docs/build/plans/t2-b1-code-gen-plan.md` (steps 1.8, 1.11, 1.13, 1.14, 2.8, 2.10 and the table of deliberate errors), in `requirements.md` (R14: open runs take only the prefix `nih:`) and in `KNOWN_ISSUES.md` (two points about `runs/registry.csv`, for KVS and for Saad). Then Unit 1 began; it has its own entry.
+**Decision:** Code generation plan approved with six changes, including the SHA-256 in the config, the check that the zones add up to the lung, and a fourth commit at Finish.
+
+## Stage 6 (Code and test run, Unit 1), 2026-12-27T21:40:41Z
+
+**user said:** the message quoted in the entry above; this entry covers its part "build Unit 1, steps 1.1 to 1.14, and stop".
+**Done:** Unit 1, tests before code. New: `src/cxr/shared/chexmask.py`, `scripts/t2b1_zones.py`, `configs/shared/chexmask_zones.yaml`, `configs/shared/chexmask_zones_synthetic.yaml`, `tests/synthetic_zones.py`, `tests/unit/test_make_zones.py`, `tests/unit/test_chexmask.py`, `tests/integration/test_t2b1_zones.py`, `tests/fixtures/zones/old_rows.json`. Changed: `src/cxr/shared/zones.py` (`make_zones`, `zone_bbox`, optional CP fraction), `docs/t2_inputs.md` (one line). Invented data only; nothing under `data/raw/` was opened. Nothing committed or pushed.
+**Tests, first run:** all three new files failed at import, because the code did not exist ("1 error in 0.76s", "1 error in 1.05s", "1 error in 1.58s").
+**Tests, last run:** `test_make_zones.py` "61 passed in 2.99s", `test_chexmask.py` "111 passed in 12.63s", `test_t2b1_zones.py` "70 passed in 76.32s (0:01:16)". With the added seeds 6131 to 6134: "360 passed in 42.43s" (both unit files) and "138 passed in 134.69s (0:02:14)". Existing files: `test_zones.py` "4 passed in 0.31s", `test_devkit.py` "10 passed in 5.90s", `test_acquisition.py` "20 passed in 5.38s", `test_t0b1_end_to_end.py` "2 passed in 9.17s". Ruff: "All checks passed!".
+**Synthetic run:** 29 of 29 printed counters equal the planted numbers. The film worked out by hand gives the expected `area_px` and box for all nine zones, from the CheXmask file to C07.
+**Deliberate errors:** all 13 found (263 s, one at a time, in a temporary copy). In the first round the test written for number 5 (test filter removed) did not find it alone; only the test of the counts did. The invented test films had no valid mask size. Half of them now hold good masks, the test also checks that no position is kept, and all errors were run again.
+**Found on the way:** a test showed an error in the new code: films were counted as square only up to half of the tolerance. Fixed in the code. Two tests had wrong inputs or a wrong expected number; the old and new lines are in the report to KVS.
+**Speed:** five invented films of 3000 x 2500 took 2.0 to 2.3 s each, with a peak of 248 MB. 1.8 of 2.0 s are the existing zone rule. At this speed 240,000 films need about 17.5 hours with 8 workers, above the limit of 12 hours. The Kaggle benchmark (step 3.4) decides.
+**Decision:** Awaiting KVS's approval of Unit 1.
+
+## Stage 6 (Unit 1 approved), 2026-12-27T22:22:03Z
+
+**user said:**
+
+````text
+I approve Unit 1 and choices 2 to 10. Choice 1 changes, see B2. My reviewer tested the four files with own invented masks and
+a separate version of the zone rule: 22 checks, no failure.
+
+PART A: COMMIT 2
+Record my approval, run the key check, show the staged files, and commit Unit 1 with the GUIDE_docs changes and
+KNOWN_ISSUES.md: "feat(t2b1): CheXmask masks to C07 zones". Do not push.
+
+PART B: THREE CHANGES, before step 2.1. Tests first.
+B1. Faster zones with identical rows. I approve this now, because 17.5 hours is above my 12-hour limit.
+    - Only make_zones changes. split_lung_zones, structures_to_zones, encode_rle and decode_rle keep their code, so old
+      callers are not touched, and structures_to_zones stays as the reference in the tests.
+    - Idea: cut each structure to its own box, call the existing split_lung_zones on that part, and move the boxes and RLE
+      starts back to full-image positions. The rule itself is not written a second time.
+    - Runs that touch in the full image must be joined, as encode_rle does: a run that ends at the right image edge and
+      goes on at the left edge of the next row is one run.
+    - Tests: rows equal to structures_to_zones for at least 500 random films with new seeds from 6161 on. Include lungs at
+      every image edge, full-width rows, empty structures, lungs in several pieces, one-column lungs, the CP fractions 0.15
+      and 0.25, and at least 3 films of 3000 x 2500.
+    - Add one deliberate error to the list for Unit 2: runs at the image edge are not joined. The tests must find it.
+    - Report the time per film and the peak memory before and after, on the same 5 large films.
+B2. List of films without usable zones. Write a local file with image id and reason, one line per film, for all 13 reasons.
+    It goes next to the shards under data/interim/, so git ignores it. Print only its path and the number of lines, never an
+    id. The number of lines must equal the sum of the reasons. It must also be complete after a stopped and continued run.
+B3. Damaged shard. A shard file that cannot be read now stops the run with a raw pyarrow message. Say instead which shard
+    number it is, and that deleting this shard's files and starting again makes it anew. Test it.
+
+PART C: UNIT 2
+Build steps 2.1 to 2.11 of GUIDE_docs/build/plans/t2-b1-code-gen-plan.md, then stop.
+- The benchmark measures the new make_zones.
+- Look at the overlay figure from invented data yourself: colours, zone names, CP on the outer side of both lungs, and no id.
+- docs/t2b1_runs.md is written so that I can follow it without asking: every Kaggle cell complete, with what I should see
+  and what to paste back.
+- If you find that something in Unit 1 must change for Unit 2, name it in the report.
+
+REPORT AT THE END OF UNIT 2
+- For each new test file: the failing first run and the passing run, with pytest's summary line. All existing test files of
+  the task, and ruff.
+- B1: the comparison and both timings. B2 and B3: the tests.
+- The deliberate errors of Unit 2 with the test that found each one.
+- The invented IoU table, with the hand-worked values next to the printed ones.
+- Changed test lines, old and new. Choices that the requirements do not settle.
+- The five drafts for DECISIONS.md.
+
+Do not commit Unit 2 and do not push. Stop with my manual steps and your agent steps in two separate lists.
+````
+
+**Done:** Message received 2026-12-27T22:21:43.396Z. Part A: this entry, the state file and the plan (step 1.15 ticked) are part of the commit "feat(t2b1): CheXmask masks to C07 zones". Parts B and C have their own entry.
+**Decision:** Unit 1 approved with choices 2 to 10. Choice 1 changes: a local file lists the films without usable zones, with their reason. A faster `make_zones` with identical rows is approved, because 17.5 hours is above the limit of 12 hours. `split_lung_zones`, `structures_to_zones`, `encode_rle` and `decode_rle` keep their code.

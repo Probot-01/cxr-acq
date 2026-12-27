@@ -1,11 +1,11 @@
 # GUIDE State
 
 - **Active Task:** T2.B1 — Anatomical zones from CheXmask (S3) and zone validation
-- **Current stage:** Stage 5 — Code generation plan: being written (2026-12-27)
-- **Stages completed:** Stage 1 — Start (approved by KVS, 2026-12-26); Stage 2a — Questions (answered by KVS, 2026-12-26: A to Q1 to Q6, with additions); Stage 2b — Requirements (approved by KVS with changes to R6, R9 and R15, 2026-12-27); Stage 4 — Execution plan (approved by KVS with five changes, 2026-12-27)
-- **Next:** Stage 6 — Unit 1, only after approval of the code generation plan (Stage 3, user stories, was skipped on KVS's instruction)
+- **Current stage:** Stage 6 — Code and test run: Unit 1 approved by KVS (2026-12-27); then three changes (faster `make_zones`, list of films without usable zones, damaged shards) and Unit 2
+- **Stages completed:** Stage 1 — Start (approved by KVS, 2026-12-26); Stage 2a — Questions (answered by KVS, 2026-12-26: A to Q1 to Q6, with additions); Stage 2b — Requirements (approved by KVS with changes to R6, R9 and R15, 2026-12-27); Stage 4 — Execution plan (approved by KVS with five changes, 2026-12-27); Stage 5 — Code generation plan (approved by KVS with six changes, 2026-12-27)
+- **Next:** stop after step 2.11 with the report of Unit 2. Commit 3 only after KVS approves Unit 2
 - **Size check (KVS, 2026-12-27):** height and width in CheXmask's `MIMIC-CXR-JPG.csv` are right as stated (first 200 MB); the ID column is `dicom_id`. The masks need not be rebuilt.
-- **Branch:** `t2-b1-zones`, created 2026-12-26 from `main` at 8f9ac07. Commits planned: documents (2026-12-27), after Unit 1, after Unit 2. KVS pushes only after Unit 2.
+- **Branch:** `t2-b1-zones`, created 2026-12-26 from `main` at 8f9ac07. Commit 1 (documents): 8868c48, 2026-12-27. Commit 2 (Unit 1): 2026-12-27, "feat(t2b1): CheXmask masks to C07 zones". Commit 3 follows after the approval of Unit 2. KVS pushes only after Unit 2.
 - **Developer:** KVS
 - **Upstream sync (checked with git, 2026-12-26):** `docs-pending-work` is merged into `origin/main` through pull request 6 (8f9ac07). Local `main` was fast-forwarded to it, so both are the same commit.
 - **Limits:** no licensed data and no approved machine. T2.B1 is built on invented data. KVS runs the open NIH check on Kaggle; the real run comes later on the college machine.

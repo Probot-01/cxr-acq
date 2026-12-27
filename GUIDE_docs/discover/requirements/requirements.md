@@ -1,6 +1,6 @@
 # T2.B1 Requirements: Anatomical Zones from CheXmask and Zone Validation
 
-Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's changes to the execution plan (same day) are worked into R1, R14, R19 and R20. The T1.B2 version of this file is kept as `t1-b2-requirements.md`.
+Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's changes to the execution plan (same day) are worked into R1, R14, R19 and R20. The rule for open runs in R14 is from the approval of the code generation plan, same day. The T1.B2 version of this file is kept as `t1-b2-requirements.md`.
 
 **Goal:** a tested script that turns CheXmask lung and heart masks into C07 (nine zones per image), with an overlay figure and an IoU table. It is built on invented data. KVS does the open NIH check and the real run.
 
@@ -39,6 +39,7 @@ Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's ch
 - **R12 `zones.parquet`.** Built shard by shard under the conditions of answer Q3: `write_table` and `read_table` for every shard, one row group per shard, and a check for duplicate keys across all shards.
 - **R13 Split hash.** Every shard and C07 carry it. Our code stops if it differs from the current split when it reads one of them back.
 - **R14 Real and invented runs.** Synthetic runs refuse to write under `data/processed/`. Real runs refuse invented ids. Messages show counts and column names, never ids.
+  - Open runs accept only the id prefix `nih:` and refuse every other one, also `mimic:`. So a MIMIC file can't go through the open config by mistake.
   - Every run writes a run record. Real and open NIH runs write it to `data/interim/t2b1/runs/`, because git tracks `runs/registry.csv`. Synthetic runs started by the tests write to temporary folders only.
   - No run writes into `data/processed/devrun_nih/` or over one of its input files.
 
@@ -80,7 +81,7 @@ All masks are new and invented: uneven outlines, a lung in two pieces, a heart t
 | R11 | Stop after one shard and resume; run one shard again; 1 and 2 workers; changed config, mask file, C01, split or code | 6111 |
 | R12 | The same table through `write_table`: equal rows, column types and `cxr.*` metadata; `read_table` accepts the file; row groups = shards; the same key in two shards; a shard whose RCA values are all empty | 6112 |
 | R13 | C07 and a shard with another hash, and with none | - |
-| R14 | Forbidden output paths, invented ids in a real run; planted ids are searched in all output and error messages. **A run with the real config, invented inputs and temporary paths leaves `runs/registry.csv` unchanged**, and the paths written in the real and NIH configs are git-ignored. Outputs inside `data/processed/devrun_nih/` are refused, and a file there stays unchanged | 6113 |
+| R14 | Forbidden output paths, invented ids in a real run, any prefix but `nih:` in an open run; planted ids are searched in all output and error messages. **A run with the real config, invented inputs and temporary paths leaves `runs/registry.csv` unchanged**, and the paths written in the real and NIH configs are git-ignored. Outputs inside `data/processed/devrun_nih/` are refused, and a file there stays unchanged | 6113 |
 | R15 | The same seed gives the same films, another seed gives others; fewer than 25 films; the list of opened files; no id in the titles; a missing image file leaves its panel empty and is counted | 6114, 6115, 6122 |
 | R16 | Hand-worked IoU: identical 1.0, partial, none, touching, and inclusive against half-open (1.0, and 0.81 without conversion). `quality_ok` and all images with different medians; a median of exactly 0.5; a row without images | 6116 |
 | R17 | Files of test patients that would fail if opened; one of two regions missing; a box outside the image; names without an id; gold with flag and lock in all four combinations | 6117 |
