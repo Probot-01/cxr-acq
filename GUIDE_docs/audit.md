@@ -1712,3 +1712,538 @@ Do not write that Saad reviewed or approved anything unless the repository shows
 
 **Done:** Message received 2026-12-26T11:21:07.859Z. Before it, the deferred work section was committed as d8c92e6. Checked with git: `main` and `origin/main` are both 7f5d3ab, with no commits of their own, and every commit of `t1-b2-n1-val` is in `origin/main`. GitHub shows pull request 5 as merged, without a review. Rewrote `GUIDE_state.md`: no active task, next T2.B1 (not started), T1.B2 under "Previous tasks" with its decisions. No code changed, no tests were run. Next: key check, then the commit, not pushed.
 **Decision:** Change and commit on `docs-pending-work` approved by KVS in advance, no push.
+
+## Stage 1 (Start), 2026-12-26T11:49:52Z
+
+**user said:**
+
+````text
+<role>
+You are a careful Python/ML research engineer working with KVS (Developer 2, Workstream B) on the cxr-acq repository.
+Explain each important technical choice in plain English. KVS is a student: explain any jargon in a few words.
+</role>
+
+<context>
+Two chest X-ray papers share one foundation. Paper 1 detects findings per region with reliability-gated, mention-aware
+kNN evidence. Paper 2 judges change between two films with an acquisition-conditioned, calibrated no-change reference.
+Both work per anatomical zone, so zones must be reproducible, cheap and checked against an independent reference.
+
+This task is in phase P2 (S3).
+- Upstream: T1.A1 (C01 images, owner Saad): code merged, no real run. The card names only this one. Leaving out test
+  patients also needs C05 from T1.A2 (Saad), which has no real run or frozen split hash either.
+- Downstream, all reading C07: T2.B2 (zone features), T2.A1 (descriptors, Saad), T3.A1, T3.A3, T4 and the change graph.
+
+Limits now: no licensed data and no approved machine (planned: a college GPU machine). main3.pdf sections 1.3 and 5.3
+allow P1 and P2 work on open data meanwhile. No result from open data is a finding of either paper.
+
+Where work runs:
+| Work | Place |
+|---|---|
+| Editing, unit tests on small invented masks, one test file at a time | [LOCAL PC]: Windows, Intel chip, 8 GB RAM, no GPU |
+| Whole test suite, time and memory benchmark on full-size masks, open NIH check | [KAGGLE], CPU notebook; Colab only if Kaggle fails |
+| Anything with MIMIC or Chest ImaGenome | [COLLEGE MACHINE], after it is approved; KVS only |
+T2.B1 needs no GPU: do not ask for one. On the local PC use at most 2 workers. Move any command to Kaggle that you expect
+to take more than about 2 minutes or 2 GB of memory.
+</context>
+
+<given>
+Read these before writing anything. Check that each exists, and report anything missing or different.
+- Rules: CLAUDE.md, AGENT_BRIEF.md, GUIDE_docs/guide_workflow.md, GUIDE_docs/GUIDE_state.md, DECISIONS.md,
+  KNOWN_ISSUES.md (sections "Deferred work: KVS", T2.A1 / T2.A2, T0.B1)
+- Task card: GUIDE_docs/references/main3.pdf, T2.B1; also T2.B2 and T4.B3, to see how zones are used
+- Zone code: src/cxr/shared/zones.py (decode_rle, encode_rle, split_lung_zones, structures_to_zones, _bbox_from_mask)
+- Shared code: src/cxr/shared/io.py, src/cxr/shared/contracts.py, src/cxr/runs.py, src/cxr/config.py, src/cxr/utils.py
+- Pattern to follow for shards, fingerprint, test lock and run record: scripts/t1b1_labels.py, configs/shared/n1.yaml,
+  configs/shared/n1_synthetic.yaml, docs/t1b2_real_run.md
+- Consumers, read only: src/cxr/shared/acquisition.py, configs/shared/acquisition.yaml, scripts/t2a1_acquisition.py,
+  src/cxr/paper2/pairs.py, src/cxr/paper2/graph_build.py, docs/t2_inputs.md, tests/synthetic_t2.py
+- Earlier use: scripts/t0b1_devkit.py, scripts/devrun_nih.py, src/cxr/shared/devkit.py (fill_nih_geometry),
+  configs/shared/devkit.yaml, configs/devrun/nih_acquisition.yaml
+- Contracts: contracts/C01_images.schema.json, contracts/C05_split.schema.json, contracts/C07_zones.schema.json,
+  contracts/CONTRACTS.md
+- Region map: imagenome_regions in configs/shared/zones.yaml
+- Tests: tests/unit/test_zones.py, tests/unit/test_acquisition.py, tests/integration/test_t1b1_labels.py
+- Data and publishing rules: docs/datasets.md, docs/data_governance.md, .gitignore, scripts/check_no_data.py
+
+Facts found at main 7f5d3ab on 2026-12-26. Confirm each one yourself before relying on it:
+F1. decode_rle raises ValueError for an odd number of values and for text such as "nan". It gives an empty mask for "" and
+    silently drops or clips runs outside the image, a start of 0 and negative lengths. segments_from_rle in acquisition.py
+    raises on runs outside the image. So decode_rle alone cannot detect every malformed RLE.
+F2. _bbox_from_mask gives inclusive corners [x0, y0, x1, y1]. tests/synthetic_t2.py writes x1 and y1 plus 1. The C07 schema
+    does not say which is right. No code reads bbox yet.
+F3. The numbers 0.15 (CP) and 1/3 are written inside split_lung_zones, but rule 8 wants thresholds in config.
+F4. scripts/devrun_nih.py loads zones.py by file path, so zones.py must stay importable alone, with only light imports.
+F5. quality_ok depends only on rca_dice. An image with an empty heart can have quality_ok = True and area_px = 0, and
+    paper2/pairs.py then treats that zone as usable.
+F6. descriptors_from_zones gives the reason "no zones" if an image has no C07 rows, and "a lung mask is empty" if it has
+    rows with an empty lung.
+F7. C07 has no subject_id, so read_table cannot drop test patients from it. They must be left out through C01 and C05.
+F8. C01 can hold rows = cols = 0 (TAIX, older dev-kit tables). Never resample to such a size.
+F9. Rough probe on invented 3000 x 2500 masks: about 40 KB per image in Parquet and 67 KB in pandas. For 240,000 images
+    that is about 10 GB on disk and 16 GB in memory. The zone step took about 0.36 s per image on one core.
+    write_table and read_table hold the whole table in memory.
+F10. Consumers expect C07 at data/processed/zones/zones.parquet.
+F11. imagenome_regions maps two regions to RUZ (right upper lung zone, right apical zone) and two to LUZ.
+F12. .gitignore lets every PNG in reports/figures/ into git, and scripts/check_no_data.py does not block PNG files.
+     reports/tables/zone_iou.csv is not ignored either. The repository is public.
+
+Facts from the PhysioNet pages (still check them against the downloaded files):
+- CheXmask v1.0.0, folder OriginalResolution: MIMIC-CXR-JPG.csv (12.1 GB), ChestX-Ray8.csv (2.0 GB). Columns: Dice RCA (Max),
+  Dice RCA (Mean), Landmarks, Left Lung, Right Lung, Heart, Height, Width. The ID column has a different name per dataset:
+  "Image Index" for NIH (used in this repository); the MIMIC name is NOT VERIFIED.
+- Chest ImaGenome v1.0.0: silver_dataset/scene_graph.zip has one JSON per image, with boxes made automatically.
+  gold_dataset/gold_bbox_coordinate_annotations_1000images.csv has manual boxes for 1,000 images of 500 patients.
+  x1, y1, x2, y2 are in a padded 224 x 224 image; original_x1, original_y1, original_x2, original_y2 are in original image
+  size. Use the original_* fields. File layout, id fields and whether x2, y2 are inclusive: NOT VERIFIED.
+</given>
+
+<task>
+Task: T2.B1, Anatomical zones from CheXmask (S3) and zone validation. Owner: KVS. Branch: t2-b1-zones, from updated main.
+
+Objective: a tested script that turns CheXmask masks into C07, plus an overlay figure and an IoU table.
+
+Specification (from the card):
+- Decode CheXmask lungs and heart for MIMIC-CXR-JPG and resample to image size.
+- Split each lung by height into thirds. CP = lowest 15% of lung height in the lateral half of that lung, removed from
+  the lower third. CS = heart mask.
+- quality_ok = rca_dice >= 0.7.
+- Validation: IoU of each zone's bounding box with the mapped Chest ImaGenome boxes on gold and silver. Zones with
+  median IoU < 0.5 are re-specified (TO VALIDATE).
+- The card puts decode_rle, make_zones and zone_bbox in src/cxr/shared/zones.py.
+
+Steps:
+1. Reuse the existing zone rule and RLE functions. Propose how to provide make_zones and zone_bbox, and how the config sets
+   the CP fraction (F3), without changing results for existing callers. Do not write a second zone rule.
+2. Add a strict RLE check before decoding (F1): even number of values, integers, starts >= 1, lengths >= 1, runs inside
+   Height x Width. Leave decode_rle's behaviour for existing callers unchanged.
+3. Read the CheXmask CSV in chunks and only the needed columns. File, ID column, id prefix, id suffix to remove (".png" for
+   NIH) and "Dice RCA (Mean)" come from config. Stop with a clear message if a column is missing: names only, never row
+   contents. Handle duplicate ids and a missing RCA value explicitly, and count them.
+4. Match rows to the frontal images of C01 by prefixed image id. Apply the test-split answer (Q1) before any mask is decoded.
+5. If the mask size differs from C01 rows x cols, resample the lung and heart masks with nearest neighbour, then split into
+   zones. Count these cases. Count separately those where the width/height ratio also differs by more than a tolerance
+   from config, because that can mean a wrong match or a rotated image.
+6. Write C07 through io.py: nine zones per image, mask_rle at image size, 1-based row-major RLE, source-prefixed ids. Bbox
+   stays inclusive, and the convention is written in docs/t2_inputs.md. No contract change.
+7. Make scripts/t2b1_zones.py (the name in configs/reproduce/paper2.yaml): resumable, sharded, worker count in config,
+   fingerprint check on resume, atomic writes, and a run record. Synthetic runs refuse to write under data/processed/. Real
+   runs refuse invented ids. Give every frontal image without zones exactly one reason; the reasons must add up.
+8. Save a 5x5 grid of zone overlays on the X-rays, on images chosen at random with the config seed. Read only those images.
+   Overlays of credentialed images go to a git-ignored folder under data/interim/, never to reports/figures/ (F12).
+9. Compute zone_iou.csv: median IoU per zone, gold and silver in separate rows, with counts and a below-bar flag
+   (median < 0.5, bar in config). Convert both boxes to one convention before the IoU. Hand check for the tests: our
+   inclusive [0, 0, 9, 9] equals the half-open box [0, 0, 10, 10], so the IoU is 1.0; without conversion it would be 0.81.
+   Show the median for all images and for quality_ok images. Count empty zones and missing reference boxes; never drop
+   them silently. The script reports only; it does not re-specify zones.
+   Silver boxes are automatic, so say in the output notes that silver IoU compares two automatic methods.
+10. Add git-ignore lines for the outputs of the real run, as was done for T1.B2.
+11. Measure time and peak memory per image on invented full-size masks (about 3000 x 2500, irregular outlines). Project
+    both, plus C07 size on disk and in memory, to 240,000 images. Local: at most 5 images as a smoke test. The benchmark
+    itself runs on Kaggle. If the projected time is above 12 hours, propose a faster way that gives identical rows; do not
+    build it without approval.
+12. Write docs/t2b1_runs.md: (a) the open NIH check on Kaggle, (b) the later real run on the college machine, including what
+    may leave that machine, as in docs/t1b2_real_run.md section 6.
+13. Update KNOWN_ISSUES.md (T2.B1 status; the "Confirm with T2.B1" point) and draft DECISIONS.md entries for my answers that
+    change the method. I approve the wording.
+
+Open NIH check: use scripts/devrun_nih.py to prepare the 2,000-image subset (C01, C05 and images) if it runs from main with
+--devkit-src src. Then run scripts/t2b1_zones.py with an open-data config next to configs/devrun/nih_acquisition.yaml. For
+the same images its C07 rows must equal those of devrun_nih.py. NIH masks are all 1024 x 1024, so this check says nothing
+about resampling or full-size speed; say so in the guide. There are no ImaGenome boxes for NIH, so there is no IoU table.
+
+Expected outputs: code, tests, configs (real, synthetic, open data), the guide, and on invented data a C07 table, an
+overlay figure and an IoU table in temporary folders. Propose new file names in the execution plan.
+
+Excluded: T2.B2 features; any change to contracts/, src/cxr/shared/io.py, src/cxr/runs.py, configs/shared/zones.yaml or
+Saad's files; changes to scripts/t0b1_devkit.py or scripts/devrun_nih.py; re-specifying zones; new dependencies.
+
+Report, but do not edit: configs/reproduce/paper2.yaml marks this step gpu: true and status: pending, but it is CPU work.
+configs/reproduce/paper1.yaml has no zone step.
+</task>
+
+<rules>
+1. Read the whole task card and every file above before writing code.
+2. Do not change any contract or interface. Use src/cxr/shared/io.py for tables. If one step cannot, stop and ask me.
+3. Use only invented data yourself. Never ask for, open or print real records, reports or images from a credentialed
+   dataset. Open-data runs and real runs are my manual steps.
+4. No credentialed data goes to Kaggle, Colab or any online AI service. Treat CheXmask's MIMIC-CXR-JPG.csv the same way: the
+   file is open, but it lists MIMIC image ids. On Kaggle use only NIH files and invented data.
+5. No code reads the test split unless CXR_UNLOCK_TEST is set. Never add a way around this. Counting test images is allowed.
+6. UNM is never NEG. In the same way, a missing or empty zone is never reported as a normal zone.
+7. Error messages and logs show counts and column names only, never patient or image ids.
+8. Thresholds live in config. Seed every random operation with cxr.utils.set_seed and the config seed.
+9. Every script that produces a result writes a run record with cxr.runs. Records of real runs stay out of git.
+10. Write tests first: unit tests in tests/unit/, integration tests in tests/integration/. Keep tests/unit/test_zones.py
+    unchanged and passing.
+11. In each testing round add new input variations with recorded seeds: fixed seeds plus extra ones from an environment
+    variable. Do not test only on the same samples.
+12. Small functions with docstrings stating inputs, outputs and units.
+13. Keep pinned versions and uv.lock. Do not widen the scope. Never invent results; quote only real output.
+14. The repository is public: no ids, data or figures from credentialed datasets. Never open .env.
+15. Commit only after I approve. Never push; pushing is my step.
+16. Give all file paths from the repository root.
+17. Do not make work wait for Saad unless main3.pdf requires it. If it does, name the exact point.
+</rules>
+
+<success_criteria>
+Acceptance criteria from the card, all to be kept:
+
+A. "Zones for >= 95% of frontal images or the shortfall explained."
+   Show: a test with planted failures where coverage and every reason count equal the planted numbers. Plant: no CheXmask
+   row; empty lung; empty heart; odd-length RLE; run outside the image; start of 0; empty RLE cell; missing RCA; duplicate
+   id; C01 size of 0; size mismatch.
+   Evidence: pytest output and the printed count table.
+   Developer only: the real MIMIC figure.
+
+B. "Overlays look anatomically plausible to both developers."
+   Show: the 5x5 figure is produced; the same seed picks the same images and another seed picks others.
+   Evidence: pytest output and the figure from invented data.
+   Developer only: KVS looks at the open NIH overlays now; KVS and Saad judge the MIMIC overlays later.
+
+C. "IoU table complete."
+   Show: on invented boxes, hand-computed IoU values match (identical, partial, no overlap, touching, and the inclusive
+   against half-open case); every zone has a row or a stated reason for gold and for silver; test-split rows are refused
+   without the lock.
+   Evidence: pytest output and the invented table.
+   Developer only: the real table. If gold stays closed, C is not met yet; say so.
+
+Also show, each with a test:
+- C07 passes schema validation; rca_dice of exactly 0.7 gives quality_ok = True, and a missing value gives False.
+- In each lung the four zones do not overlap and add up to the lung mask, also for uneven outlines and very small lungs.
+- After resampling, masks have exactly C01 rows x cols and hold only 0 and 1.
+- A C07 table from this script is accepted by descriptors_from_zones and gives the known descriptors of an invented film.
+- Re-running a shard, stopping and resuming, and 1 or 2 workers all give identical rows. Changed inputs are refused.
+- Existing callers of zones.py give the same rows as before.
+- Commands: python -m pytest on the new test files, tests/unit/test_zones.py, tests/unit/test_acquisition.py,
+  tests/unit/test_devkit.py, tests/integration/test_t0b1_end_to_end.py; ruff check src tests scripts.
+
+T2.B1 is not complete until the real run and the developer checks are done. Say so at Finish.
+</success_criteria>
+
+<how_we_work>
+Follow G.U.I.D.E. (GUIDE_docs/guide_workflow.md). Stop after every stage and wait for my written approval. Never start the
+next stage on your own. No application code before stage 5 is approved.
+
+EVERY STOP MESSAGE HAS THESE PARTS, IN THIS ORDER:
+1. Stage, and files created or changed.
+2. Checklist: each item PASS or FAIL, with the quoted line or output that proves it.
+3. MY MANUAL STEPS: numbered, only what I must do. If there are none, write "None, only approve". For each step give:
+   - the label [LOCAL PC], [KAGGLE] or [COLLEGE MACHINE], and whether it is needed NOW or LATER;
+   - the exact command or notebook cell (PowerShell for the PC, Linux for Kaggle and the college machine);
+   - what I should see if it worked, and exactly what to paste back to you.
+4. YOUR AGENT STEPS: numbered, what you will do after my approval. Never put a step of mine in this list or the reverse.
+5. The one decision you need from me.
+
+For every [KAGGLE] step also give: notebook settings (private, CPU, Internet on), which open inputs to add and from where,
+numbered cells to run in order, expected time (mark it as an estimate), which files to download, and where to put them on
+my PC. Check that Kaggle dataset names and folder layouts exist, or mark them NOT VERIFIED. Kaggle gets the code by cloning
+my pushed branch, so the commit and my push come before it. Print the commit hash in the first cell.
+
+STAGES
+1. Start.
+   Agent: compare GUIDE_docs/GUIDE_state.md with git. Check that docs-pending-work is merged into main; if not, tell me and
+   stop, do not merge it yourself. Create branch t2-b1-zones. Rename the T1.B2 records that still have plain names in
+   GUIDE_docs/discover/ with the prefix t1-b2-, as was done for t1-b1-. Update the state file. Copy this whole prompt into
+   GUIDE_docs/audit.md. Report which facts F1 to F12 you confirmed.
+2a. Questions: at most six, in GUIDE_docs/discover/requirements/requirement-verification-questions.md, options A to D plus
+   "Other", one recommendation each, and an [Answer]: line. Ask these:
+   Q1. Leave test-split films out of C07 until G-P4? (proposed: yes, as D-T1B1-2 does for labels; count them only; coverage
+       is then measured on non-test frontal images)
+   Q2. When does an image count as having zones, and what is written for an empty lung or heart? (proposed: it counts only if
+       both lungs and the heart are non-empty; quality_ok is counted separately; a readable mask with an empty structure
+       still gets nine rows, with area_px 0; a malformed or missing one gets no rows. Show what F5 and F6 mean for each option)
+   Q3. How is C07 stored, if one file needs about 16 GB in memory? (proposed: each shard is a valid C07 file written through
+       io.py; zones.parquet is then built shard by shard with the same metadata and a check for duplicate keys. Say plainly
+       that this last step does not use write_table, and what T2.A1 will need in memory to read the file)
+   Q4. Gold boxes belong to test patients, and D-T1B2-1 does not cover them. (proposed: silver for non-test patients only;
+       gold rows say "not computed, decision pending" until a recorded decision)
+   Q5. Two ImaGenome regions map to RUZ and to LUZ. Which box is compared? (proposed: the smallest box around both, plus an
+       extra information row for each region alone)
+   Q6. Which images enter the median IoU? (proposed: all images with a non-empty zone and a reference box decide the flag;
+       the quality_ok-only median is shown beside it)
+   List your other assumptions below the questions.
+2b. Requirements: GUIDE_docs/discover/requirements/requirements.md, short, each requirement with its test.
+3. User stories: skip.
+4. Execution plan: GUIDE_docs/discover/plans/execution-plan.md, two units of work.
+   Unit 1: strict reading, zones, resampling, C07, shards, reason counts.
+   Unit 2: overlays, IoU table, benchmark, run guide.
+   Include a table: each job, where it runs, who starts it, expected time and memory.
+5. Code generation plan: GUIDE_docs/build/plans/t2-b1-code-gen-plan.md, steps with checkboxes.
+6. Code, unit by unit: tests first and seen failing, then the code, then the tests. Stop after each unit.
+   After unit 2 is approved: you commit, I push, and I run the Kaggle steps (whole suite, benchmark, open NIH check). You
+   read what I paste back and record it as real output with the commit hash. If a run fails, find the cause before changing
+   anything.
+7. Finish: actual command output, PASS or FAIL per criterion, and a list of what is still developer only. Update
+   GUIDE_docs/audit.md and GUIDE_docs/GUIDE_state.md, run the key check, show the staged files, and wait for my approval to
+   commit. Suggest extras in one line; do not build them.
+
+Start with stage 1 only.
+</how_we_work>
+````
+
+**Done:** Message received 2026-12-26T11:45:27.702Z. `docs-pending-work` is merged into `origin/main` (pull request 6, 8f9ac07); local `main` was behind and was fast-forwarded. Branch `t2-b1-zones` created from it. The three T1.B2 records were renamed with the prefix `t1-b2-`, content unchanged. `GUIDE_state.md` updated. Every file named in the prompt exists. F1 to F12 checked with code on invented masks: all confirmed, except the time in F9 (about 1.3 s per image on this PC, not 0.36 s). Of the open NIH file `ChestX-Ray8.csv` only the header line was read. No code written, no real data opened.
+**Found:** the zone rule counts pixels twice for a lung only 1 or 2 rows high; T4.B3 needs zones for test patients before G-P4, which touches Q1 and Q4.
+**Test results:** baseline before any change to code: `test_zones.py`, `test_acquisition.py`, `test_devkit.py` and `test_t0b1_end_to_end.py` pass (4, 20, 10 and 2 tests). Ruff clean. The whole suite was not run.
+**Decision:** Stopped at Stage 1; awaiting KVS.
+
+## Stage 2a (Requirements, questions), 2026-12-26T13:18:26Z
+
+**user said:**
+
+````text
+Stage 1 is approved. Go to stage 2a only: write the questions file, then stop.
+
+I checked your three findings against main2.pdf and main3.pdf. Confirm each reference yourself and use this in the questions
+file. Where it differs from my first prompt, this message counts.
+
+1. Tiny lungs (put this under the assumptions)
+   Leave split_lung_zones unchanged for existing callers. make_zones refuses a lung that is less than 3 rows high, because it
+   cannot be split into thirds. Check this after resampling too. Such an image gets no C07 rows and its own reason, "lung too
+   small to split". Test heights 1, 2, 3 and 4, both sides, widths 1 and more, and random uneven masks with a new seed.
+   The strict RLE check must also reject negative starts, such as "-3 2".
+
+2. Q1, test-split films
+   - Proposed answer stays: leave them out until G-P4 and only count them.
+   - Follow T1.B1: include_test: false in the config; true also needs CXR_UNLOCK_TEST.
+   - T4.B3 needs no exception now. Its card in main3.pdf says that preparing zones is allowed before G-P4 and computing any
+     metric is not. Add one line to KNOWN_ISSUES.md later: include_test: true would open all test patients, not only the
+     MS-CXR and gold ones, so T4.B3 must settle how to limit that.
+   - If test films are left out, C07 depends on the split. main3.pdf section 4 then wants the split hash in the Parquet
+     metadata. Pass split_hash to write_table and record it in the run record. No contract change. Say in the question that
+     read_table does not check this hash for C07, because the schema has split_dependent: false.
+
+3. Q2, when an image counts as having zones (changed proposal)
+   main2.pdf section 4.3 says that images with RCA below 0.7 are flagged, left out of training, and their zones are reported
+   as unavailable. Proposed answer now:
+   - Two numbers: "has zones" (both lungs and heart non-empty) and "usable zones" (has zones and quality_ok).
+   - The 95% bar is judged on "usable zones". "Has zones" is shown beside it.
+   - "Low mask quality" is one of the shortfall reasons. These images keep their nine rows with quality_ok = False.
+   - Rows for empty structures stay as I proposed before: nine rows, area_px 0 for the empty zones.
+
+4. Q4, gold boxes
+   - Proposed answer stays: silver boxes of non-test patients only; gold rows say "not computed, decision pending".
+   - Show the conflict: the T2.B1 card names gold, rule 5 in main3.pdf section 2 closes test patients until G-P4, and gate
+     G-P2 wants to see the IoU table.
+   - Add this reason: if zones were re-specified because of gold results, the zone rule would be tuned on test patients. So
+     only silver may lead to a re-specification.
+   - The gold decision needs Saad, and the mentor as for D-T1B2-1. It blocks only the gold rows, not the code.
+
+5. Q5, two regions for RUZ and LUZ
+   main2.pdf section 4.3 says "box(es)", so several boxes per zone are expected, but it does not say how to combine them.
+   Proposed answer stays: the smallest box around both, plus an information row for each region alone.
+
+6. Q6, images in the median IoU (changed proposal)
+   Because of main2.pdf section 4.3, quality_ok images now decide the below-bar flag. The median over all images with a
+   non-empty zone and a reference box is shown beside it. Counts for both.
+
+7. Run time (put this under the assumptions)
+   - My 12-hour limit means the total time with the planned number of workers on the target machine, not one core.
+   - main3.pdf section 3.1 expects CPU steps to take minutes to an hour. Note in KNOWN_ISSUES.md later that this does not
+     hold for the zones at the speed measured so far.
+   - Do not make the code faster yet. The Kaggle benchmark decides. If it is over the limit, propose a faster way that gives
+     identical rows, and wait for my approval.
+
+Q3 stays as in my first prompt.
+
+From now on, quote the pytest summary line with the number of passed tests, not only "[100%]". pyproject.toml already sets
+-q, so do not add a second -q.
+
+For each question, quote the PDF line or code line it is based on. Keep at most six questions. Stop with my manual steps and
+your agent steps in two separate lists.
+````
+
+**Done:** Message received 2026-12-26T13:12:53.127Z. Checked every reference in main2.pdf and main3.pdf; all are confirmed. Wrote `GUIDE_docs/discover/requirements/requirement-verification-questions.md` with Q1 to Q6, the assumptions, the points not verified and the notes for later. New for KVS: an empty mask and an empty RLE cell look the same in the file (Q2); reading the whole C07 file as T2.A1 does would need about 56 GB, projected from invented files of 1,000 and 3,000 images (Q3). No code, no real data.
+**Test results:** the baseline of Stage 1 again, with summary lines: `4 passed in 0.20s` (test_zones), `20 passed in 5.88s` (test_acquisition), `10 passed in 9.64s` (test_devkit), `2 passed in 9.46s` (test_t0b1_end_to_end).
+**Decision:** Stage 1 approved. Awaiting KVS's answers to Q1 to Q6.
+
+## Stage 2b (Requirements), 2026-12-26T13:43:40Z
+
+**user said:**
+
+````text
+My answers: Q1 A, Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, with the additions below. Write them behind the [Answer]: lines yourself.
+Part 2 is agreed, except for the three changes below. Then do stage 2b only: write requirements.md and stop.
+
+ADDITIONS TO THE ANSWERS
+Q1. read_table does not check the split hash of C07. So our own code compares it with the current split (read_metadata in
+    src/cxr/shared/io.py) whenever it reads C07 or a shard back, and stops if it differs. Test this.
+
+Q2. Confirmed: one or two empty cells give nine rows, three empty cells mean the mask is missing and give no rows.
+    - We cannot tell an empty mask from a missing cell, so name the reasons "lung mask empty or not given" and "heart mask
+      empty or not given".
+    - Safeguard in my own next task: T2.B2 makes no feature for a zone with area_px 0. Then it gets no score, and inputs.py
+      and graph_build.py drop it, because they need a score on both films. Check this in the code and record it in
+      KNOWN_ISSUES.md as a requirement for T2.B2. Do not build it now.
+    - The note for Saad is then only about the counts in T3.A1 and T3.A3, which use mask_ok without scores. It blocks nothing.
+
+Q3. The last step may skip write_table. This is an approved exception to rule 2, for this step only. Conditions:
+    - Every shard is written with write_table and read back with read_table before it is added.
+    - One row group per shard, so that later readers can load the file in parts.
+    - Duplicate keys are checked across all shards, and the file gets its final name only when it is complete.
+    - A test on invented data shows the same rows, column types and cxr.* metadata as a file from write_table, and that
+      read_table accepts it.
+    - The 56 GB for T2.A1 is a point for Saad before the real run. Record it, with "projection" beside the number.
+
+Q4. Build the reader for gold boxes and test it on invented boxes. It stays closed by its own config flag (default false) and
+    the test lock. How the gold films get zones is part of the later decision, so do not design that now. The decision is
+    needed before gate G-P2.
+    For silver: use the image id to leave out test patients before a box file is opened. If the id is only inside the file,
+    stop and tell me.
+
+Q5. The information rows never get a below-bar flag. A row with no images has no median, no flag and a stated reason.
+
+CHANGES TO PART 2
+1. Different shape: if the width/height ratio differs by more than the tolerance, write no rows and use the reason "mask shape
+   does not match the image". Put it after "invalid mask size" in the order. A mask rotated by 90 degrees otherwise gives
+   normal-looking zones with quality_ok = True. The same shape at another size is still resampled and counted. This replaces
+   my first instruction to only count these cases. The tolerance is in config, TO VALIDATE. Test a rotated mask, a slightly
+   different ratio below and above the tolerance, and a plain size change.
+2. RCA: a value that is not a number, or is outside 0 to 1, is treated like a missing one: rca_dice empty, quality_ok False,
+   reason "RCA missing or invalid". Count the two cases separately.
+3. Overlay figure: titles stay without ids. Also write a small local file that links each number to its image id, in the same
+   git-ignored folder, so that I can look up a bad overlay.
+
+FOR requirements.md
+- Short, each requirement with its test. Mark every criterion that needs real data as "developer only".
+- Include a table: requirement, what is planted or varied in the test, seed. Use new invented masks, not only rectangles:
+  uneven outlines, a lung in two pieces, a heart that overlaps a lung, and lungs that touch the image edge.
+- The reasons must add up: images with usable zones plus all reason counts equals the non-test frontal images. Test images are
+  counted separately.
+- Say in the output that silver IoU compares two automatic methods.
+- List the drafts for DECISIONS.md: test films left out of C07 (Q1), the 95% bar on usable zones (Q2), the exception for the
+  last step (Q3), gold pending (Q4), the shape rule (change 1). I approve the wording at Finish.
+- Check that my answers and additions fit together. If two conflict, ask one short question instead of guessing.
+
+Commit nothing. Stop with my manual steps and your agent steps in two separate lists.
+````
+
+**Done:** Message received 2026-12-26T13:37:45.487Z. Wrote the answers into `GUIDE_docs/discover/requirements/requirement-verification-questions.md` and `GUIDE_docs/discover/requirements/requirements.md` (R1 to R20, each with its test). Checked in the code: `inputs.py` and `graph_build.py` keep only rows with a score on both films; T3.A1 and T3.A3 use `mask_ok` without scores. Recorded this and the 56 GB projection in `KNOWN_ISSUES.md`, new section T2.B1. The answers fit together. Read public documentation and public code only (PhysioNet pages of Chest ImaGenome and CheXmask, `ngaggion/CheXmask-Database`, `ttanida/rgrg`), no data. The silver file names hold the image id according to `ttanida/rgrg`, so there was no reason to stop.
+**Found:** CheXmask's public code for MIMIC seems to exchange height and width; whether the released file is affected is not verified. Proposed R6 (size check before the long run). No code, no tests run.
+**Decision:** Q1 to Q6 answered (A, with additions), Part 2 agreed with three changes. Awaiting KVS's approval of the requirements.
+
+## Stage 4 (Execution plan), 2026-12-27T16:13:02Z
+
+**user said:**
+
+````text
+I approve GUIDE_docs/discover/requirements/requirements.md with the changes below. Update it, then do stage 4 only: write
+GUIDE_docs/discover/plans/execution-plan.md and stop.
+
+SIZE CHECK RESULT
+I ran a check of my own on the first 200 MB of CheXmask's open MIMIC-CXR-JPG.csv, on my PC. It compares the contour points in
+"Landmarks" with Height and Width and prints counts only. Do not open that file yourself. Output:
+[PASTE THE PRINTED LINES HERE]
+How to read it: the reading "as stated" or "exchanged" with fewer points outside and a smaller "off centre" value is the right
+one. Record the result, and the ID column name it shows, in section 6 of requirements.md.
+- If the sizes are right as stated: the plan stays as it is.
+- If they are exchanged: keep all requirements and build as planned; R5 and R6 then stop the real run. Add a section "Masks
+  must be rebuilt" to the plan with the options, and what each one needs and loses. Do not build it; I decide separately.
+  Check at least these two in CheXmask's code:
+  (a) redraw the masks from "Landmarks" at C01 size. From the script, this looks right only for films without a black border,
+      because the scale also uses the exchanged sizes;
+  (b) use the Preprocessed file (1024 x 1024) and undo the cropping and padding with values taken from the image itself.
+  Either way it changes the source named on the card, so it needs a DECISIONS.md entry.
+
+CHANGES TO THE REQUIREMENTS
+1. R6: the 5% is measured on non-test frontal films with a CheXmask row, valid sizes, and a C01 size that is not square. Square
+   films fit either way and would hide the problem. Print their number too. If there are no non-square films, as in NIH, print
+   "no information" instead of a pass. Test a file with 90% square films whose other films are all exchanged: it must stop.
+2. R9, count only, no new reason: films where the right lung does not lie left of the left lung in the image. The CP rule
+   takes the outer half from the side name, so a mirrored mask would put CP on the inner side. Print the count, change no row,
+   and correct point 2 of section 5. Test one mirrored film and one normal film.
+3. R15: if an image file is missing, leave the panel empty, count it and say so in the figure. Do not draw another film
+   silently.
+4. R5 (0.01), R17 (boxes cut at the image edge, both regions needed) are approved as written.
+
+KNOWN_ISSUES.md
+Add to the T2.B1 section, for Saad, blocks nothing: ImaGenome's images_to_avoid.csv lists images of 1,000 patients that its
+authors want kept out of training and validation. main3.pdf section 5.2 and T1.A2 put only the gold patients into test. To be
+decided before the split hash is frozen.
+
+EXECUTION PLAN
+- Unit 1: R1 to R14, with the changes above. Unit 2: R15 to R20.
+- Files in order, each with its purpose in one line and the requirements it covers. Tests come before code in each unit.
+- Say which functions you reuse from src/cxr/shared/zones.py and io.py, and how you avoid a second copy of the shard and
+  fingerprint code in scripts/t1b1_labels.py. If a copy is unavoidable, say why.
+- A table of all jobs: what, where ([LOCAL PC], [KAGGLE], [COLLEGE MACHINE]), who starts it (you or me), expected time and
+  memory, marked as estimates. Anything above 2 minutes or 2 GB does not run on my PC.
+- What you will not do, and which existing files stay untouched.
+- Each test round uses new variations with new recorded seeds.
+
+Commit nothing. Stop with my manual steps and your agent steps in two separate lists.
+````
+
+and, pasted below it:
+
+````text
+(base) PS <repo>> python data\interim\size_check.py data\raw\chexmask\mimic_head.csv
+columns: ['dicom_id', 'Dice RCA (Mean)', 'Dice RCA (Max)', 'Landmarks', 'Left Lung', 'Right Lung', 'Heart', 'Height', 'Width']
+rows read: 3742, skipped: 1, square: 115, not square: 3627
+points outside the image, sizes as stated:  52 (1.4%)
+points outside the image, sizes exchanged:  1420 (39.2%)
+chest off centre, sizes as stated: 0.025, exchanged: 0.086
+(base) PS <repo>>
+````
+
+*A local folder path in this output was shortened to `<repo>` on 2026-12-27. KVS approved this exception to "exact words".*
+
+**Done:** Message received 2026-12-27T16:05:19.388Z. Worked the changes into `GUIDE_docs/discover/requirements/requirements.md` (R6, R9, R15, their tests, sections 5 and 6). Recorded the size check there: right as stated, ID column `dicom_id`. Read the check script `data/interim/size_check.py`, not the CSV. Ran the script on invented files with a known answer: it reports exchanged sizes when they are exchanged. Added the note for Saad to `KNOWN_ISSUES.md`. Wrote `GUIDE_docs/discover/plans/execution-plan.md` with two units. Stage 3 (user stories) is skipped on KVS's instruction. No application code, no real data, nothing committed.
+**Measured on invented data:** reading by row position gives the same rows as pandas (500 of 500); zone step 0.88 s for one film of 3000 x 2500 and 0.12 s for 1024 x 1024; 165 MB for the masks of one large film. No project tests were run, because no code changed.
+**Proposed, needs KVS's approval:** reading the CheXmask file by row position instead of in chunks; films that are square within the tolerance count as square in R6; the stop in R6 holds for every run type.
+**Decision:** Requirements approved with changes. Awaiting KVS's approval of the execution plan.
+
+## Stage 4 (Execution plan approved, documents committed), 2026-12-27T18:55:23Z
+
+**user said:**
+
+````text
+I approve GUIDE_docs/discover/plans/execution-plan.md with the changes below, including your three proposals: reading by row
+position, almost square films counted as square in R6, and the R6 stop for every run. Do parts A to C, then stop.
+
+PART A: PRIVACY, THEN COMMIT THE DOCUMENTS
+1. In GUIDE_docs/audit.md and every other changed file, replace my local folder path with <repo>. I approve this exception to
+   "exact words". Note in the audit entry that a local path was shortened, without repeating it.
+2. Check that no changed file still holds my Windows user name or a path starting with a drive letter that you added in T2.B1.
+   Report only file names and counts, never the name itself.
+3. Do part B first, so that the committed plan is the corrected one. Then run the key check, show the staged file list, and
+   commit only the changed GUIDE_docs files and KNOWN_ISSUES.md on t2-b1-zones:
+   "docs(t2b1): requirements and execution plan". Do not push.
+
+PART B: CHANGES TO THE EXECUTION PLAN (update requirements.md too where it applies)
+1. Run records. Section 4 says that runs/ is ignored already. That is wrong for runs/registry.csv: it is tracked, so git does
+   not ignore changes to it. Check with git ls-files. Real and open NIH runs therefore write their records under
+   data/interim/t2b1/runs/, with the runs_dir argument of start_run, as scripts/t1b2_n1_validation.py does. Synthetic runs
+   started by the tests write to temporary folders only. Test: a run with the real config leaves runs/registry.csv unchanged.
+   Use invented inputs and temporary paths for this test.
+2. Row positions. A row can span many lines, because "Landmarks" may be a number array written over several lines inside
+   quotes. Test reading by position against pandas for: rows on one line, rows over several lines, Windows and Linux line
+   endings, a duplicate id, and a last row without a line ending. A row that is cut off must be an error, not a silent skip.
+   After reading by position, check that the id in the row is the expected one, and stop if it is not. The message shows no id.
+3. NIH outputs. scripts/devrun_nih.py writes data/processed/devrun_nih/zones.parquet. Our run must write to a different folder
+   and refuse to overwrite that file. Say in the guide which input paths devrun_nih.py expects, for example
+   data/raw/chexmask_v1/ChestX-Ray8.csv.
+4. Download for Kaggle. ming0100/chexmask is a community copy, not an official one. The guide compares the SHA-256 of
+   ChestX-Ray8.csv with the line in PhysioNet's SHA256SUMS.txt (CheXmask 1.0.0) before the file is used. If they differ,
+   delete it and download the file from PhysioNet. Only this one file is downloaded, never the MIMIC file.
+5. Commits. One commit now (part A), one after I approve Unit 1, one after I approve Unit 2. I push only after Unit 2, before
+   the Kaggle jobs. Update the job table.
+
+PART C: STAGE 5, CODE GENERATION PLAN
+Write GUIDE_docs/build/plans/t2-b1-code-gen-plan.md:
+- Small steps with checkboxes, tests before code in every step, and the requirement and seeds of each step.
+- Mark every step AGENT or KVS, with the place: [LOCAL PC], [KAGGLE] or [COLLEGE MACHINE].
+- For each step: the files, the exact test command, and what counts as done.
+- For make_zones and zone_bbox: the exact signatures, inputs, outputs and units.
+- The columns of zone_iou.csv, the config keys with their start values, and the counters that a run prints.
+- Unit 1 ends with a stop. Its report shows the failing first test run, the passing run with pytest summary lines, ruff, and
+  the printed counts of the synthetic run next to the planted counts.
+- In both units, the steps for a deliberate error: put at least five wrong changes into temporary copies of the new code (for
+  example the CP rule on the inner side, a box off by one, the test filter removed) and show that the tests find each one.
+
+No application code yet. Stop with my manual steps and your agent steps in two separate lists.
+````
+
+**Done:** Message received 2026-12-27T18:49:03.742Z. Part B: the five changes are in `GUIDE_docs/discover/plans/execution-plan.md` and, where they apply, in `requirements.md` (R1, R14, R19, R20 and their tests). Part A: a local folder path in the entry "Stage 4 (Execution plan)" was shortened to `<repo>` (2 places). No other changed file holds one. This entry is part of the commit "docs(t2b1): requirements and execution plan". Part C has its own entry below.
+**Checked with commands:** `runs/registry.csv` is tracked by git, so the old plan was wrong. Reading by row position equals pandas in 12 of 12 small invented files, and four of five planted cuts are found. The fifth, a cut inside the last number of the file, cannot be seen in the file itself. PhysioNet's `SHA256SUMS.txt` and Hugging Face show the same SHA-256 for `ChestX-Ray8.csv`; the CSV was not downloaded.
+**Added by the agent, marked "my addition" in requirements.md:** the expected SHA-256 of the CheXmask file is in the config, and the run stops if it differs (R1); a lung whose four zones do not add up to it is refused (R7).
+**Decision:** Execution plan approved with the changes above, including reading by row position, almost square films counted as square in R6, and the stop in R6 for every run.

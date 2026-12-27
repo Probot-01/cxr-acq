@@ -240,3 +240,18 @@ Recorded at the start of the task, 2026-12-25.
   with that paper's report level.
 - A finding with too little gold in both sets stays in F, marked "not validated". KVS confirms this after `check` and before
   `score`; the script does not ask for it.
+
+## T2.B1 (zones from CheXmask, C07)
+In progress since 2026-12-26 on branch `t2-b1-zones`. No code yet.
+- **Requirement for T2.B2 (KVS, 2026-12-26): make no feature for a zone with `area_px` 0.** `quality_ok` depends only on the RCA,
+  so an empty zone can have `quality_ok` True. Without a feature the zone gets no score, and Paper 2 drops it: `build_pair_table`
+  (`src/cxr/paper2/inputs.py`) and `build_nodes` (`src/cxr/paper2/graph_build.py`) keep only rows with a score on both films
+  (checked in the code). The scorer of T2.B3 is not written yet; it must give no score where there is no feature.
+- **For Saad, blocks nothing:** the counts in T3.A1 (`quality_table`) and T3.A3 (`graph_counts`) use `mask_ok` without scores. A zone
+  with `area_px` 0 and a good RCA counts as passed there, so these counts can be a little too high.
+- **For Saad, before the real run:** T2.A1 and the Paper 2 scripts load the whole C07 file. For 240,000 images T2.A1 would need
+  about 56 GB of memory (projection from invented files of 1,000 and 3,000 images; not measured at full size). main3.pdf,
+  section 3.1, plans for 32 GB. The file will have one row group per shard, so it can be read in parts.
+- **For Saad, blocks nothing; to be decided before the split hash is frozen (KVS, 2026-12-27):** ImaGenome's `images_to_avoid.csv`
+  lists images of 1,000 patients that its authors want kept out of training and validation. Of ImaGenome, main3.pdf section 5.2
+  and T1.A2 put only the gold patients (500) into test. Source: the dataset page, https://physionet.org/content/chest-imagenome/1.0.0/

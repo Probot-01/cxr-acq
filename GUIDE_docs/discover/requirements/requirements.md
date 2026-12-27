@@ -1,85 +1,158 @@
-# T1.B2 Requirements: Validation of N1 and the Finding List
+# T2.B1 Requirements: Anatomical Zones from CheXmask and Zone Validation
 
-Status: APPROVED by KVS on 25 Dec 2026, with three additions (in R5, R16 and R19). Changed with the execution plan on the same day: R4, R5, R14, R19, G7 and G9. The T1.B1 version of this file is kept as `t1-b1-requirements.md`.
+Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's changes to the execution plan (same day) are worked into R1, R14, R19 and R20. The T1.B2 version of this file is kept as `t1-b2-requirements.md`.
 
-## 1. Goal
+**Goal:** a tested script that turns CheXmask lung and heart masks into C07 (nine zones per image), with an overlay figure and an IoU table. It is built on invented data. KVS does the open NIH check and the real run.
 
-Compare the report reader N1 with two sets of expert annotations (the gold sets), and propose which of the 8 findings stay in the finding list F. Everything is built and tested on invented data. KVS does the real run later on the approved machine.
+**Words:** RCA is CheXmask's own estimate of mask quality, from 0 to 1. IoU is the overlap of two boxes, from 0 to 1. A shard is one part of the images, saved on its own so that a stopped run can continue. The split hash is a fingerprint of the patient split.
 
-The scoring rules are written once, in `DECISIONS.md`, entry D-T1B2-2. Access to the gold patients is in D-T1B2-1.
+## 1. Requirements
 
-## 2. Requirements
+**Reading**
 
-"Counted" means: a number in the results, never an id.
+- **R1 Config.** Files, column names, id prefix and suffix, shard size, workers and all thresholds are in the config: RCA 0.7, CP fraction 0.15, shape tolerance, coverage bar 0.95, IoU bar 0.5. A missing column stops the run; the message shows column names only.
+  - **Row by row:** the CheXmask file is read by row position, and a row may span several lines. A row that is cut off is an error, never skipped. Each row read by position must hold the expected id, otherwise the run stops. The message shows no id.
+  - **The right file:** its SHA-256 must equal the value in the config, which comes from PhysioNet's `SHA256SUMS.txt` (my addition). A cut inside the last number of the file can only be found this way.
+- **R2 Test films.** They are found by id through C01 and C05, left out before any mask is checked or decoded, and counted. `include_test` is false; true also needs `CXR_UNLOCK_TEST`.
+- **R3 Strict RLE check.** It refuses an odd number of values, values that are not integers, starts or lengths below 1, and runs outside Height x Width. `decode_rle` stays as it is.
+- **R4 RCA.** A value that is not a number from 0 to 1 gives an empty `rca_dice` and `quality_ok` False. Missing and invalid values are counted separately. Otherwise `quality_ok` is RCA >= 0.7.
+- **R5 Size and shape.** The same shape at another size is resampled with nearest neighbour and counted. If the width/height ratios differ by more than the tolerance (start value 0.01, TO VALIDATE), there are no rows.
+- **R6 Size check before the long run.** Before decoding, the script keeps only the ids, heights and widths. It prints how many mask shapes fit the image, and how many fit only with height and width exchanged. The run stops there if more than 5% do not fit (in the config, TO VALIDATE).
+  - The 5% is measured on non-test frontal films with a CheXmask row, valid sizes, and a C01 size that is not square.
+  - Square films fit either way and would hide an exchange, so only their number is printed. The same holds for films that are square within the tolerance of R5 (my addition).
+  - If only square films are left, as in NIH, it prints "no information" instead of a pass, and the run goes on.
 
-### Reading the gold sets
+**Zones**
 
-| ID | Requirement | How it is tested |
+- **R7 Zone rule.** `make_zones` and `zone_bbox` reuse the existing rule, with the CP fraction from the config. A lung with 1 or 2 rows is refused, before and after resampling. The same holds for a lung whose four zones don't add up to it (my addition). With the CP fraction 0.15 that happens only at 1 and 2 rows, but at 0.25 also at 5 rows. Existing callers get the same results as before.
+- **R8 Rows.** Nine rows per image: masks at C01 size, 1-based row-major RLE, inclusive boxes, prefixed ids. They pass the C07 schema, and T2.A1 can read them.
+- **R9 One reason per image.** The first reason that applies counts:
+  - *no rows:* (1) patient not in the split, (2) no CheXmask row, (3) duplicate id with different content, (4) image size 0 in C01, (5) invalid mask size, (6) mask shape does not match the image, (7) malformed RLE, (8) mask missing, (9) lung too small to split;
+  - *nine rows, but not usable:* (10) lung mask empty or not given, (11) heart mask empty or not given, (12) RCA missing or invalid, (13) low mask quality.
+  - **Images with usable zones + all reason counts = non-test frontal images.** Test images are counted separately. The run stops if the sum is wrong.
+  - **Counted only, not a reason:** films where the centre of the right lung does not lie left of the centre of the left lung. The CP rule takes the outer half from the side name, so a mirrored mask would put CP on the inner side. No row changes.
+- **R10 Coverage.** The run prints "usable zones" against the 95% bar, and "has zones" beside it.
+
+**Run**
+
+- **R11 Shards.** Stopping and resuming, running a shard again, and 1 or 2 workers all give identical rows. Changed inputs are refused. A file gets its final name only when it is complete.
+- **R12 `zones.parquet`.** Built shard by shard under the conditions of answer Q3: `write_table` and `read_table` for every shard, one row group per shard, and a check for duplicate keys across all shards.
+- **R13 Split hash.** Every shard and C07 carry it. Our code stops if it differs from the current split when it reads one of them back.
+- **R14 Real and invented runs.** Synthetic runs refuse to write under `data/processed/`. Real runs refuse invented ids. Messages show counts and column names, never ids.
+  - Every run writes a run record. Real and open NIH runs write it to `data/interim/t2b1/runs/`, because git tracks `runs/registry.csv`. Synthetic runs started by the tests write to temporary folders only.
+  - No run writes into `data/processed/devrun_nih/` or over one of its input files.
+
+**Checks of the zones**
+
+- **R15 Overlay figure.** 5 x 5 films, drawn with the config seed from the non-test films that have zones. Only these images are opened. Titles show a number and the quality. A local file links numbers to image ids. Real runs write both to a git-ignored folder under `data/interim/`. If an image file is missing, its panel stays empty, the figure says so, and the case is counted. No other film is drawn instead.
+- **R16 IoU table.** For gold and for silver: nine zone rows and four information rows (the two regions of RUZ and of LUZ alone).
+  - Each row has the median and the count for `quality_ok` images and for all images, the number of empty zones and the number of missing boxes.
+  - Only the `quality_ok` median of the nine zone rows can set the below-bar flag. A row without images has no median, no flag and a reason.
+  - Gold rows say "not computed, decision pending".
+  - The output says that silver boxes are automatic, so silver IoU compares two automatic methods.
+- **R17 Box reader.** It uses the `original_*` fields and converts both boxes to one convention first. RUZ and LUZ use the smallest box around both regions, and need both.
+  - Silver: the image id is taken from the file name, and files of test patients are never opened. If the names do not fit the pattern, the script stops.
+  - Gold: closed by its own flag (default false) and the test lock.
+  - Boxes are cut at the image edge, and a box without area counts as missing (approved by KVS, 27 Dec 2026).
+
+**Around it**
+
+- **R18 Benchmark.** Time and peak memory per image on invented masks of about 3000 x 2500, projected to 240,000 images and compared with the 12-hour limit for the planned number of workers.
+- **R19 Open NIH check.** For films in both files, the rows equal those of `scripts/devrun_nih.py`, and the number left out equals the number of test films. Our rows go to `data/processed/t2b1_nih/`; the file of `devrun_nih.py` is only read.
+- **R20 Guide and git.** `docs/t2b1_runs.md` covers the Kaggle steps and the real run. It names the input paths that `devrun_nih.py` expects, and compares the SHA-256 of `ChestX-Ray8.csv` with PhysioNet's before the file is used. Outputs of the real run are git-ignored.
+
+## 2. Tests
+
+All masks are new and invented: uneven outlines, a lung in two pieces, a heart that overlaps a lung, lungs that touch the image edge, and plain rectangles for values worked out by hand. The environment variable `ZONE_TEST_SEEDS` adds seeds to the fixed ones. "-" means that nothing is random.
+
+| For | Planted or varied | Seeds |
 |---|---|---|
-| R1 | One config file maps both gold sets to C06 findings, states and zones. It holds the file paths (also the ImaGenome gold attributes file), separators, column names and values. Every entry has a comment and is marked NOT VERIFIED. | A comment on every entry; an invented file with other column names is read after changing only the config |
-| R2 | Nothing is dropped silently. A missing column, or an unknown value in a state column, stops the run. An unknown section, finding name or region is counted, and these names go with their counts to a local file in `data/interim/`, so KVS can see what the mapping misses. | One test for each case |
-| R3 | States: Lunguage positive is POS, negative is NEG, tentative is UNC. ImaGenome yes is POS, no is NEG. The strongest state of a study and finding counts. | Hand-made rows with known results |
-| R4 | Only gold entries from FINDINGS and IMPRESSION count; others are counted. ImaGenome's `finalreport` is wider than these two sections, and the results state this limit. If the ImaGenome attributes file has no section column, the section comes from the gold sentences file by sentence id. `absent` is allowed only if the two cannot be joined. | A finding only in a history row stays UNM; the section taken from the sentences file; an entry that matches no sentence or two stops the run |
-| R5 | The list of annotated studies is made before any filter. A finding without an entry in an annotated study is UNM. The number of studies is compared with the documented one (500 and 1,473). For ImaGenome the list comes only from the gold attributes file (PhysioNet names it `gold_attributes_relations_500pts_500studies1st.txt`, NOT VERIFIED until download). The gold sentences file also holds second studies, which must never be scored, so it never adds studies. | A study with only unrelated entries is UNM for all 8 findings; a study outside the gold file is not scored; a study found only in the sentences file is not scored |
-| R6 | A gold study that is not in C02, or has no readable report, is counted by reason and left out. It is not UNM. | One study per reason |
-| R7 | One function turns raw ids into repository ids (`mimic:` prefix). | Ids with and without `p` and `s`, spaces, `.0`, and wrong ids |
+| R1 | Each needed column missing once; the message has no row content; a CP fraction of 0 and of 1/3 is refused | - |
+| R1, positions | Compared with pandas: rows on one line, over several lines and mixed; Windows and Linux line endings; a duplicate id; a last row without a line ending. Rows cut inside the number array and after it, in the middle and at the end: error. A position that leads to another row: stop, no id in the message. Another SHA-256: stop | 6123 |
+| R2 | Test films with a mask that would fail if it were read; the counts; `include_test: true` without the lock | 6101 |
+| R3 | Odd length, `nan`, `1.0 3`, start 0, `-3 2`, length 0 and below, run past the end; then random valid masks with one error added | 6102, 6103 |
+| R4 | 0.7 exactly, just below 0.7, 0, 1, -0.1, 1.2, text, infinity, empty | - |
+| R5 | Plain size change (up and down), ratio just below and just above the tolerance, mask rotated by 90 degrees; after resampling the size is C01 rows x cols and only 0 and 1 occur | 6104 |
+| R6 | A file where all shapes fit, one with exchanged height and width, one just below and one just above the limit; no mask is decoded before the stop. **90% square films, all others exchanged: must stop.** Only square films: "no information", and the run goes on. Films that are almost square | 6105, 6120 |
+| R7 | Lung heights 1, 2, 3 and 4, both sides, widths of 1 and more, random uneven masks: the four zones never overlap and add up to the lung. A lung with 5 rows and the CP fraction 0.25 is refused. Old callers against stored results | 6106, 6107 |
+| R8 | Schema; hand-worked boxes; a film with known descriptors through `descriptors_from_zones` | 6108 |
+| R9, R10 | A small set of films with **every** reason planted a known number of times, some films with two problems, one and two empty cells; coverage and every count equal the planted numbers. One mirrored and one normal film: count 1, rows unchanged | 6109, 6110, 6121 |
+| R11 | Stop after one shard and resume; run one shard again; 1 and 2 workers; changed config, mask file, C01, split or code | 6111 |
+| R12 | The same table through `write_table`: equal rows, column types and `cxr.*` metadata; `read_table` accepts the file; row groups = shards; the same key in two shards; a shard whose RCA values are all empty | 6112 |
+| R13 | C07 and a shard with another hash, and with none | - |
+| R14 | Forbidden output paths, invented ids in a real run; planted ids are searched in all output and error messages. **A run with the real config, invented inputs and temporary paths leaves `runs/registry.csv` unchanged**, and the paths written in the real and NIH configs are git-ignored. Outputs inside `data/processed/devrun_nih/` are refused, and a file there stays unchanged | 6113 |
+| R15 | The same seed gives the same films, another seed gives others; fewer than 25 films; the list of opened files; no id in the titles; a missing image file leaves its panel empty and is counted | 6114, 6115, 6122 |
+| R16 | Hand-worked IoU: identical 1.0, partial, none, touching, and inclusive against half-open (1.0, and 0.81 without conversion). `quality_ok` and all images with different medians; a median of exactly 0.5; a row without images | 6116 |
+| R17 | Files of test patients that would fail if opened; one of two regions missing; a box outside the image; names without an id; gold with flag and lock in all four combinations | 6117 |
+| R18 | Smoke test with at most 5 images on the PC. The benchmark itself runs on Kaggle | 6118 |
+| R19 | The comparison on invented tables that are equal, and with one changed row | 6119 |
+| R20 | `git check-ignore` for every output path of the real config; the guide names only files and config keys that exist, and the SHA-256 in the guide equals the one in the NIH config | - |
 
-### Running N1 and scoring
+The existing test files named in the task stay unchanged and must pass.
 
-| ID | Requirement | How it is tested |
+## 3. Guardrails
+
+| Must never happen | How the code prevents it |
+|---|---|
+| A test film or gold box is read without permission | R2, R17: config flag and `CXR_UNLOCK_TEST`; every unlock is logged |
+| Ids, images or tables from credentialed data reach git or a chat | R14, R15 and R20: counts only, git-ignored folders |
+| A missing or empty zone looks like a normal zone | R9: `area_px` 0 and a counted reason. T2.B2 makes no feature for it (`KNOWN_ISSUES.md`) |
+| A wrong mask is used without notice | R3, R5, R6 and R9 |
+| The zone rule changes because of the IoU | R16 only reports. Only silver may lead to a decision |
+
+No change to `contracts/`, `io.py`, `runs.py`, `configs/shared/zones.yaml`, Saad's files, `scripts/t0b1_devkit.py` or `scripts/devrun_nih.py`. No new dependency.
+
+## 4. When the task is accepted
+
+| Criterion from the card | Shown now on invented data | Developer only |
 |---|---|---|
-| R8 | N1 reads the reports of gold studies only, without an ImaGenome table. | Every row has source `text`; other reports are never opened |
-| R9 | For each gold set and finding: precision, recall and F1 of each state, macro-F1, and NEG read as UNM and UNM read as NEG. Rows with gold UNC are reported separately. | Equal to values worked out by hand; swapping NEG and UNM in the gold lowers the scores |
-| R10 | The rules of D-T1B2-2 for UNC in ImaGenome, resolved findings and lung opacity are applied. The score without each rule is shown beside it, and lung opacity gets the note from Q5. Lunguage entries marked past history, other source or limitation also get a second score without them. | One small example for each rule, with both scores worked out by hand |
-| R11 | "Not enough gold" below 30 studies in a state, counted after setting aside. The number of patients is shown too. | 29, 30 and 31 studies |
-| R12 | Every score has a 95% interval from 2,000 resamples of patients, not studies. | Patients with several studies; same seed, same result; more seeds in each round |
-| R13 | The overall macro-F1 for gate G-P1 follows Q1. | Worked out by hand, with one finding left out |
-| R14 | Zone level is reported beside the study level, split by `zone_inferred`, and never decides the bar. Gold regions without a zone, and places the mapping does not know, are counted and never make N1 wrong. The exact rule is in the execution plan, section 3. | The examples in that section |
-| R15 | N1 is scored as in C06. Mentions lost because the zone is not valid are counted per finding. | "Small effusion in the right upper lung." is scored as UNM and counted once |
+| A. Zones for at least 95% of frontal images, or the shortfall explained | R9, R10: all planted reasons are found | the MIMIC numbers |
+| B. Overlays look plausible to both developers | R15: the figure is made | KVS looks at the open NIH overlays. KVS and Saad judge the MIMIC overlays |
+| C. IoU table complete | R16, R17: hand-worked values match | the silver rows, and the gold rows after a decision. **Not met while gold is pending** |
 
-### Results
+Also developer only: the Kaggle runs (whole test suite, R18, R19) and the real run with its size check (R6).
 
-| ID | Requirement | How it is tested |
+## 5. Do the answers fit together?
+
+Yes, I found no conflict. These points needed care:
+
+1. **The hash check (Q1) and the NIH check (R19).** `devrun_nih.py` writes its C07 without a split hash, so our own check would refuse it. That file is used only as a reference in the comparison, never as our C07.
+2. **The shape rule has a limit.** It cannot see a square mask that was rotated, or a mask that was mirrored or turned upside down.
+   - A mirrored mask is found by the count in R9.
+   - For the other two, the overlays are the only check. The same holds for a film that is mirrored itself, if CheXmask named the lungs by their position in the image.
+3. **Exchanged height and width in the MIMIC file: not found.** CheXmask's public `back_mimic.py` reads `height, width = pad_row["width"], pad_row["height"]`, so the released file could have had them exchanged. KVS's check shows that they are right as stated (section 6). R5 and R6 stay, because they check every film against C01.
+
+## 6. Checked so far, and still open
+
+**Settled by KVS's own check (27 Dec 2026)** on the first 200 MB of the open `MIMIC-CXR-JPG.csv`, on KVS's PC. The agent did not open the file. The check compares the contour points in `Landmarks` with `Height` and `Width` and prints counts only.
+
+- **ID column:** `dicom_id`. All columns: `dicom_id`, `Dice RCA (Mean)`, `Dice RCA (Max)`, `Landmarks`, `Left Lung`, `Right Lung`, `Heart`, `Height`, `Width`.
+- **Sizes: right as stated.** Rows read 3742, skipped 1, square 115, not square 3627.
+
+| Reading of the sizes | Films with points outside the image | Chest off centre |
 |---|---|---|
-| R16 | Metrics table with all 8 findings for both gold sets. It names the round, the backend, the split hash, and the hashes of `reports_n1.py`, `zones.yaml` and the mapping. The results state that they measure the text-only reader, not the MIMIC labels after T1.B1's ImaGenome override. | Integration test on invented data; the statement is in the results |
-| R17 | List of at most 50 disagreements (25 per gold set, order A6): ids, finding, zones, gold state, N1 state, sentence ids. Only in `data/interim/`. | More than 50 planted; the order; the fill-up; no report text |
-| R18 | Text for a `DECISIONS.md` entry: each finding is "keep", "remove" or "not enough gold". The script never changes F. | A planted weak finding is proposed for removal; `zones.yaml` is unchanged |
-| R19 | Two modes. `check` reads and maps everything, prints counts and shows no score. `score` writes the results in its last step. The real config starts with `check`. `check` shows only counts from the gold side and what the mapping misses, never N1's labels or a comparison with the gold. After a `check` run only the mapping config may change, with one exception: before the first score, a bug fix that changes no rule, with a dated note in `DECISIONS.md` naming the commit, and a new `check`. Changing a rule of D-T1B2-2 needs a new decision entry. | N1 is never called in `check`; `score` stops unless rules, code and mapping are the ones checked last; a code change without its note stops; a crash before the last step shows no score |
+| as stated | 52 (1.4%) | 0.025 |
+| exchanged | 1420 (39.2%) | 0.086 |
 
-`check` is there because the gold columns are unknown until the files exist. It lets KVS correct the mapping before any score is seen, and D-T1B2-1 allows runs without scores to be repeated.
+- **The check can tell the two cases apart.** On invented files made the way of `back_mimic.py`, it pointed to "exchanged", with and without a black border (seed 6201, 400 films each).
+- **Limits.** It covers about 1.5% of the file, and it looks at the points, not at the mask codes or at C01. If a few films such as the 52 are exchanged after all, R5 refuses them one by one.
 
-## 3. Guardrails: what must never happen
+**Still open**
 
-| ID | Must never happen | How code prevents it, with a test for each |
-|---|---|---|
-| G1 | Test data is read while the lock is on | The lock in `io.py` is checked before any gold file or report is opened. The run needs `include_test: true` and `CXR_UNLOCK_TEST`. C02 is always read with `split_df` |
-| G2 | Rows of test patients slip through C06 | C06 has no patient column, so the script finds the patient through C02 and checks the split itself. N1's labels of gold patients are never written as a C06 table |
-| G3 | A gold patient is outside the test split | The run stops unless all are in test with `held_out_benchmark=True` |
-| G4 | Report text is loaded from a gold file, or appears in any output | Only the columns named in the config are loaded, and report text columns (in Lunguage `sent`, `report`, `section_report`) are refused. Short annotated words, such as a finding, a place or "resolved", are used in memory. Every output is searched for the invented text |
-| G5 | Patient or study ids in messages, logs or run records | Counts only. The message of `check_benchmarks_in_test` holds ids, so it is replaced by its count |
-| G6 | UNM becomes NEG | Checked in the mapping and in N1's rows |
-| G7 | Real and invented data mix | A real run refuses invented ids. A synthetic run writes only `synthetic_` names and never under `data/processed/`. Tests write only to temporary folders; synthetic tables go to `reports/tables/` only when KVS asks |
-| G8 | Real results are committed by accident | The real result files are listed in `.gitignore`. A real run writes its run record and registry row under `data/interim/`, not to the tracked `runs/registry.csv`. Both last until KVS approves a commit |
-| G9 | A second real scoring by accident | `score` stops if real results for that round exist. After a score, every change needs a new decision entry and a new round, also a bug fix. Every attempt that passes the lock is logged |
-| G10 | The backend is switched silently | The backend comes only from the config. If it cannot be used, the run stops |
-| G11 | Real scores are seen before Saad signs D-T1B2-2 | The real config has `rules_signed: false`. Until KVS changes it, `score` stops before opening any file |
+| Point | What public sources say |
+|---|---|
+| How an empty mask is written | CheXmask's code writes an empty text, which fits your answer to Q2; the page does not say |
+| Silver file names | `<image id>_SceneGraph.json` in the code of another project (`ttanida/rgrg`). The dataset page names the id only inside the file |
+| Is `x2, y2` inclusive? | Not stated. It is a config setting; the `width` fields in the file can settle it |
+| Columns of the gold box file | Not stated |
+| Sources for the open NIH check | Two public Hugging Face datasets hold the files (execution plan, section 6). For `ChestX-Ray8.csv`, the SHA-256 shown there equals PhysioNet's; the guide checks the downloaded file. The folder layout inside `images_001.zip` is not checked |
 
-## 4. Assumptions
+## 7. Drafts for `DECISIONS.md`
 
-Tell me if one is wrong.
+I write them during the build. KVS approves the wording at Finish.
 
-1. Disagreements follow the rules of the bar. Cases that are set aside, or have gold UNC, are counted but not listed.
-2. A study that is in both gold sets is scored in each of them.
-3. F1 is 0 if the gold has a state and N1 never finds it. Precision is left empty if N1 never gives that state.
-4. If the number of annotated studies differs from the documented one, the run reports it and goes on.
-5. The error notes are written by KVS after reading the disagreements. The script gives the list; I prepare an empty template without ids.
-
-## 5. Only KVS can verify
-
-- The real scores, and the names and values in the mapping config.
-- The signed decision on F, before any model is trained.
-- The preconditions: D-T1B2-2 signed by Saad, real C02 and C05, frozen split hash, data access, approved machine.
-
-## 6. Not in this task
-
-Changes to `reports_n1.py`, `zones.yaml`, `contracts/`, `io.py`, `runs.py`, `config.py` or Saad's files; new wording rules; the CheXbert check; the valid (finding, zone) pairs; T2.B3; joining the split and signing its hash.
+1. Test films are left out of C07 until G-P4, and C07 carries the split hash (Q1).
+2. The 95% bar is judged on usable zones (Q2).
+3. The last step of `zones.parquet` does not use `write_table` (Q3).
+4. Gold boxes are pending; only silver may lead to a new zone rule (Q4).
+5. A mask with another shape gives no rows (change 1 to Part 2).

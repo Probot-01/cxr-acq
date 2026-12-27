@@ -1,9 +1,14 @@
 # GUIDE State
 
-- **Active Task:** none
-- **Next:** T2.B1 — Anatomical zones from CheXmask (S3) and zone validation. Not started: no stage begun, no branch yet (the card names `t2-b1-zones`).
+- **Active Task:** T2.B1 — Anatomical zones from CheXmask (S3) and zone validation
+- **Current stage:** Stage 5 — Code generation plan: being written (2026-12-27)
+- **Stages completed:** Stage 1 — Start (approved by KVS, 2026-12-26); Stage 2a — Questions (answered by KVS, 2026-12-26: A to Q1 to Q6, with additions); Stage 2b — Requirements (approved by KVS with changes to R6, R9 and R15, 2026-12-27); Stage 4 — Execution plan (approved by KVS with five changes, 2026-12-27)
+- **Next:** Stage 6 — Unit 1, only after approval of the code generation plan (Stage 3, user stories, was skipped on KVS's instruction)
+- **Size check (KVS, 2026-12-27):** height and width in CheXmask's `MIMIC-CXR-JPG.csv` are right as stated (first 200 MB); the ID column is `dicom_id`. The masks need not be rebuilt.
+- **Branch:** `t2-b1-zones`, created 2026-12-26 from `main` at 8f9ac07. Commits planned: documents (2026-12-27), after Unit 1, after Unit 2. KVS pushes only after Unit 2.
 - **Developer:** KVS
-- **Upstream sync (checked with git, 2026-12-26):** local `main` and `origin/main` are the same commit, 7f5d3ab. It holds T1.B1 (pull request 4) and T1.B2 (pull request 5).
+- **Upstream sync (checked with git, 2026-12-26):** `docs-pending-work` is merged into `origin/main` through pull request 6 (8f9ac07). Local `main` was fast-forwarded to it, so both are the same commit.
+- **Limits:** no licensed data and no approved machine. T2.B1 is built on invented data. KVS runs the open NIH check on Kaggle; the real run comes later on the college machine.
 - **Waiting work:** see the section "Deferred work: KVS (Workstream B)" in `KNOWN_ISSUES.md`.
 - **Test command (PowerShell):** `$env:PYTHONPATH="src"; $env:MPLBACKEND="Agg"; python -m pytest`. On this PC run it in parts: 8 GB RAM.
 - **Data:** no real data is in use. Work is on invented data only.
@@ -24,6 +29,6 @@
   - **Carry into the requirements (KVS, 2026-12-25):** apply the test lock explicitly (`split_df`, plus an own check for C06, which has no `subject_id`), with D-T1B2-1 as the only exception; only counts in error messages, never patient ids; a config entry for the ImaGenome gold attributes file; real-run outputs and registry rows stay out of commits until KVS approves them; backend `patterns`, named in the results.
   - **D-T1B2-2 is APPROVED (2026-12-26):** by KVS, with Saad's permission, relayed by KVS; Saad did not sign it himself. TO VALIDATE items stay open. The strongest state is kept, as in main3.pdf T1.B1, not the last annotation of the ImaGenome paper.
   - **Before the real run (KVS only):** D-T1B2-1 (opening the gold patients' reports) is approved with its additions; D-T1B2-2 (scoring rules) is approved; `rules_signed` stays false until KVS sets it on the approved machine; KVS confirms the "not validated" findings after `check`; real C02 and C05; frozen split hash (Saad, T1.A2); data access; approved machine (not known yet).
-  - **Records:** still under the plain names (`requirements.md`, `requirement-verification-questions.md`, `execution-plan.md`), and `build/plans/t1-b2-code-gen-plan.md`; audit entries in `audit.md`.
+  - **Records:** kept with the prefix `t1-b2-` in `discover/` (renamed 2026-12-26, content unchanged, so links inside them still use the plain names) and `build/plans/`; audit entries in `audit.md`.
 - **T1.B1 — Four-state report reader N1:** merged into `origin/main` (pull request 4). Saad confirms the review (relayed by KVS, 2026-12-25; not a GitHub review). Its records are kept with the prefix `t1-b1-` in `discover/` and `build/plans/`; its audit entries stay in `audit.md`. Open items: CheXbert check pending; backend of the real run (KVS and Saad); clause 6 of CheXbert's licence (mentor); MIMIC version at download.
 - **T0.B1 — Open-data development kit:** finished. Open items then recorded: overlay alignment on real NIH X-rays; NIH chronology (assumption); TAIX shard 1 of 37; `runs/registry.csv` handling (Saad).
