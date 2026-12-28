@@ -2519,3 +2519,47 @@ End with my manual steps and your agent steps in two separate lists.
 **Criteria of the card:** (A) zones for at least 95% of frontal images: met on open data only (98.5% of 1548 NIH films), open for MIMIC. (B) Overlays plausible to both developers: open; the NIH films were checked by KVS only. (C) IoU table complete: open; tested on invented boxes only, the silver and gold rows are missing. T2.B1 is **not complete**: code finished, real run deferred.
 **Documents:** `docs/t2b1_runs.md` (results, section 1.5), `docs/datasets.md` (three downloads), `KNOWN_ISSUES.md` (status, notes, limits, deferred work), `DECISIONS.md` (D-T2B1-1 to D-T2B1-5), plan, requirements and state. Tests that read them: guide tests "13 passed, 42 deselected in 70.58s (0:01:10)"; tests that read `DECISIONS.md` "8 passed, 48 deselected in 95.92s (0:01:35)".
 **Decision:** D-T2B1-1, 2, 3 and 5 approved by KVS, with the changed number in D-T2B1-3; not yet seen by Saad. D-T2B1-4 is open until KVS, Saad and the mentor decide, before G-P2. Commit 4 is allowed if only documents changed; no push, no merge.
+
+## Stage 7 (Finish, note on panel 22 revised), 2026-12-28T12:06:50Z
+
+**user said:**
+
+````text
+Panel 22 — Note (a): The lower-left lung boundary is obscured by a bright region. LLZ and LCP appear to remain within the lower lateral chest, although their exact anatomical boundary cannot be confidently determined from this film.
+
+revise with this note
+````
+
+**Done:** Message received 2026-12-28T12:06:27.775Z. In `KNOWN_ISSUES.md`, section T2.B1, note (a) now has KVS's wording for panel 22. It replaces the statement that LLZ and LCP overlap the heart there. The statement about panel 24 and note (b) are unchanged, because the message names only panel 22 and note (a). No rule, code, config or test changed.
+**Decision:** Wording for panel 22 given by KVS. Awaiting KVS's approval of a commit.
+
+## Stage 7 (Finish, note on panel 22 corrected, commit 5), 2026-12-28T12:08:21Z
+
+**user said:**
+
+````text
+Yes, you may make this commit, with one correction.
+
+1. NOTE (a) in KNOWN_ISSUES.md, section T2.B1
+My new wording on panel 22 adds to the earlier statement. It does not replace it: the overlap with the heart is visible in the figure. Use this text:
+
+(a) Panel 22 (RCA 0.82): the lower boundary of the patient's left lung is obscured by a bright region. LLZ and LCP appear to remain within the lower lateral chest, although their exact anatomical boundary cannot be confidently determined from this film. Both zones overlap the heart there, and slightly also in panel 24 (RCA 0.85). A good RCA does not prove that every zone is right.
+
+Note (b) stays as it is.
+
+2. NUMBER OF COMMITS
+Before you commit, run: git log --oneline origin/main..HEAD
+I count four commits after commit 4 (8868c48, d4f6912, 9a898b9, c549702), not five. Show me the list. If there is a commit that is not one of these four, stop, don't commit, and tell me what it holds. If there are four, correct the number in your report: the pull request will show five commits after this one.
+
+3. COMMIT
+Update GUIDE_docs/GUIDE_state.md and GUIDE_docs/audit.md, run the key check and show the staged files. Only documents.
+Subject: docs(t2b1): revise the note on panel 22
+Do not push and do not merge.
+
+4. REPORT
+The commit list, the staged files and the new hash. Then stop.
+````
+
+**Done:** Message received 2026-12-28T12:07:59.485Z. Note (a) in `KNOWN_ISSUES.md`, section T2.B1, has KVS's text. The entry above treated the wording on panel 22 as a replacement; that was wrong, it adds to the overlap with the heart. The two RCA values are from KVS; the agent did not open the figure. Note (b) is unchanged.
+**Number of commits:** before this commit, `git log --oneline origin/main..HEAD` lists four: 8868c48, d4f6912, 9a898b9, c549702. The agent's reports said five and then six for the pull request; right is four before and five after this commit.
+**Decision:** Commit 5 approved by KVS, documents only. No push, no merge.

@@ -255,8 +255,10 @@ invented data. The checks on Kaggle (whole test suite, benchmark, comparison on 
 developers, and the silver and gold rows of the IoU table are missing.
 - **NIH figure, checked by KVS on 2026-12-28: all 25 films are plausible.** This is evidence from open data. It does not replace the
   check of the MIMIC overlays by both developers. Two notes for that check and for the IoU table; no rule changes now:
-  - (a) In panel 22, and slightly in 24, LLZ and LCP overlap the heart, although the RCA is above 0.7. A good RCA does not prove
-    that every zone is right.
+  - (a) Panel 22 (RCA 0.82): the lower boundary of the patient's left lung is obscured by a bright region. LLZ and LCP appear to
+    remain within the lower lateral chest, although their exact anatomical boundary cannot be confidently determined from this
+    film. Both zones overlap the heart there, and slightly also in panel 24 (RCA 0.85). A good RCA does not prove that every zone
+    is right.
   - (b) In panels 4, 15 and 22 one CP zone is wide and flat. That follows the rule of the card. The silver IoU has to show whether
     the rule is good enough.
 - **Two limits of the Kaggle checks:**
