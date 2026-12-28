@@ -311,18 +311,18 @@ An image enters a median only if the zone is not empty and the box exists.
 
 Exact cells and commands come with `docs/t2b1_runs.md` in step 2.8.
 
-- [ ] **3.1 KVS [LOCAL PC]:** push the branch.
-- [ ] **3.2 KVS [KAGGLE]:** set up the notebook, print the commit hash, download the three files, compare the SHA-256.
-- [ ] **3.3 KVS [KAGGLE]:** run the whole test suite with `ZONE_TEST_SEEDS` set to 6151 to 6154.
-- [ ] **3.4 KVS [KAGGLE]:** run the benchmark.
-- [ ] **3.5 KVS [KAGGLE]:** run `scripts/devrun_nih.py`, then our script, then the comparison.
-- [ ] **3.6 KVS [LOCAL PC]:** look at the NIH overlays and paste the outputs back.
-- [ ] **3.7 AGENT [LOCAL PC]:** compare the outputs with R18 and R19, and record them with the commit hash. If a run fails, I find the cause before I change anything; fixes get new seeds from 6181 on.
+- [x] **3.1 KVS [LOCAL PC]:** push the branch.
+- [x] **3.2 KVS [KAGGLE]:** set up the notebook, print the commit hash, download the three files, compare the SHA-256.
+- [x] **3.3 KVS [KAGGLE]:** run the whole test suite with `ZONE_TEST_SEEDS` set to 6151 to 6154. (Done in two cells: the five files of T2.B1 with these seeds, then the whole suite with the fixed seeds.)
+- [x] **3.4 KVS [KAGGLE]:** run the benchmark.
+- [x] **3.5 KVS [KAGGLE]:** run `scripts/devrun_nih.py`, then our script, then the comparison.
+- [x] **3.6 KVS [LOCAL PC]:** look at the NIH overlays and paste the outputs back.
+- [x] **3.7 AGENT [LOCAL PC]:** compare the outputs with R18 and R19, and record them with the commit hash. If a run fails, I find the cause before I change anything; fixes get new seeds from 6181 on.
 
 ## 8. Finish
 
-- [ ] **4.1 AGENT [LOCAL PC]:** every criterion with PASS or FAIL and its evidence, the developer-only list, audit and state, key check, staged files. The Kaggle results need one more commit of documents; I ask for it here.
-- [ ] **4.2 KVS [LOCAL PC]:** approve the wording for `DECISIONS.md` and the last commit.
+- [x] **4.1 AGENT [LOCAL PC]:** every criterion with PASS or FAIL and its evidence, the developer-only list, audit and state, key check, staged files. The Kaggle results need one more commit of documents; I ask for it here.
+- [x] **4.2 KVS [LOCAL PC]:** approve the wording for `DECISIONS.md` and the last commit.
 - [ ] **4.3 KVS [COLLEGE MACHINE], later:** the real run, with `docs/t2b1_runs.md`.
 - [ ] **4.4 KVS and Saad [COLLEGE MACHINE], later:** judge the MIMIC overlays.
 

@@ -2448,3 +2448,74 @@ End with my manual steps and your agent steps in two separate lists.
 **Deliberate errors:** tolerance 1e-3, and no error if no gold id matches: both found, by the unit tests and by the script tests, in temporary copies.
 **Old tests changed because of the fixes:** the RCA step in the comparison test is 1e-6 instead of the smallest possible step (fix 1); the script test with flag and lock but without gold films expects the `BoxError` instead of a table that says "no image has this zone and a box" (fix 4); and the test of fix 2.
 **Decision:** Unit 2 approved with choices 1 to 10 and the four fixes. Commit 3 is allowed if every check passes; no push. The five drafts for `DECISIONS.md` wait until Finish.
+
+## Stage 6 (step 3.7, Kaggle results) and Stage 7 (Finish), 2026-12-28T11:51:56Z
+
+**user said:**
+
+````text
+NIH figure, checked by me (KVS) on 2026-12-28: all 25 films are plausible. Record two notes in KNOWN_ISSUES.md, T2.B1, for the check of the MIMIC overlays and the IoU table. (a) In panel 22, and slightly in 24, LLZ and LCP overlap the heart, although the RCA is above 0.7: a good RCA does not prove that every zone is right. (b) In panels 4, 15 and 22 one CP zone is wide and flat. That follows the rule of the card; the silver IoU has to show whether the rule is good enough. Change no rule now.
+
+
+
+The Kaggle run is done, on commit 9a898b9. All nine cells passed. Go on with step 3.7 and Stage 7, Finish. Change documents only: no code, no config, no test.
+
+KAGGLE RESULTS (4 cores, 31 GB, Python 3.12.3, pandas 3.1.2)
+- Cell 3, seeds 6151 to 6154: 1083 passed in 474.55s
+- Cell 4, whole suite: 1937 passed in 819.07s
+- Cell 5, 60 invented films of 3000 x 2500:
+  1 worker 0.322 s per film, 322 MB; 2 workers 0.337 s, 334 MB; 4 workers 0.468 s, 329 MB
+  build 0.00115 s per film; 31.2 KB on disk and 76.2 KB in memory per film
+  projected for 240,000 films: 7.1 GB on disk, 17.4 GB in memory, 3.9767 hours with 8 workers; within the limit of 12
+- Cell 6: sizes 2010553014, 9003499 and 2192460565; SHA-256 of ChestX-Ray8.csv as expected and equal to PhysioNet's line; 4999 images
+- Cell 7: 2000 images, 528 patients, 1472 pairs, 18000 zone rows, 1971 images with quality_ok; split 317 fit, 98 test, 51 val, 33 cal_p2, 29 cal_p1
+- Cell 8, zones: n_test_left_out 452, n_frontal 1548, n_rows_in_file 112120, size_check "no information" (1548 square), n_usable 1525, share_usable 0.9851 (reached), n_has_zones 1548, low_quality 23, every other reason 0, n_resampled 0, n_mirrored 0, 25 films drawn, 0 missing, 0 unusable, 28.2 s with 4 workers
+- Cell 8, comparison: n_test_films 452, n_left_out 452, n_films_both 1548, 13932 of 13932 rows equal, every difference 0, largest_rca_difference 0.0, result equal
+- Cell 9: 13 files. They are in data/interim/t2b1/kaggle/ on my PC. You may read the metrics.json files there to check these numbers. Don't commit anything from that folder.
+
+1. RECORD
+- Compare the results with R18 and R19 and record them with the commit hash in GUIDE_docs/audit.md.
+- docs/t2b1_runs.md: "Nothing in this guide has been run yet" is no longer true. Say that Part 1 ran on 2026-12-28 on 9a898b9, with a short table of results. Part 2 has not run.
+- KNOWN_ISSUES.md, T2.B1: the Kaggle checks are done. Add the measured run time beside the 0.7 s of my PC. Keep every point that is still open.
+- Write down two limits. (a) All NIH films are square and none was resampled, so the size check and the resampling are tested on invented films only. (b) The projection assumes that 8 workers are as fast per film as 4; with 4 workers it is about 7.9 hours.
+- My look at the NIH figure is evidence from open data. It does not replace the check of the MIMIC overlays by both developers.
+
+2. docs/datasets.md
+Record for the CheXmask file: ChestX-Ray8.csv, folder OriginalResolution, version 1.0.0, downloaded on Kaggle on 2026-12-28 from the community copy ming0100/chexmask on Hugging Face, SHA-256 48766ab0268235d63666bb2bacbd9f642b33fce7c1be40b9e1ecb381605545fa, equal to PhysioNet's SHA256SUMS.txt. Keep the entry of 2026-12-18.
+For images_001.zip and Data_Entry_2017_v2020.csv (alkzar90/NIH-Chest-X-ray-dataset, same day) record the sizes and that no SHA-256 was taken.
+
+3. DECISIONS.md
+I approve the five drafts D-T2B1-1 to D-T2B1-5 with these changes:
+- D-T2B1-3: "about 17 GB for 240,000 films, projected on Kaggle" instead of about 16 GB.
+- D-T2B1-4: mark it OPEN in the title. Add that the form of the image ids in the gold file has to be settled too.
+- Sign-off under 1, 2, 3 and 5: "KVS (2026-12-28). Not yet seen by Saad." Under 4: "Open: KVS, Saad and the mentor, before G-P2."
+Use the form of the other entries. Add them at the end and change no older entry.
+
+4. ACCEPTANCE CRITERIA
+Give me a table with every criterion of the T2.B1 card, the evidence, and one status: met, met on open or invented data only, or open.
+- Zones for at least 95% of frontal images or the shortfall explained: shown on NIH (98.5%); open for MIMIC.
+- Overlays look anatomically plausible to both developers: NIH checked by KVS only; open for MIMIC, KVS and Saad.
+- IoU table complete: code tested on invented boxes; the silver and gold rows are open.
+Don't call T2.B1 complete. The status is "code finished, real run deferred", as for T1.B2. Put the open points into "Deferred work: KVS" in KNOWN_ISSUES.md. Update GUIDE_docs/GUIDE_state.md, also "Nothing is pushed yet".
+
+5. COMMIT 4
+You may make this commit on t2-b1-zones without asking again if only documents changed, the key check finds nothing, and no file from data/ is staged. Show the staged files first.
+Subject: docs(t2b1): Kaggle results, decisions and status
+Do not push and do not merge. If anything in the results contradicts R18 or R19, don't commit, and tell me.
+
+6. REPORT
+The acceptance table, the staged files, the commit hash, and a short text for the pull request to main: what it adds, what is tested, what is still open, and what Saad should look at (C07 now holds no test films, the five decisions, the memory of T2.A1).
+End with my manual steps and your agent steps in two separate lists.
+````
+
+**Done:** Message received 2026-12-28T11:44:54.851Z. Documents only; no code, config or test changed.
+**Step 3.7, KVS's Kaggle run on commit 9a898b9 (9a898b9d09aeba7325f4eaba0dd4301881cf5ff7):**
+- **R18 (benchmark): met.** 60 invented films of 3000 x 2500; 0.322, 0.337 and 0.468 s per film and 322, 334 and 329 MB per worker with 1, 2 and 4 workers. Projected for 240,000 films with 8 workers: 3.9767 hours, limit 12, "within the limit".
+- **R19 (NIH comparison): met.** 1548 films in both files, 13932 of 13932 rows equal, every difference 0, largest RCA difference 0.0, "equal". Left out: 452 films, the same as the number of test films. Our rows went to `data/processed/t2b1_nih/`.
+- **Tests on Kaggle:** T2.B1 with seeds 6151 to 6154 "1083 passed in 474.55s"; whole suite "1937 passed in 819.07s". At this commit pytest also collects 1083 and 1937 tests, so none was skipped.
+- **Checked by the agent:** the numbers of cells 5, 8 and 9 equal the three `metrics.json` files and the number of files in `data/interim/t2b1/kaggle/`. The numbers of cells 3, 4, 6 and 7 and the look at the figure are KVS's report. The agent also read `env.json` and `registry.csv` there (versions and run records, no ids), not the figure or its list of ids.
+- **Found on the way:** the records of cell 8 say `9a898b9-dirty`. Cell 7 runs `devrun_nih.py`, which overwrites two tracked files (`reports/figures/devrun_nih_overlay.png`, `reports/tables/devrun_nih_counts.json`); the record of cell 5, before it, says `9a898b9`. The code version in the fingerprint equals that of `zones.py` and `chexmask.py` at 9a898b9.
+**Figure:** KVS checked the 25 NIH films on 2026-12-28: all plausible. Two notes are in `KNOWN_ISSUES.md`. No rule changed.
+**Criteria of the card:** (A) zones for at least 95% of frontal images: met on open data only (98.5% of 1548 NIH films), open for MIMIC. (B) Overlays plausible to both developers: open; the NIH films were checked by KVS only. (C) IoU table complete: open; tested on invented boxes only, the silver and gold rows are missing. T2.B1 is **not complete**: code finished, real run deferred.
+**Documents:** `docs/t2b1_runs.md` (results, section 1.5), `docs/datasets.md` (three downloads), `KNOWN_ISSUES.md` (status, notes, limits, deferred work), `DECISIONS.md` (D-T2B1-1 to D-T2B1-5), plan, requirements and state. Tests that read them: guide tests "13 passed, 42 deselected in 70.58s (0:01:10)"; tests that read `DECISIONS.md` "8 passed, 48 deselected in 95.92s (0:01:35)".
+**Decision:** D-T2B1-1, 2, 3 and 5 approved by KVS, with the changed number in D-T2B1-3; not yet seen by Saad. D-T2B1-4 is open until KVS, Saad and the mentor decide, before G-P2. Commit 4 is allowed if only documents changed; no push, no merge.

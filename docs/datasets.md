@@ -12,11 +12,11 @@ downloaded in the last two columns.
 | MS-CXR-T v1.0.0 | Credentialed | - | main test | PhysioNet | | |
 | Lunguage v1.0.0 | Credentialed | N1 validation | N1 validation | PhysioNet | | |
 | VinDr-CXR v1.0.0 | Credentialed | external test | - | PhysioNet | | |
-| CheXmask v1.0.0 | Open CC BY 4.0 | zones | zones, descriptors | PhysioNet (open) | v1.0.0 (`ChestX-Ray8.csv`) | 2026-12-18 |
+| CheXmask v1.0.0 | Open CC BY 4.0 | zones | zones, descriptors | PhysioNet (open) | v1.0.0 (`ChestX-Ray8.csv`) | 2026-12-18; 2026-12-28 on Kaggle, see below |
 | CheXpert test + CheXlocalize | Registration | external test | - | Stanford AIMI | | |
 | CheXpert Plus | Registration | - | order-only external check | Stanford AIMI | | |
 | PadChest | Registration | secondary external | external stable pairs | BIMCV | | |
-| NIH ChestX-ray14 | Open | dev kit | dev kit (pairs by follow-up index) | NIH | `Data_Entry_2017_v2020.csv` | 2026-12-18 |
+| NIH ChestX-ray14 | Open | dev kit | dev kit (pairs by follow-up index) | NIH | `Data_Entry_2017_v2020.csv` | 2026-12-18; 2026-12-28 on Kaggle, see below |
 | TAIX-Ray | Open CC BY 4.0 | - | E2.0b; dev kit | Hugging Face | `taix_metadata.csv` = shard 1 of 37 only (`train-00000-of-00037.parquet`, fold 0, 3,719 images) | 2026-12-18 |
 | CheXTemporal gold | CC BY-NC (check) | - | external test if released | not released | | |
 
@@ -49,6 +49,19 @@ downloaded in the last two columns.
   "Effusions have resolved." is NEG with `phrase_type=resolved`: current absence with a historical
   resolution qualifier. C06 is unchanged and has no separate state for it.
 - Raw data stays under `data/raw/` and is never committed.
+
+## Downloads on Kaggle for T2.B1 (2026-12-28)
+
+Three open files for the NIH check of the zones (`docs/t2b1_runs.md`, cell 6), all from Hugging Face.
+
+| File | Dataset and version | Source | Size (bytes) | SHA-256 |
+|---|---|---|---|---|
+| `ChestX-Ray8.csv`, folder `OriginalResolution` | CheXmask 1.0.0 | `ming0100/chexmask`, a community copy | 2,192,460,565 | `48766ab0268235d63666bb2bacbd9f642b33fce7c1be40b9e1ecb381605545fa` |
+| `images_001.zip`, 4,999 images | NIH ChestX-ray14 | `alkzar90/NIH-Chest-X-ray-dataset` | 2,010,553,014 | not taken |
+| `Data_Entry_2017_v2020.csv` | NIH ChestX-ray14 | `alkzar90/NIH-Chest-X-ray-dataset` | 9,003,499 | not taken |
+
+The SHA-256 of `ChestX-Ray8.csv` equals the line in PhysioNet's `SHA256SUMS.txt` for CheXmask 1.0.0. The two NIH files were not
+compared with the originals.
 
 ## PadChest pairs for E2.4 (T5.A2)
 

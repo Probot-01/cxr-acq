@@ -106,3 +106,32 @@ Fixed before anyone sees a real score. The real run produces scores only after K
 - **Split:** the split hash is fixed within a round in the same way. Another split needs a new entry and a new round, also before the first score. (added 2026-12-26)
 - **What the script enforces:** it stops if one of these changed within a round: the numbers and lists under rules in the config, the seed, the backend with its CheXbert settings (device and batch size may change), or the split hash. It also stops if one of seven code files changed without a commit that this file names: reports_n1.py, zones.yaml, n1_gold.py, n1_validation.py, t1b2_n1_validation.py, t1b1_labels.py and resampling.py. A score needs a finished check with the same code and mapping. The script cannot judge whether a fix changes a rule, and it does not ask whether KVS confirmed the "not validated" findings. It does not notice a change in C02, the gold files, the reports or any other code file, so KVS keeps these the same. (added 2026-12-26)
 Sign-off: KVS (2026-12-25; additions 2026-12-26). Saad: permission given to KVS, relayed by KVS on 2026-12-26.
+
+## D-T2B1-1 (2026-12-28) Zones leave out test films until G-P4
+- C07 holds no rows for test patients. They are only counted, and C07 is made again at G-P4.
+- Effect: C07 depends on the split. The file carries the split hash, and our code refuses another one. `read_table` does not check this for C07.
+- Reason: main3.pdf, rule 5.
+Sign-off: KVS (2026-12-28). Not yet seen by Saad.
+
+## D-T2B1-2 (2026-12-28) The 95% bar is judged on usable zones
+- Usable means that both lungs and the heart are not empty, and RCA is at least 0.7. "Has zones", without the RCA, is printed beside it.
+- Films that are not usable get exactly one of 13 reasons.
+- Reason: main2.pdf, section 4.3, calls zones with a low RCA unavailable.
+Sign-off: KVS (2026-12-28). Not yet seen by Saad.
+
+## D-T2B1-3 (2026-12-28) The last step of `zones.parquet` does not use `write_table`
+- Every shard is written with `write_table` and checked with `read_table`. The shards are then joined one by one.
+- Reason: `write_table` needs the whole table in memory (about 17 GB for 240,000 films, projected on Kaggle).
+Sign-off: KVS (2026-12-28). Not yet seen by Saad.
+
+## D-T2B1-4 (2026-12-28) Gold boxes wait for a decision - OPEN
+- The gold rows of the IoU table say "not computed, decision pending".
+- The decision has to cover opening the boxes and making zones for the gold films. It is needed before G-P2.
+- The form of the image ids in the gold file has to be settled too.
+- Only silver results may lead to a new zone rule, so that the rule is not tuned on test patients.
+Sign-off: Open: KVS, Saad and the mentor, before G-P2.
+
+## D-T2B1-5 (2026-12-28) A mask with another shape gives no rows
+- The same shape at another size is resampled to the image size.
+- If the width/height ratios differ by more than 0.01 (TO VALIDATE), the film gets no zones and is counted.
+Sign-off: KVS (2026-12-28). Not yet seen by Saad.

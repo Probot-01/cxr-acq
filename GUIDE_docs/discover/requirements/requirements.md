@@ -1,6 +1,6 @@
 # T2.B1 Requirements: Anatomical Zones from CheXmask and Zone Validation
 
-Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's changes to the execution plan (same day) are worked into R1, R14, R19 and R20. The rule for open runs in R14 is from the approval of the code generation plan, same day. The local list in R9 and the message about damaged shards in R11 came with the approval of Unit 1, same day. The rounding tolerance in R19 and the stop for unknown gold ids in R17 came with the approval of Unit 2, 28 Dec 2026. The T1.B2 version of this file is kept as `t1-b2-requirements.md`.
+Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's changes to the execution plan (same day) are worked into R1, R14, R19 and R20. The rule for open runs in R14 is from the approval of the code generation plan, same day. The local list in R9 and the message about damaged shards in R11 came with the approval of Unit 1, same day. The rounding tolerance in R19 and the stop for unknown gold ids in R17 came with the approval of Unit 2, 28 Dec 2026. R18 and R19 are met by KVS's Kaggle run on commit 9a898b9, same day (`docs/t2b1_runs.md`, section 1.5). The T1.B2 version of this file is kept as `t1-b2-requirements.md`.
 
 **Goal:** a tested script that turns CheXmask lung and heart masks into C07 (nine zones per image), with an overlay figure and an IoU table. It is built on invented data. KVS does the open NIH check and the real run.
 
@@ -147,11 +147,11 @@ Yes, I found no conflict. These points needed care:
 | Silver file names | `<image id>_SceneGraph.json` in the code of another project (`ttanida/rgrg`). The dataset page names the id only inside the file |
 | Is `x2, y2` inclusive? | Not stated. It is a config setting; the `width` fields in the file can settle it |
 | Columns of the gold box file | Not stated |
-| Sources for the open NIH check | Two public Hugging Face datasets hold the files (execution plan, section 6). For `ChestX-Ray8.csv`, the SHA-256 shown there equals PhysioNet's; the guide checks the downloaded file. The folder layout inside `images_001.zip` is not checked |
+| Sources for the open NIH check | Two public Hugging Face datasets hold the files (execution plan, section 6). For `ChestX-Ray8.csv`, the SHA-256 shown there equals PhysioNet's; the guide checks the downloaded file. **Settled on Kaggle, 28 Dec 2026:** the SHA-256 of the downloaded file is right, and `images_001.zip` holds 4,999 images in `images/` |
 
 ## 7. Drafts for `DECISIONS.md`
 
-I write them during the build. KVS approves the wording at Finish.
+Approved by KVS on 28 Dec 2026 and entered as D-T2B1-1 to D-T2B1-5. Number 4 is open.
 
 1. Test films are left out of C07 until G-P4, and C07 carries the split hash (Q1).
 2. The 95% bar is judged on usable zones (Q2).

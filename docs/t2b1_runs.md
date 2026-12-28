@@ -1,7 +1,10 @@
 # T2.B1: the Kaggle checks and the real run
 
 For KVS. Part 1 runs on Kaggle with invented masks and open NIH files. Part 2 runs on the approved college machine with
-MIMIC. Nothing in this guide has been run yet; times are estimates.
+MIMIC.
+
+**Part 1 ran on 2026-12-28 on commit `9a898b9`, and all nine cells passed (section 1.5). Part 2 has not run.** The times at the
+cells and in Part 2 are estimates.
 
 - The zone script: `scripts/t2b1_zones.py`. The two open checks: `scripts/t2b1_open_checks.py`.
 - What is decided: `GUIDE_docs/discover/requirements/requirements.md`.
@@ -199,7 +202,33 @@ Open `data/interim/t2b1/kaggle/t2b1/nih_overlay.png`. For each of the 25 films:
 ### 1.4 Enter the dataset
 
 main3.pdf, section 3.4, asks for the version, the date and the SHA-256 of every dataset. In `docs/datasets.md`, enter the
-name, version, download date and SHA-256 of `ChestX-Ray8.csv`, and that it came from the copy `ming0100/chexmask`.
+name, version, download date and SHA-256 of `ChestX-Ray8.csv`, and that it came from the copy `ming0100/chexmask`. For the
+download of 2026-12-28 this is done.
+
+### 1.5 Results of 2026-12-28
+
+Run by KVS on commit `9a898b9`, with 4 cores, 31 GB of memory, Python 3.12.3 and pandas 3.1.2.
+
+| Cell | Result |
+|---|---|
+| 3, tests of T2.B1 with seeds 6151 to 6154 | `1083 passed in 474.55s` |
+| 4, whole test suite | `1937 passed in 819.07s` |
+| 5, one film of 3000 x 2500 | 0.322 s with 1 worker, 0.337 s with 2, 0.468 s with 4; at most 334 MB per worker |
+| 5, projected for 240,000 films | 3.98 hours with 8 workers (limit 12), 7.1 GB on disk, 17.4 GB for the whole table in memory |
+| 6, three open files | sizes and SHA-256 as expected, 4999 images |
+| 7, older NIH script | 2000 images, 528 patients, 18000 zone rows, 1971 images with `quality_ok` |
+| 8, our script | 452 test films left out; 1525 of 1548 films usable (98.5%, bar 95%); the other 23 have low quality |
+| 8, comparison | 13932 of 13932 rows equal, `largest_rca_difference: 0.0`, `result: equal` |
+| 9, files | `13 files in t2b1_kaggle.zip` |
+| Figure, section 1.3 | all 25 films plausible (KVS); two notes in `KNOWN_ISSUES.md`, section T2.B1 |
+
+- **Square films only.** All NIH films are square and none was resampled. The size check and the resampling are therefore tested
+  on invented films only.
+- **The projection assumes that 8 workers are as fast per film as 4.** With 4 workers it is about 7.9 hours. It leaves out
+  reading the CheXmask file, the figure and the IoU table.
+- **`9a898b9-dirty` in the run records of cell 8** comes from cell 7, which overwrites two tracked files (a figure and a table of
+  counts). The zone code was unchanged: its fingerprint in `metrics.json` equals that of the commit.
+- The look at the NIH figure is evidence from open data. It does not replace the look at the MIMIC figure by both developers.
 
 ## Part 2: the real run on the college machine
 
@@ -209,7 +238,7 @@ Only after the machine is approved. Only KVS works there. The commands are for L
 
 All of these must be true:
 
-- [ ] Part 1 is done, with `result: equal` and `result: within the limit`.
+- [x] Part 1 is done, with `result: equal` and `result: within the limit` (2026-12-28, section 1.5).
 - [ ] The branch is merged or checked out, and `git status` is clean.
 - [ ] C01 (`data/processed/manifest/images.parquet`, T1.A1) and C05 (`data/processed/split/split.parquet`, T1.A2) are the
       real tables, and Saad has frozen the split hash.
@@ -275,7 +304,8 @@ END
 
 ### 2.3 Run
 
-3 to 9 hours for the zones, then up to an hour for joining, figure and table.
+About 4 hours for the zones with 8 workers, or 8 hours with 4, if the machine is as fast as Kaggle (section 1.5). Then up to an
+hour for joining, figure and table.
 
 ```bash
 mkdir -p data/interim/t2b1
@@ -326,8 +356,8 @@ The first lines come after some minutes. Look at them before you leave:
 3. **IoU table.** Zones with `below the bar` are looked at again before they are used. Silver boxes are automatic, so a low
    value does not say which of the two is wrong. The gold rows say `not computed, decision pending`.
    The form of the image ids in the gold file is **NOT VERIFIED** (they may have an ending like `.dcm`). It has to be
-   settled together with the decision about the gold boxes (draft D-T2B1-4). If later no id in the gold file fits a film
-   of the run, the script stops with a `BoxError`.
+   settled together with the decision about the gold boxes (D-T2B1-4 in `DECISIONS.md`, open). If later no id in the gold file
+   fits a film of the run, the script stops with a `BoxError`.
 4. **Figure.** You and Saad check all 25 panels with the list in section 1.3, each for yourself, then compare. Write down the
    panel numbers and what is wrong. Saad has to agree before the zones are used.
 
