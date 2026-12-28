@@ -52,18 +52,20 @@ GPU machine (item 2). Task numbers in brackets are the cards.
   - Left: the code too (`src/cxr/shared/scorer.py` is not written yet), then training, calibration and the frozen version.
   - Waits for: items 4 (its labels), 5 and 7. Saad: needed, reviews.
 
-### C. Parts of the next task that need licensed data
-- [ ] **9. T2.B1: zones for MIMIC images (C07), and the zone overlap table against Chest ImaGenome boxes.**
-  - Left: the real run, the overlay figure and `reports/tables/zone_iou.csv`. Open: the card uses gold and silver boxes, but the
-    gold patients are in the test split. D-T1B2-1 opens them for T1.B2 only, and not their images.
-  - Waits for: items 1 to 3 (C01 comes from the same run as C02) and 10. Saad: needed for the open point, and both check the
-    overlays.
+### C. Parts of T2.B1 that need licensed data
+- [ ] **9. T2.B1: the real run. Code finished, real run deferred (2026-12-28).** Guide: `docs/t2b1_runs.md`, Part 2.
+  - Left: zones for the MIMIC images (C07), with usable zones for at least 95% of the frontal images or the shortfall explained.
+  - Left: the overlay figure of 25 MIMIC films, judged by KVS and by Saad.
+  - Left: the silver rows of `reports/tables/zone_iou.csv`. Before them, settle the names of the silver files and whether their
+    boxes include the last pixel (section 2.2 of the guide).
+  - Left: the gold rows. They need a decision first, before gate G-P2 (D-T2B1-4, open): opening the gold boxes, zones for the gold
+    films, and the form of the image ids in the gold file. The gold patients are in the test split. D-T1B2-1 opens them for T1.B2
+    only, and not their images.
+  - Waits for: items 1 to 3 (C01 comes from the same run as C02). Saad: needed for the overlays and, with the mentor, for the gold
+    decision. Saad has not yet seen D-T2B1-1, 2, 3 and 5.
 
 ### D. Independent work, can be done now (not deferred)
-- [ ] **10. T2.B1 code on open and invented data (next task).**
-  - Left: reading the CheXmask file for MIMIC, resampling to image size, the run script, the overlay figure and the overlap table.
-    Done in T0.B1 and tested (`src/cxr/shared/zones.py`): RLE decoding, the zone rule and the zone boxes.
-  - Waits for: nothing. Saad: only for "Confirm with T2.B1" in section T2.A1 / T2.A2.
+- [x] **10. T2.B1 code on open and invented data.** Done 2026-12-28, with the checks on Kaggle. What is left of the task is item 9.
 - [ ] **11. T2.B2 code, tested on invented data.**
   - Left: `src/cxr/shared/features.py`, a script that can resume, and the test that masks and images are transformed alike.
   - Waits for: nothing. Saad: only to confirm the C08 shard layout, which section T4.A3 assumes.
@@ -94,8 +96,9 @@ GPU machine (item 2). Task numbers in brackets are the cards.
 ## T2.A1 / T2.A2 (acquisition descriptors C10, stable-pair miner N2 C11)
 Written before T2.B1 (zones) and T1.B1 (report reader) exist; tested on invented stand-ins
 (`tests/synthetic_t2.py`). See `docs/t2_inputs.md`.
-- Confirm with T2.B1: C07 masks are at image size and use CheXmask RLE (1-based starts, row-major;
-  `settings.rle_base` in configs/shared/acquisition.yaml). Right lung = union of R* zones, left = L*, heart = CS.
+- Confirm with T2.B1 (**confirmed for our code by KVS's T2.B1 tests, 2026-12-27; the overlays of 25 open NIH films are plausible
+  (KVS, 2026-12-28); the MIMIC overlays are still to be checked**): C07 masks are at image size and use CheXmask RLE (1-based
+  starts, row-major; `settings.rle_base` in configs/shared/acquisition.yaml). Right lung = union of R* zones, left = L*, heart = CS.
 - Descriptor definitions the plan leaves open (to decide when real masks exist): mid-height = middle row of
   both lungs; widths averaged over a band of 5% of lung-field height (`midband_frac`); lung height = vertical
   extent of each lung, averaged. g_rot > 0 means the heart centroid is towards image right.
@@ -209,6 +212,10 @@ Built and tested on invented reports only. Every word list and rule marked TO VA
 - Airspace disease counts as consolidation, as in `n2.yaml`. CheXpert's phrase list puts it under lung opacity, so
   `patterns` and CheXbert may disagree.
 - On resume, a shard with reports that never existed is read again every time (G4). This only costs time.
+- [ ] **For KVS, before the first real run of T1.B1:** `scripts/t1b1_labels.py` calls `start_run` without `runs_dir`, so a real run
+  adds a row to `runs/registry.csv`, which git tracks in a public repository. Fix it on its own branch, for example with a
+  `runs_dir` in the config, as `scripts/t1b2_n1_validation.py` does. It is one of the seven code files that T1.B2 watches
+  (D-T1B2-2). (Noted 2026-12-27.)
 
 ## T1.B2 (validation of N1, finding list)
 Recorded at the start of the task, 2026-12-25.
@@ -240,3 +247,50 @@ Recorded at the start of the task, 2026-12-25.
   with that paper's report level.
 - A finding with too little gold in both sets stays in F, marked "not validated". KVS confirms this after `check` and before
   `score`; the script does not ask for it.
+
+## T2.B1 (zones from CheXmask, C07)
+**Status (2026-12-28): code finished, real run deferred** (item 9 of "Deferred work"). Built on branch `t2-b1-zones` and tested on
+invented data. The checks on Kaggle (whole test suite, benchmark, comparison on open NIH films) are done and passed on commit
+9a898b9; results in `docs/t2b1_runs.md`, section 1.5. **Not complete:** the MIMIC run, the look at the MIMIC overlays by both
+developers, and the silver and gold rows of the IoU table are missing.
+- **NIH figure, checked by KVS on 2026-12-28: all 25 films are plausible.** This is evidence from open data. It does not replace the
+  check of the MIMIC overlays by both developers. Two notes for that check and for the IoU table; no rule changes now:
+  - (a) Panel 22 (RCA 0.82): the lower boundary of the patient's left lung is obscured by a bright region. LLZ and LCP appear to
+    remain within the lower lateral chest, although their exact anatomical boundary cannot be confidently determined from this
+    film. Both zones overlap the heart there, and slightly also in panel 24 (RCA 0.85). A good RCA does not prove that every zone
+    is right.
+  - (b) In panels 4, 15 and 22 one CP zone is wide and flat. That follows the rule of the card. The silver IoU has to show whether
+    the rule is good enough.
+- **Two limits of the Kaggle checks:**
+  - (a) All NIH films are square and none was resampled. So the size check and the resampling are tested on invented films only.
+  - (b) The projected run time assumes that 8 workers are as fast per film as 4. With 4 workers it is about 7.9 hours.
+- **The gold rows need a decision before gate G-P2 (KVS, Saad, mentor; D-T2B1-4, open).** It has to cover opening the gold boxes,
+  making zones for the gold films, which are test films and so not in C07, and the form of the image ids in the gold file. Until
+  then the rows say "not computed, decision pending".
+- **For T4.B3:** `include_test: true` in the zone config opens **all** test patients, not only the MS-CXR and ImaGenome gold
+  patients that T4.B3 needs. T4.B3 has to settle how to limit that.
+- **Run time:** main3.pdf, section 3.1, says that every step without a GPU takes "minutes to an hour". This does not hold for the
+  zones. Measured for one film of 3000 x 2500: about 0.7 s on KVS's PC (5 invented films); on Kaggle 0.32 s with 1 worker and
+  0.47 s with 4 (60 invented films). Projected from Kaggle for 240,000 films with 8 workers: 4.0 hours. Our limit is 12 hours.
+- NOT VERIFIED for the real run: the image folder, the names of the silver files, the columns of the gold box file, the form of
+  its image ids (to be settled with D-T2B1-4), and whether `x2` and `y2` of ImaGenome are the
+  last pixel inside. The guide has a check for the silver boxes.
+- A single changed byte in a finished shard is not always noticed when the shard is read back, because Parquet files here have
+  no checksum. A shard that cannot be read stops the run with its number.
+- **Requirement for T2.B2 (KVS, 2026-12-26): make no feature for a zone with `area_px` 0.** `quality_ok` depends only on the RCA,
+  so an empty zone can have `quality_ok` True. Without a feature the zone gets no score, and Paper 2 drops it: `build_pair_table`
+  (`src/cxr/paper2/inputs.py`) and `build_nodes` (`src/cxr/paper2/graph_build.py`) keep only rows with a score on both films
+  (checked in the code). The scorer of T2.B3 is not written yet; it must give no score where there is no feature.
+- **For Saad, blocks nothing:** the counts in T3.A1 (`quality_table`) and T3.A3 (`graph_counts`) use `mask_ok` without scores. A zone
+  with `area_px` 0 and a good RCA counts as passed there, so these counts can be a little too high.
+- **For Saad, before the real run:** T2.A1 and the Paper 2 scripts load the whole C07 file. For 240,000 images T2.A1 would need
+  about 56 GB of memory (projection from invented files of 1,000 and 3,000 images; not measured at full size). The C07 table alone
+  needs about 17 GB (projected on Kaggle). main3.pdf, section 3.1, plans for 32 GB. The file will have one row group per shard,
+  so it can be read in parts.
+- **For Saad, blocks nothing; to be decided before the split hash is frozen (KVS, 2026-12-27):** ImaGenome's `images_to_avoid.csv`
+  lists images of 1,000 patients that its authors want kept out of training and validation. Of ImaGenome, main3.pdf section 5.2
+  and T1.A2 put only the gold patients (500) into test. Source: the dataset page, https://physionet.org/content/chest-imagenome/1.0.0/
+- **For Saad, to be decided before the first real run; blocks nothing now (KVS, 2026-12-27):** scripts that call `start_run` without
+  `runs_dir` write the record of a real run to `runs/registry.csv`, for example `scripts/t1a1_build_manifest.py`,
+  `scripts/t1a2_build_split.py` and `scripts/t2a1_acquisition.py`. main3.pdf section 3.4 wants a row there for every run, but git
+  tracks the file and the repository is public. T2.B1 writes its real and NIH records to `data/interim/t2b1/runs/`.

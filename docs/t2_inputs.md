@@ -17,6 +17,7 @@ contracts and the T2.B1 / T1.B1 task cards. Check the points marked "confirm" wh
 Confirm with T2.B1: masks are at image size (C01 rows x cols) and use the CheXmask RLE convention
 (1-based starts, row-major; `settings.rle_base`). The decoder works on run segments, not full
 masks, so it costs about 5 ms per 3000 x 2500 image (about 30 minutes for MIMIC frontals on one core).
+Boxes in C07 (`bbox`: x0, y0, x1, y1) include the last pixel; an empty zone has `[0, 0, 0, 0]` and `area_px` 0.
 
 ```
 python scripts/t2a1_acquisition.py      # configs/shared/acquisition.yaml

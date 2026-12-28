@@ -1,0 +1,39 @@
+# T2.B1 zones from CheXmask: OPEN run on NIH ChestX-ray14 (after scripts/devrun_nih.py). ASCII only.
+run_type: open                                         # takes only ids that start with nih:
+seed: 0
+paper: shared
+experiment: T2.B1-devrun-nih
+dataset: {name: CheXmask, version: "1.0.0"}
+images: data/processed/devrun_nih/images.parquet       # C01, written by scripts/devrun_nih.py
+split: data/processed/devrun_nih/split.parquet         # C05, the same
+chexmask: data/raw/chexmask_v1/ChestX-Ray8.csv         # folder OriginalResolution, not Preprocessed
+# from https://physionet.org/files/chexmask-cxr-segmentation-data/1.0.0/SHA256SUMS.txt (read on 2026-12-27)
+chexmask_sha256: 48766ab0268235d63666bb2bacbd9f642b33fce7c1be40b9e1ecb381605545fa
+columns:                                               # names in the CheXmask file
+  id: Image Index                                      # 00000001_000.png
+  right_lung: Right Lung                               # the patient's right lung
+  left_lung: Left Lung
+  heart: Heart
+  height: Height
+  width: Width
+  rca: Dice RCA (Mean)
+id_prefix: "nih:"                                      # C01 id = prefix + CheXmask id without the suffix
+id_suffix: .png
+include_test: false
+runs_dir: data/interim/t2b1/runs                       # not runs/: git tracks runs/registry.csv
+shard_dir: data/interim/t2b1/nih_shards
+out: data/processed/t2b1_nih/zones.parquet             # C07; data/processed/devrun_nih/ is only read
+shard_size: 500
+workers: 4
+settings:                                              # the same values as in chexmask_zones.yaml
+  rca_min: 0.7
+  cp_fraction: 0.15
+  shape_tolerance: 0.01
+  max_misfit: 0.05
+  coverage_bar: 0.95
+overlay:                                               # figure of 5 x 5 films
+  images_root: data/interim/nih/images                 # image file = this + column path of C01
+  fig: data/interim/t2b1/nih_overlay.png
+  ids: data/interim/t2b1/nih_overlay_ids.csv
+  n_films: 25
+iou: null                                              # there are no reference boxes for NIH

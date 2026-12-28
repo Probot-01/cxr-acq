@@ -1,109 +1,213 @@
-# T1.B2 Requirement Verification Questions
+# T2.B1 Requirement Verification Questions
 
-Validation of N1 and confirmation of the finding list. The T1.B1 version of this file is kept as `t1-b1-requirement-verification-questions.md`.
+Anatomical zones from CheXmask (S3) and zone validation. The T1.B2 version of this file is kept as `t1-b2-requirement-verification-questions.md`.
 
-Status: all six questions were answered by KVS on 25 Dec 2026, and Part 2 is agreed.
+Status: all six questions were answered by KVS on 26 Dec 2026, and Part 2 is agreed with three changes. The exact words are in `GUIDE_docs/audit.md`.
 
 **Words used here**
 
-- **Bar:** the test from the task card. A finding stays in the finding list F if its macro-F1 on POS, NEG and UNM is at least 0.80.
-- **Set aside:** a study and finding is left out of the bar and counted in the results. It is never turned into UNM, and its score is still shown separately.
+- **RCA:** CheXmask's own estimate of how good a mask is, from 0 to 1.
+- **Has zones:** both lungs and the heart have at least one pixel.
+- **Usable zones:** has zones, and `quality_ok` is True (RCA of at least 0.7).
+- **Shortfall:** the frontal images without usable zones. Each one gets exactly one reason.
+- **IoU:** overlap of two boxes, from 0 (none) to 1 (identical).
+- **Gold and silver boxes:** gold boxes were drawn by hand for 500 patients. Silver boxes were made automatically.
+- **Below-bar flag:** the mark in `zone_iou.csv` for a zone with a median IoU below 0.5.
 
-**Sources** (documentation only, no data): the PhysioNet pages of Lunguage 1.0.0 and Chest ImaGenome 1.0.0, and the Chest ImaGenome paper (arXiv 2108.00316). They describe the gold sets. The files themselves stay NOT VERIFIED until you have them.
+**Sources:** the quotes were checked on 26 Dec 2026 in main2.pdf, main3.pdf and the code at `8f9ac07`. Measurements use invented masks only.
 
 ## Part 1. Questions
 
-### Q1. What is the "overall macro-F1" of gate G-P1?
+### Q1. Are films of test patients left out of C07 until G-P4?
 
-**Gap:** main3.pdf blocks the gate if "N1 macro-F1 below 0.70 overall", without saying how it is computed. Every finding in the proposed F already has at least 0.80, so an average over F alone could never fall below 0.70.
+**Based on**
 
-- A. **(Recommended)** For each gold set, average the macro-F1 of all findings (up to 8) that have enough gold examples. The gate looks at the lower of the two gold sets. The result says how many findings are in the average, and the average over F is shown beside it. *Reason: the gate can then really fail, and the two gold sets are not pooled (your answer A3).*
-- B. Average over the proposed F only.
-- C. As A, but the gate looks at the mean of the two gold sets.
-- D. For each gold set, add up the tables of all findings and compute one macro-F1. Common findings then count more than rare ones.
+- main3.pdf, section 2, rule 5: "Nothing touches test patients until the pre-registration is locked (gate G-P4), except to count them."
+- main3.pdf, card T4.B3: "Preparing truth (zones, mapping) is allowed before G-P4; computing any metric is not."
+- main3.pdf, section 4: "Every table that depends on the split carries the split hash in its Parquet metadata."
+- `configs/shared/n1.yaml`, line 12: `include_test: false    # stays false until G-P4 (D-T1B1-2)`
+
+**Options**
+
+- A. **(Recommended)** Leave them out and only count them, as T1.B1 does. `include_test` is false in the config, and true also needs `CXR_UNLOCK_TEST`. Coverage is measured on the non-test frontal images. C07 is made again at G-P4. *Reason: it follows rule 5, and apart from the gold boxes (Q4) nothing in this task needs test films before G-P4.*
+- B. Include them from the start. This needs the test lock open now and a new decision entry.
+- C. Leave them out, except the MS-CXR and ImaGenome gold patients that T4.B3 needs. This also needs a decision entry now, before T4.B3 has begun.
+- D. Make their zones now, but in a second file behind the lock. No reader uses it, and it touches test patients just like B.
 - Other (please describe).
 
-[Answer]: A.
+**What A means**
 
-### Q2. How many gold examples does a state need, and what happens below that?
+- C07 then depends on the split. The script passes the split hash to `write_table`, which stores it in the file, and writes it into the run record. The contract does not change.
+- **`read_table` does not check this hash for C07.** The schema has `"split_dependent": false`, and `src/cxr/shared/io.py`, line 114, checks only `if c.split_dependent:`. I tried it: a file with hash `aaa`, read with the current hash `bbb`, gave its 9 rows and no error. If the split ever changes, an old C07 is not refused.
+- T4.B3 needs no exception now. `include_test: true` would open all test patients, not only the ones T4.B3 needs, so T4.B3 must settle how to limit that.
 
-**Gap:** your answer A4 leaves the number open. An example is one study with that gold state for the finding. As a rough guide, a measured recall of 0.80 is uncertain by about ±0.18 with 20 examples, ±0.14 with 30 and ±0.11 with 50.
+[Answer]: A. Our own code compares the split hash of C07 with the current split (`read_metadata`) whenever it reads C07 or a shard back, and stops if it differs.
 
-- A. **(Recommended)** 30 studies. If POS, NEG or UNM has fewer, the finding gets "not enough gold" in that gold set and no macro-F1. The F1 of each state is still shown. *Reason: an average over two states is not the same measure as the bar, and with 50 the rare findings would probably never be decided.*
-- B. As A, with 20 studies.
-- C. As A, with 50 studies.
-- D. 30 studies, but average the remaining states and mark the result "partial". KVS and Saad still decide.
+### Q2. When does an image count as having zones, and what is written for an empty lung or heart?
+
+**Based on**
+
+- main2.pdf, section 4.3: "Images whose mask quality (RCA mean Dice) is below 0.7 are flagged and excluded from training, and their zones are reported as unavailable."
+- main3.pdf, card T2.B1: "quality_ok = rca_dice >= 0.7", and zones for at least 95% "of frontal images or the shortfall explained".
+- `src/cxr/shared/zones.py`, line 101: `quality_ok = bool(rca_dice is not None and rca_dice >= rca_dice_threshold)`. Empty masks play no part in it.
+
+**Options**
+
+- A. **(Recommended)** Report both numbers. The 95% bar is judged on **usable zones**, and "has zones" is shown beside it. "Low mask quality" is one of the shortfall reasons; those images keep nine rows with `quality_ok` False. A readable mask with an empty lung or heart also keeps nine rows, with `area_px` 0 for the empty zones. A missing or malformed mask gets no rows. *Reason: it follows main2.pdf, keeps the card's rule for `quality_ok`, and loses no information.*
+- B. Count as in A, but an image with an empty lung or heart gets no rows.
+- C. Count as in A, but set `quality_ok` to False for all nine rows if a lung or the heart is empty. This differs from the card, so it needs a decision entry.
+- D. Rows as in A, but judge the 95% bar on "has zones". Images with a low RCA then count as covered, although main2.pdf calls their zones unavailable.
 - Other (please describe).
 
-In every option the number is in the config, marked TO VALIDATE, and the number of patients is shown beside the number of studies.
+**What each option means for later code,** for a film with an empty heart and a good RCA:
 
-[Answer]: A.
+| | A and D | B | C |
+|---|---|---|---|
+| Rows in C07 | nine, `CS` with `area_px` 0 | none | nine, all `quality_ok` False |
+| F5: is the `CS` zone usable for `src/cxr/paper2/pairs.py`, line 114? | **yes, wrongly** | no | no |
+| F6: reason given by T2.A1 | "heart mask is empty" | "no zones" | "mask quality" |
+| Lung descriptors of that film | kept | lost | lost |
 
-### Q3. ImaGenome has no "uncertain". How should N1's UNC be scored there?
+With an empty lung, T2.A1 says "a lung mask is empty" under A and D.
 
-**Conflict with your answer A2:** the ImaGenome paper says "Probable relation is still defined to be true" and that uncertain relations were not annotated. So "possible small effusion" is present in the gold set and UNC in N1. Under A2 this counts as wrong, although N1 read the report correctly.
+**What A leaves open:** three readers of Paper 2 look only at `quality_ok`: `pairs.py`, `graph_build.py` and `inputs.py`. They would use an empty zone as if it were normal. These are Saad's files, so I don't change them. I would add a note for Saad in `KNOWN_ISSUES.md` (readers should also require `area_px > 0`), and the run would print how many such zones exist.
 
-- A. **(Recommended)** For ImaGenome only, count N1's UNC as POS for the bar, and show the strict A2 score beside it. Lunguage keeps A2, because it marks tentative findings. *Reason: this is the gold set's own rule, no row is dropped, and a UNC where the gold says NEG or UNM is still wrong.*
-- B. Keep A2 for both gold sets. Findings that are often written with "likely" or "possible" may then leave F for this reason alone.
-- C. Leave out the ImaGenome rows where N1 says UNC. Not advised: a reader could then avoid errors by saying UNC.
-- D. Judge POS on Lunguage only, and use ImaGenome for NEG and UNM.
-- Other (please describe).
+**Please confirm: what an empty cell means.** An empty mask and an empty RLE cell look the same in the file: `encode_rle` writes `''` for an empty mask, and the strict check allows no run of length 0. My proposal for A:
 
-[Answer]: A.
+- One or two empty cells: those structures are empty. Reason "empty lung" or "empty heart", nine rows.
+- All three cells empty: the mask is missing. Own reason, no rows.
 
-### Q4. Lunguage calls a resolved finding positive. N1 calls it NEG. What counts?
+How CheXmask itself writes an empty mask is NOT VERIFIED.
 
-**Conflict:** the Lunguage page says that "resolved effusion" is annotated as Positive, with the change noted in its column for improved findings. N1 gives NEG (T1.B1, decision D4), because the finding is no longer there.
+[Answer]: A. Confirmed: one or two empty cells give nine rows; three empty cells mean the mask is missing and give no rows. The reasons are called "lung mask empty or not given" and "heart mask empty or not given", because we cannot tell the two apart. Safeguard: T2.B2 makes no feature for a zone with `area_px` 0. The note for Saad is then only about the counts in T3.A1 and T3.A3, and blocks nothing.
 
-- A. **(Recommended)** Set these cases aside: the gold is positive, the change column has a word from a short list in the config ("resolved"), and the study has no other positive entry for that finding. *Reason: this is a difference in definition, not a reading error. Setting it aside favours neither side, and the choice depends only on the gold, never on N1's answer.*
-- B. Use the gold as it is. N1 is wrong in each of these cases.
-- C. Turn these gold entries into NEG, as in N1. This changes the gold in favour of our reader.
-- D. First only count these cases, without any score, and decide then. This needs one more unlocked run.
-- Other (please describe).
+### Q3. How is C07 stored, if one file needs about 16 GB in memory?
 
-[Answer]: A.
+**Based on**
 
-### Q5. ImaGenome may add "lung opacity" to other findings. How should lung opacity be scored?
+- `src/cxr/shared/io.py`: `write_table` turns one whole table into one file (line 93), and `read_table` loads the whole file (line 122: `df = pd.read_parquet(path)`).
+- `configs/shared/acquisition.yaml`: `zones: data/processed/zones/zones.parquet`. All readers expect this one file.
+- main3.pdf, section 3.1: the approved machine has "32 GB RAM".
 
-**Possible conflict:** the paper says that a region with consolidation "also has lung opacity" in its graphs, even if the report does not use the word. N1 gives `lung_opacity` only when the report names it, otherwise UNM. The documentation does not say whether the gold file also has these added entries.
+**Measured on invented masks, projected to 240,000 images**
 
-- A. **(Recommended)** Set `lung_opacity` aside in ImaGenome studies where the gold says lung opacity is present together with consolidation, atelectasis or oedema. The list is in the config, TO VALIDATE. *Reason: in these studies we cannot tell whether the report names an opacity. The choice depends only on the gold.*
-- B. Use the gold as it is. If the entries were added, `lung_opacity` would probably fail the bar because of the definition.
-- C. Turn these gold entries into UNM. This would also delete opacities that the report really names.
-- D. First only count these cases, without any score, and decide then. This needs one more unlocked run.
-- Other (please describe).
-
-[Answer]: A. Note beside the lung_opacity score that this rule can only lower its POS precision on ImaGenome, because true positives are set aside and false positives stay.
-
-### Q6. One list of 50 disagreements, or 50 for each gold set?
-
-**Gap:** the card asks for "the 50 largest disagreements" and does not mention two gold sets. Lunguage has about three times as many reports (1,473 against 500), so it could fill a common list.
-
-- A. **(Recommended)** One list of 50: 25 from each gold set, in your order A6. If one set has fewer than 25, the other fills the rest. *Reason: it stays with the card's 50, so you read as few reports of test patients as possible, and you still see both gold sets.*
-- B. 50 for each gold set, so up to 100.
-- C. One list of 50 in your order A6, whatever the gold set.
-- D. 50 from Lunguage only, because only Lunguage marks uncertainty.
-- Other (please describe).
-
-[Answer]: A.
-
-## Part 2. Settled without a question
-
-Tell me if you disagree with any line.
-
-| Topic | How it is handled | Settled by |
+| | Per image | 240,000 images |
 |---|---|---|
-| Lunguage entries marked past history, other source or assessment limitation | Keep them with their state, count them, and show a second score without them. The second score does not decide the bar | Lunguage defines its status as "present or absent in the current study", so these marks do not change it |
-| Committing real results | Real tables, lists and registry rows stay out of commits until you approve them | Your message of 25 Dec 2026 |
-| Backend | `patterns`, unless CheXbert has passed its check on the approved machine first. The results name it | Your message of 25 Dec 2026 |
-| Opening gold patients' reports | D-T1B2-1 | Your message of 25 Dec 2026 |
-| Which studies count as annotated | Every study id in the gold file, read before anything is filtered. The number is compared with the documented one (ImaGenome 500, Lunguage 1,473) and a difference is reported | Task card; the numbers come from the documentation |
+| On disk | 44.8 KB | about 11 GB |
+| Table in memory | 68.6 KB | about 16.5 GB |
+| **Highest memory while T2.A1 reads the file** | about 3.4 times the table | **about 56 GB** |
 
-## Part 3. Not documented
+I measured the last row by reading files of 1,000 and 3,000 invented images the way `scripts/t2a1_acquisition.py` does. Both gave about the same factor. The projection is an estimate.
 
-These points can only be checked when you have the files. The mapping config marks them NOT VERIFIED, and an unknown column or value is never dropped silently.
+**Options**
 
-1. The column names and the separator of the ImaGenome gold attributes file.
-2. The full list of section names in Lunguage, and whether its history rows are in the file.
-3. How each gold set marks a normal heart (N1: NEG) and "the lungs are clear" (N1: UNM). They are scored as the gold stands. A difference would show up as confusion between NEG and UNM.
-4. Whether ImaGenome repeats a finding for the larger region, for example for the right lower zone and the right lung. This matters only at zone level, which you approve with the execution plan.
+- A. **(Recommended)** Each shard is a valid C07 file, written with `write_table`. `zones.parquet` is then built shard by shard, with the same metadata and a check for duplicate keys. *Reason: our own run then needs memory for one shard only, and the readers find the file they expect.*
+- B. Collect everything in memory and call `write_table` once. Simple, but it needs well over 16.5 GB.
+- C. Keep only the shards, without `zones.parquet`. All readers and their configs would have to change.
+- D. As A, but wait with this step until Saad and you have decided how the readers get C07 in smaller parts.
+- Other (please describe).
+
+**Said plainly**
+
+- The last step of A **does not use `write_table`**, because that function needs the whole table at once. This is an exception to your rule 2, and your answer decides it. A test will show that the result equals a file from `write_table`.
+- A solves the writing, not the reading. At about 56 GB, **T2.A1 would not fit into 32 GB**. The Paper 2 scripts for T3 and T4 read the whole file too, although the code I checked (`pairs.py`, `graph_build.py`, `inputs.py`) uses only `quality_ok`. Changing that means changing `io.py` or Saad's scripts, so it is a point for Saad before the real run. It does not block our code.
+
+[Answer]: A. The last step may skip `write_table`; this exception to rule 2 is approved for this step only. Conditions: every shard is written with `write_table` and read back with `read_table`; one row group per shard; duplicate keys are checked across all shards; the file gets its final name only when complete; a test compares it with a file from `write_table`. The 56 GB for T2.A1 (a projection) is a point for Saad before the real run.
+
+### Q4. What happens with the gold boxes, which belong to test patients?
+
+**Based on: three lines that conflict**
+
+- main3.pdf, card T2.B1: "IoU of zone bounding box with mapped ImaGenome boxes on gold and silver".
+- main3.pdf, section 2, rule 5: "Nothing touches test patients until the pre-registration is locked (gate G-P4), except to count them." Section 5.2 puts every ImaGenome gold patient into the test split.
+- main3.pdf, gate G-P2, which comes before G-P4: "Must see: zone overlays and IoU".
+
+D-T1B2-1 does not solve this. It opens the gold patients' reports "for the T1.B2 validation only", and names their images as not opened.
+
+**Options**
+
+- A. **(Recommended)** Use silver boxes of non-test patients only. The gold rows are in the table and say "not computed, decision pending". Only silver may lead to a new zone rule. *Reason: if zones were re-specified because of gold results, the zone rule would be tuned on test patients.*
+- B. Ask Saad and the mentor now for a decision entry that opens gold for this one table. Silver alone still decides about a new zone rule.
+- C. Decide now that gold waits until G-P4. The rows then say "after G-P4", and G-P2 sees silver only.
+- D. Open gold, and let gold and silver both decide about a new zone rule. Not advised, because of the reason under A.
+- Other (please describe).
+
+**What A means**
+
+- The IoU table is not complete in the sense of the card until the gold decision. Criterion C stays "not met yet".
+- The gold decision needs Saad, and the mentor as for D-T1B2-1. It blocks only the gold rows, not the code.
+- That decision has to cover two things: opening the boxes, and making zones for these 1,000 films, because Q1 leaves them out of C07.
+
+[Answer]: A. The reader for gold boxes is built and tested on invented boxes. It stays closed by its own config flag (default false) and the test lock. How the gold films get zones is part of the later decision, which is needed before gate G-P2. For silver, the image id is used to leave out test patients before a box file is opened.
+
+### Q5. Two ImaGenome regions belong to RUZ, and two to LUZ. Which box is compared?
+
+**Based on**
+
+- main2.pdf, section 4.3: IoU "between each zone's bounding box and the corresponding Chest ImaGenome box(es)". It expects several boxes, but does not say how to combine them.
+- `configs/shared/zones.yaml`, lines 329 and 330: `right upper lung zone: RUZ` and `right apical zone: RUZ    # top of the upper third`. Lines 334 and 335 are the same for the left side.
+
+**Options**
+
+- A. **(Recommended)** Compare with the smallest box around both. Add an information row for each region alone, which decides nothing. If one of the two boxes is missing, the image is left out of the main row and counted. *Reason: our zone is the whole upper third, so both regions together are the fair counterpart.*
+- B. Compare with the "upper lung zone" box only.
+- C. Compute the IoU with each box and take the better one. This makes the result look better than it is.
+- D. Compare with the exact area covered by the two boxes, without the corners between them. This is no longer an IoU of two boxes.
+- Other (please describe).
+
+[Answer]: A. The information rows never get a below-bar flag. A row with no images has no median, no flag and a stated reason.
+
+### Q6. Which images decide the below-bar flag?
+
+**Based on** main2.pdf, section 4.3: images with an RCA below 0.7 have zones that "are reported as unavailable", and "zones with median IoU below 0.5 are re-specified before use".
+
+**Options**
+
+- A. **(Recommended)** Images with `quality_ok` decide. The median over all images is shown beside it, with counts for both. *Reason: only these zones are used later, so the zone rule should be judged on them.*
+- B. All images decide, and the median over the `quality_ok` images is shown beside it.
+- C. A zone is flagged if either of the two medians is below 0.5.
+- D. Use only the `quality_ok` images, and do not show the other median.
+- Other (please describe).
+
+In every option, an image enters the median of a zone only if the zone is not empty and has a reference box. Empty zones and missing boxes are counted in their own columns.
+
+[Answer]: A.
+
+## Part 2. Assumptions
+
+Agreed by KVS on 26 Dec 2026, with three changes: see the rows marked "changed" (two of them also change the order of the reasons). "KVS" means KVS's first message of that day about these questions; "mine" means that I proposed it.
+
+| Topic | How it is handled | From |
+|---|---|---|
+| Tiny lungs | `split_lung_zones` stays unchanged for existing callers. `make_zones` refuses a lung that is less than 3 rows high, before and after resampling. The image gets no rows and the reason "lung too small to split". Checked for heights 1 to 3,000: only 1 and 2 count pixels twice | KVS |
+| Tests for tiny lungs | Heights 1, 2, 3 and 4, both sides, widths of 1 and more, and random uneven masks with a new seed | KVS |
+| A lung with no pixels | It counts as empty (Q2), not as too small | mine |
+| Strict RLE check | Refuses an odd number of values, values that are not integers, starts below 1 (also negative ones such as `-3 2`), lengths below 1, and runs outside Height x Width | KVS |
+| CP fraction | It comes from the config, 0.15. The config accepts only values above 0 and below 1/3, because a larger CP would reach into the middle third | mine |
+| Order of the reasons (changed) | The first one that applies counts: patient not in the split; no CheXmask row; duplicate id with different content; image size 0 in C01; invalid mask size; mask shape does not match the image; malformed RLE; mask missing; lung too small to split; lung mask empty or not given; heart mask empty or not given; RCA missing or invalid; low mask quality | KVS |
+| Duplicate ids | Identical rows are used once and counted. Rows that differ give no zones, because we cannot know which one is right | mine |
+| Patient not in the split | No rows and an own reason. `read_table` removes only patients that are known to be in test, so an unknown patient would slip through | mine |
+| Different shape (changed) | If mask and image differ in width/height ratio by more than the tolerance, no rows are written, with the reason "mask shape does not match the image". The same shape at another size is resampled and counted. The tolerance is in the config, TO VALIDATE | KVS |
+| RCA (changed) | A value that is not a number, or is outside 0 to 1, is treated like a missing one: `rca_dice` empty, `quality_ok` False. The two cases are counted separately | KVS |
+| An empty zone in a lung that is not empty | Possible: an invented right lung with a medial tip gave `RCP` 0 pixels. The image still "has zones", and the case is counted | mine |
+| Overlay figure (changed) | 25 films drawn with the config seed from the non-test films that have zones, whatever their quality. Titles show a number and the quality, never an id. A small local file in the same git-ignored folder links each number to its image id | KVS |
+| Open NIH check | `devrun_nih.py` also makes zones for test patients, our script does not. The rows are compared for the films that are in both, and the number left out must equal the number of test films | mine |
+| Run time limit | 12 hours in total, with the planned number of workers on the target machine. At the speeds measured so far, 240,000 images need 89 hours on one core at this PC's speed, or 24 hours at 0.36 s per image. Without any loss from sharing the work, that is at least 8 or 2 workers | KVS |
+| Speed | No faster code for now. The Kaggle benchmark decides. If it is over the limit, I propose a faster way with identical rows and wait for your approval | KVS |
+
+## Part 3. Not verified
+
+These points can only be checked with the files or on the sites. Each gets a config entry or a check that stops with a clear message.
+
+1. The name of the ID column in `MIMIC-CXR-JPG.csv`.
+2. How CheXmask writes an empty mask.
+3. The file layout and id fields of the ImaGenome silver and gold boxes, and whether `x2, y2` are inclusive.
+4. The names and folder layouts of the Kaggle datasets for the open NIH check.
+
+## Part 4. Notes to write later
+
+Not written yet. They go into `KNOWN_ISSUES.md` with the code.
+
+1. `include_test: true` would open all test patients, not only the MS-CXR and gold ones. T4.B3 must settle how to limit that.
+2. main3.pdf, section 3.1, says "every other step runs on CPU in minutes to an hour". This does not hold for the zones at the speed measured so far.
+3. For Saad, if you agree: readers of C07 should also require `area_px > 0` (Q2), and reading the whole file needs more memory than the planned 32 GB (Q3).

@@ -1,0 +1,61 @@
+# T2.B1 zones from CheXmask: SYNTHETIC run (invented masks only). ASCII only.
+# The inputs are written by: python -m tests.synthetic_zones data/interim/t2b1_synthetic
+run_type: synthetic                                    # refuses every output path under data/processed/
+seed: 0
+paper: shared
+experiment: T2.B1-synthetic
+dataset: {name: invented masks of tests/synthetic_zones.py, version: "1"}
+images: data/interim/t2b1_synthetic/images.parquet     # C01
+split: data/interim/t2b1_synthetic/split.parquet       # C05
+chexmask: data/interim/t2b1_synthetic/chexmask.csv
+chexmask_sha256: null                                  # null is allowed for invented data only
+columns:                                               # names in the CheXmask file
+  id: dicom_id
+  right_lung: Right Lung                               # the patient's right lung
+  left_lung: Left Lung
+  heart: Heart
+  height: Height
+  width: Width
+  rca: Dice RCA (Mean)
+id_prefix: "syn:"                                      # C01 id = prefix + CheXmask id without the suffix
+id_suffix: ""
+include_test: false
+runs_dir: data/interim/t2b1_synthetic/runs
+shard_dir: data/interim/t2b1_synthetic/shards
+out: data/interim/t2b1_synthetic/zones.parquet         # C07
+shard_size: 20
+workers: 2
+settings:
+  rca_min: 0.7                                         # quality_ok from this value on (main3.pdf, T2.B1)
+  cp_fraction: 0.15                                    # height of the CP zone, share of the lung height (T2.B1)
+  shape_tolerance: 0.01                                # largest difference of the width/height ratios TO VALIDATE
+  max_misfit: 0.50                                     # stop above this share; high, because problems are planted
+  coverage_bar: 0.95                                   # share of frontal images with usable zones (T2.B1)
+overlay:                                               # figure of 5 x 5 films; null leaves it out
+  images_root: data/interim/t2b1_synthetic/xrays       # image file = this + column path of C01
+  fig: data/interim/t2b1_synthetic/overlay.png
+  ids: data/interim/t2b1_synthetic/overlay_ids.csv
+  n_films: 25                                          # 25 = 5 x 5 (main3.pdf, T2.B1)
+iou:                                                   # overlap with Chest ImaGenome boxes; null leaves it out
+  silver: data/interim/t2b1_synthetic/silver           # folder, one file per image
+  silver_suffix: _SceneGraph.json                      # file name = image id + this NOT VERIFIED
+  gold: data/interim/t2b1_synthetic/gold.csv
+  gold_columns:                                        # names in the gold file NOT VERIFIED
+    image_id: image_id
+    region: bbox_name
+    x0: original_x1
+    y0: original_y1
+    x1: original_x2
+    y1: original_y2
+  open_gold: false                                     # stays false until it is decided; true also needs the test lock
+  box_end_included: false                              # true if x2 and y2 are the last pixel inside NOT VERIFIED
+  regions: configs/shared/zones.yaml                   # part imagenome_regions
+  bar: 0.5                                             # zones below it are looked at again TO VALIDATE
+  out: data/interim/t2b1_synthetic/zone_iou.csv
+benchmark:                                             # python scripts/t2b1_open_checks.py benchmark
+  films: 60
+  shape: [3000, 2500]                                  # rows, columns: a large MIMIC film
+  workers: [1, 2, 4]                                   # one round for each number of processes
+  target_films: 240000                                 # frontal films of MIMIC, rounded up
+  limit_hours: 12                                      # KVS, 2026-12-27
+  planned_workers: 8                                   # workers in chexmask_zones.yaml
