@@ -31,3 +31,24 @@ settings:
   shape_tolerance: 0.01                                # largest difference of the width/height ratios TO VALIDATE
   max_misfit: 0.05                                     # stop if more mask sizes do not fit C01 TO VALIDATE
   coverage_bar: 0.95                                   # share of frontal images with usable zones (T2.B1)
+overlay:                                               # figure of 5 x 5 films; null leaves it out
+  images_root: data/raw/mimic-cxr-jpg                  # image file = this + column path of C01 NOT VERIFIED
+  fig: data/interim/t2b1/overlay.png                   # shows real X-rays: never leaves this machine
+  ids: data/interim/t2b1/overlay_ids.csv               # number in the figure and image id
+  n_films: 25                                          # 25 = 5 x 5 (main3.pdf, T2.B1)
+iou:                                                   # overlap with Chest ImaGenome boxes; null leaves it out
+  silver: data/raw/chest-imagenome/silver_dataset/scene_graph   # folder, one file per image NOT VERIFIED
+  silver_suffix: _SceneGraph.json                      # file name = image id + this NOT VERIFIED
+  gold: data/raw/chest-imagenome/gold_dataset/gold_bbox_coordinate_annotations_1000images.csv   # NOT VERIFIED
+  gold_columns:                                        # names in the gold file NOT VERIFIED
+    image_id: image_id
+    region: bbox_name
+    x0: original_x1
+    y0: original_y1
+    x1: original_x2
+    y1: original_y2
+  open_gold: false                                     # stays false until it is decided; true also needs the test lock
+  box_end_included: false                              # true if x2 and y2 are the last pixel inside NOT VERIFIED
+  regions: configs/shared/zones.yaml                   # part imagenome_regions
+  bar: 0.5                                             # zones below it are looked at again TO VALIDATE
+  out: reports/tables/zone_iou.csv                     # git-ignored; medians and counts only

@@ -190,3 +190,106 @@ def test_round2_wide_films_and_every_lung_height(seed):
                 m[side][y, x0 + int(rng.integers(0, 12)): x0 + int(rng.integers(13, 30))] = 1
         m["heart"] = rect(shape, height // 2, height, 30, 60)
         assert run(m) == expected_rows("syn:zq000001", m, shape, 0.9)
+
+
+# --- the faster make_zones gives the rows of structures_to_zones (approved 2026-12-27) ----------------------------
+
+def blob(rng, shape, r0, r1, c0, c1):
+    """A structure with a ragged outline that touches all four sides of its box."""
+    m = np.zeros(shape, dtype=np.uint8)
+    for r in range(r0, r1):
+        a, b = sorted(rng.integers(c0, c1, 2).tolist())
+        m[r, a: b + 1] = 1
+    m[int(rng.integers(r0, r1)), c0] = m[int(rng.integers(r0, r1)), c1 - 1] = 1
+    return m
+
+
+def random_part(rng, shape, kind):
+    """One structure of the wanted kind, at a random place. Lungs get at least 6 rows."""
+    h, w = shape
+    if kind == "empty":
+        return np.zeros(shape, dtype=np.uint8)
+    height, width = int(rng.integers(6, h + 1)), int(rng.integers(2, w + 1))
+    r0, c0 = int(rng.integers(0, h - height + 1)), int(rng.integers(0, w - width + 1))
+    if kind == "one column":
+        return rect(shape, r0, r0 + height, c0, c0 + 1)
+    if kind == "whole image":
+        return np.ones(shape, dtype=np.uint8)
+    if kind == "full-width rows":                            # these runs go on over the end of the row
+        m = blob(rng, shape, r0, r0 + height, 0, w)
+        m[r0 + 1: r0 + 1 + int(rng.integers(1, height))] = 1
+        return m
+    if kind == "noise":
+        m = np.zeros(shape, dtype=np.uint8)
+        m[r0: r0 + height] = rng.random((height, w)) < 0.4
+        m[r0, 0] = m[r0 + height - 1, w - 1] = 1
+        return m
+    r0, c0 = {"top": (0, c0), "bottom": (h - height, c0), "left": (r0, 0), "right": (r0, w - width)}.get(kind, (r0, c0))
+    m = blob(rng, shape, r0, r0 + height, c0, c0 + width)
+    if kind == "pieces":
+        m[r0 + 1: r0 + height - 1][rng.random(height - 2) < 0.5] = 0
+        m[:, c0 + 1: c0 + width - 1][:, rng.random(max(width - 2, 0)) < 0.3] = 0
+        m[r0, c0] = m[r0 + height - 1, c0] = 1
+    return m
+
+
+KINDS = ("plain", "top", "bottom", "left", "right", "pieces", "one column", "full-width rows", "whole image", "noise",
+         "empty")
+
+
+def same_as_the_reference(m, cp, rca=0.9):
+    want = structures_to_zones("syn:zq000001", m["right"], m["left"], m["heart"], rca, 0.7, cp)
+    got = make_zones("syn:zq000001", m["right"], m["left"], m["heart"], rca, 0.7, cp)
+    assert got == want
+    assert [[type(v) for v in r.values()] for r in got] == [[type(v) for v in r.values()] for r in want]
+
+
+@pytest.mark.parametrize("seed", [6161, 6162, 6163, *EXTRA])
+@pytest.mark.parametrize("cp", [0.15, 0.25])
+def test_faster_rows_equal_the_reference_on_random_films(seed, cp):
+    """121 films for each seed and fraction, so 726 in all: every kind of right lung with every kind of left lung."""
+    rng = np.random.default_rng(seed)
+    for right in KINDS:
+        for left in KINDS:
+            shape = (int(rng.integers(6, 50)), int(rng.integers(2, 50)))
+            kinds = {"right": right, "left": left, "heart": KINDS[int(rng.integers(0, len(KINDS)))]}
+            same_as_the_reference({k: random_part(rng, shape, v) for k, v in kinds.items()}, cp)
+
+
+@pytest.mark.parametrize("seed", [6164, *EXTRA[:1]])
+def test_faster_rows_equal_the_reference_on_large_films(seed):
+    rng = np.random.default_rng(seed)
+    for i, cp in enumerate((0.15, 0.25, 0.15)):
+        m = make_masks(rng, (3000, 2500), ("uneven", "edge", "heart_over_lung")[i])
+        if i == 1:
+            m["heart"][1500:1504] = 1                        # rows over the whole width
+        same_as_the_reference(m, cp)
+
+
+def test_faster_joins_runs_that_touch_at_the_image_edge():
+    """Worked out by hand on 4 x 5 pixels: a run may end in the last column and go on in the first one."""
+    heart = np.zeros((4, 5), dtype=np.uint8)
+    heart[0, 3:] = heart[1, :2] = 1                          # pixels 4 5 | 6 7
+    heart[2, 4] = heart[3, 1] = 1                            # pixel 15, then 17: they do not touch
+    none = np.zeros((4, 5), dtype=np.uint8)
+    assert make_zones("syn:zq1", none, none, heart, 0.9, 0.7, 0.15)[8]["mask_rle"] == "4 4 15 1 17 1"
+    assert make_zones("syn:zq1", none, none, np.ones((4, 5)), 0.9, 0.7, 0.15)[8]["mask_rle"] == "1 20"
+
+
+def test_faster_takes_every_kind_of_mask_that_the_reference_takes():
+    m = hand_masks()
+    for change in (lambda x: x.astype(bool), lambda x: x * 255, lambda x: x.astype(float) * 0.5,
+                   lambda x: x.astype(np.int64) - 1 + x, lambda x: np.asfortranarray(x)):
+        same_as_the_reference({k: change(v) for k, v in m.items()}, 0.15)
+    same_as_the_reference(m, 0.15, rca=None)
+
+
+def test_faster_zones_are_split_on_the_cut_out_lungs_only(monkeypatch):
+    """The rule is still the one of split_lung_zones, but it never gets the whole image."""
+    shapes, real = [], zones.split_lung_zones
+    monkeypatch.setattr(zones, "structures_to_zones", None)
+    monkeypatch.setattr(zones, "split_lung_zones",
+                        lambda lung, *a: (shapes.append((*lung.shape, a[0])), real(lung, *a))[1])
+    rows = run(hand_masks())
+    assert {r["zone"]: (r["area_px"], r["bbox"]) for r in rows} == HAND_ZONES
+    assert shapes == [(120, 50, "right"), (60, 40, "left")]

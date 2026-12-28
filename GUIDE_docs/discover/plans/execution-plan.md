@@ -94,7 +94,9 @@ Every round runs all new tests again and adds new variations. The seeds are reco
 | 3 | Unit 2, written before the code | Section 2 of the requirements, R15 to R20 | 6114 to 6119, 6122 |
 | 4 | Unit 2, before I stop | Boxes partly outside the image, odd image sizes, other shard sizes | 6141 to 6144 |
 | 5 | Kaggle, whole suite | More random films than on the PC | 6151 to 6154, through `ZONE_TEST_SEEDS` |
-| Later | After every fix | A test that shows the error first, then new seeds | from 6161 |
+| Later | Changes B1 to B3 (KVS, 27 Dec 2026) | Random films for the faster `make_zones`; the list of films; damaged shards; a figure without films | 6161 to 6168, 6171 to 6174 |
+| Later | Four fixes with the approval of Unit 2 (KVS, 28 Dec 2026) | RCA texts with 17 decimals; gold ids of another form; an empty last field in the CheXmask file | 6171, 6172, 6175, 6176, 7412 |
+| Later | After every fix | A test that shows the error first, then new seeds | from 6181 |
 
 ## 6. All jobs
 
@@ -144,7 +146,7 @@ The Kaggle results come after commit 3. Writing them into the audit and the stat
 
 ## 7. What I will not do
 
-- No rebuilt masks, no faster zone code, no new zone rule, no T2.B2 features, no decision about gold films. No new dependency.
+- No rebuilt masks, no faster zone code (changed by KVS on 27 Dec 2026: a faster `make_zones` with identical rows), no new zone rule, no T2.B2 features, no decision about gold films. No new dependency.
 - **These files stay unchanged:**
   - `contracts/`, `src/cxr/shared/io.py`, `src/cxr/runs.py`, `configs/shared/zones.yaml`, `scripts/t0b1_devkit.py`, `scripts/devrun_nih.py`, `scripts/t1b1_labels.py`, `src/cxr/shared/reports_n1.py`
   - `src/cxr/shared/acquisition.py`, everything in `src/cxr/paper2/`, and Saad's other files. The one line in `docs/t2_inputs.md` is the exception named in your task.

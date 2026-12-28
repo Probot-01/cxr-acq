@@ -94,7 +94,8 @@ GPU machine (item 2). Task numbers in brackets are the cards.
 ## T2.A1 / T2.A2 (acquisition descriptors C10, stable-pair miner N2 C11)
 Written before T2.B1 (zones) and T1.B1 (report reader) exist; tested on invented stand-ins
 (`tests/synthetic_t2.py`). See `docs/t2_inputs.md`.
-- Confirm with T2.B1: C07 masks are at image size and use CheXmask RLE (1-based starts, row-major;
+- Confirm with T2.B1 (**confirmed for our code by KVS's T2.B1 tests, 2026-12-27; the overlays on real films are still to be
+  checked**): C07 masks are at image size and use CheXmask RLE (1-based starts, row-major;
   `settings.rle_base` in configs/shared/acquisition.yaml). Right lung = union of R* zones, left = L*, heart = CS.
 - Descriptor definitions the plan leaves open (to decide when real masks exist): mid-height = middle row of
   both lungs; widths averaged over a band of 5% of lung-field height (`midband_frac`); lung height = vertical
@@ -246,7 +247,20 @@ Recorded at the start of the task, 2026-12-25.
   `score`; the script does not ask for it.
 
 ## T2.B1 (zones from CheXmask, C07)
-In progress since 2026-12-26 on branch `t2-b1-zones`. Unit 1 (masks to C07) is written and tested on invented masks only.
+In progress since 2026-12-26 on branch `t2-b1-zones`. Unit 1 (masks to C07) and Unit 2 (figure, IoU table, benchmark, NIH
+comparison, guide) are written and tested on invented data only. **Not complete:** the Kaggle checks, the MIMIC run, the look at
+the overlays by both developers, and the silver and gold rows of the IoU table are missing. How to run them: `docs/t2b1_runs.md`.
+- **The gold rows need a decision before gate G-P2 (KVS, Saad, mentor).** It has to cover two things: opening the gold boxes, and
+  making zones for the gold films, which are test films and so not in C07. Until then the rows say "not computed, decision pending".
+- **For T4.B3:** `include_test: true` in the zone config opens **all** test patients, not only the MS-CXR and ImaGenome gold
+  patients that T4.B3 needs. T4.B3 has to settle how to limit that.
+- **Run time:** main3.pdf, section 3.1, says that every step without a GPU takes "minutes to an hour". This does not hold for the
+  zones: about 0.7 s for one film of 3000 x 2500 (measured on 5 invented films), so several hours for MIMIC with 8 processes.
+- NOT VERIFIED for the real run: the image folder, the names of the silver files, the columns of the gold box file, the form of
+  its image ids (to be settled with the decision about the gold rows), and whether `x2` and `y2` of ImaGenome are the
+  last pixel inside. The guide has a check for the silver boxes.
+- A single changed byte in a finished shard is not always noticed when the shard is read back, because Parquet files here have
+  no checksum. A shard that cannot be read stops the run with its number.
 - **Requirement for T2.B2 (KVS, 2026-12-26): make no feature for a zone with `area_px` 0.** `quality_ok` depends only on the RCA,
   so an empty zone can have `quality_ok` True. Without a feature the zone gets no score, and Paper 2 drops it: `build_pair_table`
   (`src/cxr/paper2/inputs.py`) and `build_nodes` (`src/cxr/paper2/graph_build.py`) keep only rows with a score on both films

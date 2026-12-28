@@ -1,6 +1,6 @@
 # T2.B1 Requirements: Anatomical Zones from CheXmask and Zone Validation
 
-Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's changes to the execution plan (same day) are worked into R1, R14, R19 and R20. The rule for open runs in R14 is from the approval of the code generation plan, same day. The T1.B2 version of this file is kept as `t1-b2-requirements.md`.
+Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's changes to the execution plan (same day) are worked into R1, R14, R19 and R20. The rule for open runs in R14 is from the approval of the code generation plan, same day. The local list in R9 and the message about damaged shards in R11 came with the approval of Unit 1, same day. The rounding tolerance in R19 and the stop for unknown gold ids in R17 came with the approval of Unit 2, 28 Dec 2026. The T1.B2 version of this file is kept as `t1-b2-requirements.md`.
 
 **Goal:** a tested script that turns CheXmask lung and heart masks into C07 (nine zones per image), with an overlay figure and an IoU table. It is built on invented data. KVS does the open NIH check and the real run.
 
@@ -30,12 +30,13 @@ Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's ch
   - *no rows:* (1) patient not in the split, (2) no CheXmask row, (3) duplicate id with different content, (4) image size 0 in C01, (5) invalid mask size, (6) mask shape does not match the image, (7) malformed RLE, (8) mask missing, (9) lung too small to split;
   - *nine rows, but not usable:* (10) lung mask empty or not given, (11) heart mask empty or not given, (12) RCA missing or invalid, (13) low mask quality.
   - **Images with usable zones + all reason counts = non-test frontal images.** Test images are counted separately. The run stops if the sum is wrong.
+  - **Local list (KVS, 27 Dec 2026):** one line with image id and reason for each film that is not usable, next to the shards. The number of lines equals the sum of the reasons. The run prints only the path and this number.
   - **Counted only, not a reason:** films where the centre of the right lung does not lie left of the centre of the left lung. The CP rule takes the outer half from the side name, so a mirrored mask would put CP on the inner side. No row changes.
 - **R10 Coverage.** The run prints "usable zones" against the 95% bar, and "has zones" beside it.
 
 **Run**
 
-- **R11 Shards.** Stopping and resuming, running a shard again, and 1 or 2 workers all give identical rows. Changed inputs are refused. A file gets its final name only when it is complete.
+- **R11 Shards.** Stopping and resuming, running a shard again, and 1 or 2 workers all give identical rows. Changed inputs are refused. A file gets its final name only when it is complete. A shard that cannot be read stops the run with its number and what to do (KVS, 27 Dec 2026).
 - **R12 `zones.parquet`.** Built shard by shard under the conditions of answer Q3: `write_table` and `read_table` for every shard, one row group per shard, and a check for duplicate keys across all shards.
 - **R13 Split hash.** Every shard and C07 carry it. Our code stops if it differs from the current split when it reads one of them back.
 - **R14 Real and invented runs.** Synthetic runs refuse to write under `data/processed/`. Real runs refuse invented ids. Messages show counts and column names, never ids.
@@ -53,13 +54,13 @@ Status: approved by KVS on 27 Dec 2026, with changes to R6, R9 and R15. KVS's ch
   - The output says that silver boxes are automatic, so silver IoU compares two automatic methods.
 - **R17 Box reader.** It uses the `original_*` fields and converts both boxes to one convention first. RUZ and LUZ use the smallest box around both regions, and need both.
   - Silver: the image id is taken from the file name, and files of test patients are never opened. If the names do not fit the pattern, the script stops.
-  - Gold: closed by its own flag (default false) and the test lock.
+  - Gold: closed by its own flag (default false) and the test lock. If no image id in the file belongs to a film of the run, the script stops.
   - Boxes are cut at the image edge, and a box without area counts as missing (approved by KVS, 27 Dec 2026).
 
 **Around it**
 
 - **R18 Benchmark.** Time and peak memory per image on invented masks of about 3000 x 2500, projected to 240,000 images and compared with the 12-hour limit for the planned number of workers.
-- **R19 Open NIH check.** For films in both files, the rows equal those of `scripts/devrun_nih.py`, and the number left out equals the number of test films. Our rows go to `data/processed/t2b1_nih/`; the file of `devrun_nih.py` is only read.
+- **R19 Open NIH check.** For films in both files, the rows equal those of `scripts/devrun_nih.py` (the RCA may differ by rounding, at most 1e-12), and the number left out equals the number of test films. Our rows go to `data/processed/t2b1_nih/`; the file of `devrun_nih.py` is only read.
 - **R20 Guide and git.** `docs/t2b1_runs.md` covers the Kaggle steps and the real run. It names the input paths that `devrun_nih.py` expects, and compares the SHA-256 of `ChestX-Ray8.csv` with PhysioNet's before the file is used. Outputs of the real run are git-ignored.
 
 ## 2. Tests

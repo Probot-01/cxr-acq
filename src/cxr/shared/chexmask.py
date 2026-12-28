@@ -44,6 +44,10 @@ class ChexmaskError(ValueError):
     """The CheXmask file cannot be used as it is. The message holds no id and no row content."""
 
 
+class OtherSplitError(ValueError):
+    """A C07 file was made with another split, or does not say with which one."""
+
+
 class MaskError(ValueError):
     """A run-length text that is malformed. The message names the kind of problem only."""
 
@@ -386,9 +390,11 @@ def make_shard(job: Job) -> dict:
     """Make one shard: read, check and split its films, and write their rows as a C07 file with the split hash.
 
     This is what a worker process runs. The table gets its name only when it is complete; there is no table if no
-    film has rows. Output: counts only (n_films, n_with_rows, n_usable, reasons, notes).
+    film has rows. Output: counts (n_films, n_with_rows, n_usable, reasons, notes) and ``without``, the pairs (image
+    id, reason) of the films without usable zones. The ids are for the local list only, never for a log.
     """
     rows: list[dict] = []
+    without: list[tuple[str, str]] = []
     reasons: Counter = Counter()
     notes: Counter = Counter(dict.fromkeys(NOTES, 0))
     n_with_rows = n_usable = 0
@@ -396,6 +402,7 @@ def make_shard(job: Job) -> dict:
         got = film_rows(read_row(job.path, place.start, place.length, film.csv_id, job.layout), film, job.settings)
         if got.reason:
             reasons[got.reason] += 1
+            without.append((film.dicom_id, got.reason))
         else:
             n_usable += 1
         if got.rows:
@@ -409,12 +416,12 @@ def make_shard(job: Job) -> dict:
         write_table("zones", df, tmp, split_hash=job.split_hash)
         os.replace(tmp, job.table)
     return {"n_films": len(job.films), "n_with_rows": n_with_rows, "n_usable": n_usable,
-            "reasons": dict(reasons), "notes": dict(notes)}
+            "reasons": dict(reasons), "notes": dict(notes), "without": without}
 
 
 def read_zones(path: str | Path, current_split: str) -> pd.DataFrame:
-    """Read a C07 file or shard. Raises ValueError if its split hash is missing or not the current one; read_table
+    """Read a C07 file or shard. Raises OtherSplitError if its split hash is missing or not the current one; read_table
     does not check this for C07, because the contract does not depend on the split."""
     if read_metadata(path).get("cxr.split_hash") != current_split:
-        raise ValueError("a C07 file was made with another split, or holds no split hash: make it again")
+        raise OtherSplitError("a C07 file was made with another split, or holds no split hash: make it again")
     return read_table("zones", path)

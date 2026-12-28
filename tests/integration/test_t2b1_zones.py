@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 import yaml
@@ -23,14 +24,14 @@ import cxr.shared.io as io
 from cxr.shared.acquisition import descriptors_from_zones
 from cxr.shared.io import TestLockError, read_metadata, read_table, split_hash, write_table
 from tests.synthetic_zones import (
-    HAND_SHAPE,
     HAND_ZONES,
     PLAN,
     ZONES,
+    add_boxes,
+    add_xrays,
     build_world,
-    cells,
-    csv_text,
     hand_masks,
+    hand_world,
     rect,
 )
 
@@ -41,6 +42,7 @@ import t2b1_zones as job  # noqa: E402
 REAL_CONFIG = ROOT / "configs/shared/chexmask_zones.yaml"
 EXTRA = [int(s) for s in os.environ.get("ZONE_TEST_SEEDS", "").replace(",", " ").split()]
 ID = re.compile(r"z[qps]\d")
+LIST = "without_usable_zones.csv"                                # B2: this file and the shard notes hold ids
 TINY = {"usable": 3}                                             # for runs that are refused before they read a mask
 _opened: list[str] | None = None
 
@@ -84,7 +86,8 @@ def go(tmp_path, monkeypatch, capsys, caplog):
                 job.main(cfg)
             result = str(e.value)
         text = capsys.readouterr()
-        records = [p.read_text() for p in (tmp_path / "out").rglob("*") if p.suffix in (".json", ".csv", ".yaml")]
+        records = [p.read_text() for p in (tmp_path / "out").rglob("*") if p.suffix in (".json", ".csv", ".yaml")
+                   and p.name != LIST and not p.name.startswith("shard_")]
         for t in (text.out, text.err, caplog.text, str(result), *records):
             assert not ID.search(t)
         return result, text.out
@@ -146,6 +149,10 @@ def test_refusals_a_real_run_leaves_the_tracked_registry_alone(tmp_path, monkeyp
     cfg = yaml.safe_load(REAL_CONFIG.read_text(encoding="ascii"))
     cfg |= {"images": str(world.images), "split": str(world.split), "chexmask": str(world.chexmask), "workers": 1,
             "chexmask_sha256": hashlib.sha256(world.chexmask.read_bytes()).hexdigest()}
+    add_xrays(world, seed)
+    add_boxes(world, seed)
+    cfg["overlay"]["images_root"], cfg["iou"]["silver"] = str(world.xrays), str(world.silver)
+    cfg["iou"]["regions"] = str(ROOT / "configs/shared/zones.yaml")
     (tmp_path / "real.yaml").write_text(yaml.safe_dump(cfg))
     assert job.main(str(tmp_path / "real.yaml"))["n_usable"] == PLAN["usable"]
     assert not ID.search(capsys.readouterr().out)
@@ -154,6 +161,8 @@ def test_refusals_a_real_run_leaves_the_tracked_registry_alone(tmp_path, monkeyp
     assert row["status"] == "ok" and row["experiment"] == "T2.B1" and metrics["n_usable"] == PLAN["usable"]
     assert row["split_hash"] == split_hash(read_table("split", world.split))
     assert (tmp_path / "data/processed/zones/zones.parquet").exists()
+    made = {p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()}
+    assert {"data/interim/t2b1/overlay.png", "data/interim/t2b1/overlay_ids.csv", "reports/tables/zone_iou.csv"} <= made
 
 
 def sha_of(world):
@@ -196,7 +205,10 @@ def test_refusals_another_file_stops_before_a_row_is_read(go, world, tmp_path, m
     m, text = go(world, chexmask_sha256=sha_of(world).upper())
     assert printed(text)["chexmask_sha256"] == "as expected"
     changed = tmp_path / "changed.csv"
-    changed.write_bytes(world.chexmask.read_bytes().rstrip(b"\n")[:-1])               # inside the last number
+    data = bytearray(world.chexmask.read_bytes())
+    at = re.search(rb"\d(?=\D*$)", data).start()                                      # the last digit of the file
+    data[at] = ord("1") if data[at] == ord("0") else data[at] - 1
+    changed.write_bytes(data)
     assert cm.index_rows(changed, cm.Columns(**m["columns"]), {"x"}).n_rows == world.n_rows_in_file      # not visible
     monkeypatch.setattr(cm, "index_rows", None)
     message, _ = go(world, error=ValueError, chexmask=str(changed), chexmask_sha256=sha_of(world))
@@ -370,6 +382,111 @@ def test_shards_get_their_name_only_when_they_are_complete(go, small, tmp_path, 
     assert zones_file(tmp_path).read_bytes() == whole
 
 
+# --- list of films without usable zones, and damaged shards (approved 2026-12-27) ---------------------------------
+
+def list_file(tmp_path):
+    return tmp_path / "out/shards" / LIST
+
+
+def planted_list(world) -> str:
+    return "".join(sorted(f"{world.prefix}{f.raw},{f.reason}\n" for f in world.films
+                          if f.frontal and f.split != "test" and f.reason))
+
+
+def test_list_holds_every_film_without_usable_zones_and_its_reason(go, world, tmp_path):
+    m, text = go(world)
+    got = list_file(tmp_path).read_bytes().decode()
+    assert got == planted_list(world)
+    assert {x.split(",")[1] for x in got.splitlines()} == set(cm.REASONS)                 # all 13 are planted
+    assert got.count("\n") == sum(m["reasons"].values()) == 91
+    assert printed(text)["without_usable_zones"] == f"{list_file(tmp_path)} (91 lines)"
+
+
+@pytest.mark.parametrize("seed", [6165, *EXTRA])
+def test_list_is_complete_after_a_stopped_and_continued_run(go, tmp_path, monkeypatch, seed):
+    plan = {"usable": 6, "low_quality": 6, "rle_malformed": 5, "mask_missing": 3, "no_chexmask_row": 4,
+            "mask_size_invalid": 2}
+    world = build_world(tmp_path / "in", seed, plan)
+    again = stop_after(monkeypatch, 2)
+    go(world, error=KeyboardInterrupt, shard_size=5)
+    assert not list_file(tmp_path).exists()                                               # never a list with a gap
+    again()
+    m, _ = go(world, shard_size=5, workers=2)
+    assert m["n_shards_reused"] == 2 and list_file(tmp_path).read_bytes().decode() == planted_list(world)
+    assert planted_list(world).count("\n") == 20
+
+
+def test_list_is_written_if_no_film_has_zones(go, tmp_path):
+    world = build_world(tmp_path / "in", 6166, {"rle_malformed": 3, "mask_missing": 2, "no_chexmask_row": 1})
+    go(world, error=RuntimeError)
+    assert list_file(tmp_path).read_bytes().decode() == planted_list(world)
+
+
+def test_list_that_does_not_fit_the_reasons_stops(go, small, tmp_path, monkeypatch):
+    real = cm.make_shard
+    monkeypatch.setattr(cm, "make_shard", lambda x: (r := real(x)) | {"without": r["without"][1:]})
+    message, _ = go(small, error=RuntimeError)
+    assert "the list" in message and "14 reasons" in message
+    assert not list_file(tmp_path).exists() and not zones_file(tmp_path).exists()
+
+
+def damaged(good: bytes, how: str) -> bytes:
+    third = len(good) // 3
+    return {"empty": b"", "cut": good[:-1], "half": good[: len(good) // 2], "text": b"no table" * 50,
+            "zeros": bytes(len(good)), "zeros inside": good[:third] + bytes(third) + good[2 * third:]}[how]
+
+
+@pytest.mark.parametrize("number,file,how", [
+    (0, "parquet", "empty"), (2, "parquet", "cut"), (0, "parquet", "half"), (3, "parquet", "text"),
+    (1, "parquet", "zeros"), (2, "parquet", "zeros inside"), (1, "json", "empty"), (2, "json", "half"),
+    (3, "json", "zeros"), (0, "json", "text")])
+def test_damaged_shard_is_named_and_made_anew(go, small, tmp_path, number, file, how):
+    go(small, shard_size=8)
+    whole, folder = zones_file(tmp_path).read_bytes(), tmp_path / "out/shards"
+    path = folder / f"shard_0000{number}.{file}"
+    path.write_bytes(damaged(path.read_bytes(), how))
+    message, _ = go(small, error=RuntimeError, shard_size=8)
+    names = [f"shard_0000{number}.parquet", f"shard_0000{number}.json"]
+    assert f"shard {number} cannot be read" in message and "start again" in message
+    assert f"delete {names[0]} and {names[1]}" in message and str(folder) in message
+    assert zones_file(tmp_path).read_bytes() == whole                                     # the earlier file stays
+    for name in names:
+        (folder / name).unlink()
+    m, _ = go(small, shard_size=8)
+    assert m["n_shards_reused"] == 3 and zones_file(tmp_path).read_bytes() == whole
+
+
+@pytest.mark.parametrize("seed", [6167, *EXTRA])
+def test_damaged_bytes_give_our_message_or_a_table(go, small, tmp_path, seed):
+    """300 shards with one to three changed bytes. Not every change can be noticed by Parquet."""
+    go(small, shard_size=8)
+    h = split_hash(read_table("split", small.split))
+    path, rng, n_named = tmp_path / "out/shards/shard_00001.parquet", np.random.default_rng(seed), 0
+    good = path.read_bytes()
+    for _ in range(300):
+        bad = bytearray(good)
+        for k in rng.integers(4, len(good), int(rng.integers(1, 4))):
+            bad[k] ^= int(rng.integers(1, 256))
+        path.write_bytes(bytes(bad))
+        try:
+            job.read_shard(path, h)
+        except RuntimeError as e:
+            assert "shard 1 cannot be read" in str(e) and not ID.search(str(e)) and e.__suppress_context__
+            n_named += 1
+        except cm.OtherSplitError as e:
+            assert "another split" in str(e)
+    assert n_named > 100
+
+
+def test_damaged_is_not_said_when_memory_runs_out(small, tmp_path, monkeypatch):
+    """Deleting a good shard would not help then."""
+    def _full(*args):
+        raise pa.ArrowMemoryError("out of memory")
+    monkeypatch.setattr(cm, "read_zones", _full)
+    with pytest.raises(pa.ArrowMemoryError):
+        job.read_shard(tmp_path / "shard_00001.parquet", "h")
+
+
 # --- zones.parquet (step 1.10) -----------------------------------------------------------------------------------
 
 def frame(world):
@@ -468,19 +585,6 @@ def test_planted_no_film_with_zones_stops(go, tmp_path):
     assert "no film has zones" in message and not zones_file(tmp_path).exists()
 
 
-def hand_world(folder, mask_shape=HAND_SHAPE, masks=None):
-    """One film with the two lungs and the heart worked out by hand."""
-    world = build_world(folder, 6108, {"usable": 1})
-    film = next(f for f in world.films if f.reason is None and f.frontal and f.split != "test")
-    images = read_table("images", world.images)
-    images.loc[images["dicom_id"] == "syn:" + film.raw, ["rows", "cols"]] = HAND_SHAPE
-    write_table("images", images, world.images)
-    row = {"dicom_id": film.raw} | cells(np.random.default_rng(0), masks or hand_masks(), "0.83")
-    assert (row["Height"], row["Width"]) == tuple(map(str, mask_shape))
-    world.chexmask.write_text(csv_text([row]))
-    return world, "syn:" + film.raw
-
-
 def halved(m):
     ys, xs = np.nonzero(m)
     return rect((75, 65), ys.min() // 2, (ys.max() + 1) // 2, xs.min() // 2, (xs.max() + 1) // 2)
@@ -534,7 +638,8 @@ def test_configs_real_values():
 @pytest.mark.parametrize("name", ["chexmask_zones", "chexmask_zones_synthetic"])
 def test_configs_write_only_where_git_ignores_it(name):
     cfg = job.load_config(ROOT / f"configs/shared/{name}.yaml", job.ZoneConfig)
-    for path in (cfg.out, cfg.shard_dir + "/shard_00000.parquet", cfg.runs_dir + "/registry.csv"):
+    for path in (cfg.out, cfg.shard_dir + "/shard_00000.parquet", cfg.shard_dir + "/shard_00000.json",
+                 cfg.shard_dir + "/" + LIST, cfg.runs_dir + "/registry.csv"):
         assert not path.startswith("runs/")
         done = subprocess.run(["git", "check-ignore", "-q", "--no-index", path], cwd=ROOT)
         assert done.returncode == 0 and not subprocess.run(["git", "ls-files", path], cwd=ROOT, capture_output=True,

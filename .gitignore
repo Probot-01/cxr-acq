@@ -24,3 +24,5 @@ runs/
 # T1.B2: results of the real run stay local until KVS approves a commit
 reports/tables/n1_validation.csv
 reports/tables/n1_validation_info.json
+# T2.B1: the IoU table of the real run stays local until KVS approves a commit
+reports/tables/zone_iou.csv

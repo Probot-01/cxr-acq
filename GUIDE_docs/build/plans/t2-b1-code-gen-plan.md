@@ -110,7 +110,8 @@ Counts only, never an id.
 | Sum | `n_usable` + all reasons = `n_frontal`, or the run stops |
 | Counted only | `n_resampled`, `n_mirrored`, `n_rca_missing`, `n_rca_invalid`, `n_films_with_empty_zone` (a zone with 0 pixels in a lung that is not empty) |
 | Run | `n_shards`, `n_shards_reused`, `workers`, `seconds`, `films_per_second` |
-| Unit 2 | `n_overlay_films`, `n_overlay_images_missing`; for the IoU table the number of zones below the bar, or "skipped" |
+| List | `without_usable_zones`: path and number of lines |
+| Unit 2 | `n_overlay_films`, `n_overlay_images_missing`, `n_overlay_images_unusable` (unreadable, or another size than in C01); for the IoU table the number of zones below the bar, or "skipped" |
 
 ## 4. Columns of `zone_iou.csv`
 
@@ -225,53 +226,69 @@ An image enters a median only if the zone is not empty and the box exists.
 
 ## 6. Unit 2: checks, benchmark and guide
 
-- [ ] **2.1 AGENT: invented X-rays and boxes** (used by R15 to R17; seeds 6114, 6117)
+**Three changes to Unit 1 first (KVS, 27 Dec 2026, with the approval of Unit 1):**
+
+- [x] **B1 AGENT: faster `make_zones` with identical rows** (R7; seeds 6161 to 6164)
+  - Files: `tests/unit/test_make_zones.py`, then `src/cxr/shared/zones.py`. Only `make_zones` changes, with two private helpers.
+  - Each structure is cut to its own box, `split_lung_zones` works on that part, and boxes and RLE starts are moved back. Runs that touch over the end of a row are joined.
+  - Tests: rows equal to `structures_to_zones` on 726 random films and 3 films of 3000 x 2500; time and memory before and after on the same 5 films.
+- [x] **B2 AGENT: list of films without usable zones** (R9, R11; seeds 6165, 6166)
+  - Files: `tests/integration/test_t2b1_zones.py`, then `src/cxr/shared/chexmask.py`, `scripts/t2b1_zones.py`.
+  - `without_usable_zones.csv` in `shard_dir`: one line "image id,reason" per film, for all 13 reasons, without a header. The number of lines must equal the sum of the reasons, or the run stops. The reasons of a shard are kept in its note, so the list is complete after a stop.
+- [x] **B3 AGENT: damaged shard** (R11; seeds 6167, and 6171 to 6174 after a fix)
+  - Files: `tests/integration/test_t2b1_zones.py`, then `scripts/t2b1_zones.py`.
+  - The message names the shard number and its two files, and says that only this shard is made anew.
+
+- [x] **2.1 AGENT: invented X-rays and boxes** (used by R15 to R17; seeds 6114, 6117)
   - Files: `tests/unit/test_zone_checks.py`, then `tests/synthetic_zones.py`
   - Tests: images have the C01 size; silver files are named like `<image id>_SceneGraph.json`; the gold file covers only test patients; the same seed gives the same files.
   - Command: `python -m pytest tests/unit/test_zone_checks.py -k invented`
-- [ ] **2.2 AGENT: IoU and the table** (R16; seed 6116)
+- [x] **2.2 AGENT: IoU and the table** (R16; seed 6116)
   - Files: `tests/unit/test_zone_checks.py`, then `src/cxr/shared/zone_checks.py`
   - Tests, worked out by hand: identical 1.0, partial, none, touching; `[0, 0, 9, 9]` against `[0, 0, 10, 10]` is 1.0; a median of exactly 0.5 has no flag; different medians for `quality_ok` and all images; empty zones, missing boxes and rows without images; 26 rows with the columns of section 4.
   - Command: `python -m pytest tests/unit/test_zone_checks.py -k iou`
-- [ ] **2.3 AGENT: box readers** (R17; seed 6117)
+- [x] **2.3 AGENT: box readers** (R17; seed 6117)
   - Files: the same two
   - Tests: silver files of test patients would fail if they were opened; names without an id stop; only the `original_*` fields are used; RUZ and LUZ need both regions; boxes are cut at the image edge; gold with flag and lock in all four combinations.
   - Command: `python -m pytest tests/unit/test_zone_checks.py -k boxes`
-- [ ] **2.4 AGENT: overlay figure** (R15; seeds 6114, 6115, 6122)
+- [x] **2.4 AGENT: overlay figure** (R15; seeds 6114, 6115, 6122)
   - Files: the same two
   - Tests: the same seed gives the same films and another seed gives others; fewer than 25 films; only the drawn images are opened; no id in the titles; a missing image leaves its panel empty, is counted and named in the figure, and no other film is drawn.
   - Command: `python -m pytest tests/unit/test_zone_checks.py -k overlay`
-- [ ] **2.5 AGENT: figure and table in the script** (R14 to R17; seed 6115)
+- [x] **2.5 AGENT: figure and table in the script** (R14 to R17; seed 6115)
   - Files: `tests/integration/test_t2b1_checks.py`, then `scripts/t2b1_zones.py`
   - Tests: figure, local id file and table from start to end; "skipped" without images or boxes; the note that silver boxes are automatic; changed figure settings continue with the old shards; no id in the output.
   - Command: `python -m pytest tests/integration/test_t2b1_checks.py -k script`
-- [ ] **2.6 AGENT: benchmark** (R18; seed 6118)
+- [x] **2.6 AGENT: benchmark** (R18; seed 6118)
   - Files: `tests/integration/test_t2b1_checks.py`, then `scripts/t2b1_open_checks.py`
   - Tests: at most 5 films; the output holds time and peak memory per film, C07 size on disk and in memory, the projection to 240,000 films, and "within the limit" or "above the limit".
   - Command: `python -m pytest tests/integration/test_t2b1_checks.py -k benchmark`
-- [ ] **2.7 AGENT: comparison for NIH** (R19; seed 6119)
+- [x] **2.7 AGENT: comparison for NIH** (R19; seed 6119)
   - Files: `tests/unit/test_zone_checks.py`, `tests/integration/test_t2b1_checks.py`, then `src/cxr/shared/zone_checks.py`, `scripts/t2b1_open_checks.py`, `configs/devrun/nih_zones.yaml`
   - Tests: equal tables; one changed value in each column; a missing film; the number left out against the number of test films; the reference file stays unchanged.
   - Command: `python -m pytest tests/unit/test_zone_checks.py tests/integration/test_t2b1_checks.py -k comparison`
-- [ ] **2.8 AGENT: guide and git-ignore** (R20; nothing random)
+- [x] **2.8 AGENT: guide and git-ignore** (R20; nothing random)
   - Files: `tests/integration/test_t2b1_checks.py`, then `.gitignore`, `docs/t2b1_runs.md`
   - Tests: every output of the real and NIH configs is git-ignored; the guide names only files and config keys that exist; its SHA-256 equals the one in the NIH config.
   - Guide: numbered Kaggle cells (commit hash, machine limits, download of single files, SHA-256, suite, benchmark, both NIH scripts), then the real run and what may leave the college machine. It also tells KVS to enter dataset, version, download date and SHA-256 in `docs/datasets.md` (main3.pdf, section 3.4).
   - Command: `python -m pytest tests/integration/test_t2b1_checks.py -k guide`
-- [ ] **2.9 AGENT: notes and drafts**
+- [x] **2.9 AGENT: notes and drafts**
   - Files: `KNOWN_ISSUES.md`. The five drafts for `DECISIONS.md` go into the report, not into the file, until KVS approves the wording.
   - Command: `git diff --stat DECISIONS.md`
   - Done when: the command prints nothing.
-- [ ] **2.10 AGENT: deliberate errors** (table below)
+- [x] **2.10 AGENT: deliberate errors** (table below)
   - Method, time limit and "done" as in 1.13.
   - Command, in each copy: `python -m pytest tests/unit/test_zone_checks.py tests/integration/test_t2b1_checks.py`
-- [ ] **2.11 AGENT: close Unit 2, then stop** (new seeds 6141 to 6144)
+- [x] **2.11 AGENT: close Unit 2, then stop** (new seeds 6141 to 6144)
   - Files: `tests/unit/test_zone_checks.py`, `tests/integration/test_t2b1_checks.py`
   - New variations: boxes partly outside the image, odd image sizes, other shard sizes.
   - Commands: the five new test files, the four existing ones, ruff, and the synthetic run (section 9).
   - The report shows the same parts as in Unit 1, and also the figure and the IoU table from invented data.
-- [ ] **2.12 KVS [LOCAL PC]:** look at the report, the figure and the guide, and approve Unit 2.
-- [ ] **2.13 AGENT: commit 3**, after the approval. No push.
+- [x] **2.12 KVS [LOCAL PC]:** look at the report, the figure and the guide, and approve Unit 2.
+- [x] **F1 to F4 AGENT: the four fixes of the approval** (KVS, 28 Dec 2026; seeds 6171, 6172, 6175, 6176, 7412)
+  - F1 `compare_zones`: the RCA may differ by rounding, at most 1e-12. F2 the test with another CheXmask file.
+    F3 the number of files in cell 9 of the guide. F4 `read_gold` stops if no image id matches.
+- [x] **2.13 AGENT: commit 3**, after the approval. No push.
   - Key check: `git diff --cached --name-only | xargs grep -lsE "AIza[0-9A-Za-z_-]{30}|lsv2_[a-z]{2}_"` prints nothing.
 
 **Deliberate errors in Unit 2**
@@ -286,6 +303,9 @@ An image enters a median only if the zone is not empty and the box exists.
 | 6 | Gold opened without its flag | `scripts/t2b1_zones.py` |
 | 7 | Another film drawn when an image is missing | `zone_checks.py` |
 | 8 | Comparison ignores `mask_rle` | `zone_checks.py` |
+| 9 | Runs that touch at the image edge are not joined (KVS, 27 Dec 2026) | `zones.py` |
+| 5b, 10, 11 | Added by me: silver files of test patients opened after the unlock; the list without the reasons 1 to 6; a damaged shard with the raw message | `scripts/t2b1_zones.py` |
+| 12, 13 | With the four fixes (KVS, 28 Dec 2026): RCA tolerance 1e-3; no error if no gold id matches | `zone_checks.py` |
 
 ## 7. KVS's runs after Unit 2
 
@@ -297,7 +317,7 @@ Exact cells and commands come with `docs/t2b1_runs.md` in step 2.8.
 - [ ] **3.4 KVS [KAGGLE]:** run the benchmark.
 - [ ] **3.5 KVS [KAGGLE]:** run `scripts/devrun_nih.py`, then our script, then the comparison.
 - [ ] **3.6 KVS [LOCAL PC]:** look at the NIH overlays and paste the outputs back.
-- [ ] **3.7 AGENT [LOCAL PC]:** compare the outputs with R18 and R19, and record them with the commit hash. If a run fails, I find the cause before I change anything; fixes get new seeds from 6161 on.
+- [ ] **3.7 AGENT [LOCAL PC]:** compare the outputs with R18 and R19, and record them with the commit hash. If a run fails, I find the cause before I change anything; fixes get new seeds from 6181 on.
 
 ## 8. Finish
 

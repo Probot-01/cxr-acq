@@ -2372,3 +2372,79 @@ Do not commit Unit 2 and do not push. Stop with my manual steps and your agent s
 
 **Done:** Message received 2026-12-27T22:21:43.396Z. Part A: this entry, the state file and the plan (step 1.15 ticked) are part of the commit "feat(t2b1): CheXmask masks to C07 zones". Parts B and C have their own entry.
 **Decision:** Unit 1 approved with choices 2 to 10. Choice 1 changes: a local file lists the films without usable zones, with their reason. A faster `make_zones` with identical rows is approved, because 17.5 hours is above the limit of 12 hours. `split_lung_zones`, `structures_to_zones`, `encode_rle` and `decode_rle` keep their code.
+
+## Stage 6 (Three changes and Unit 2), 2026-12-27T23:18:11Z
+
+**user said:** the message quoted in the entry above; this entry covers its parts B and C, up to step 2.11.
+**Done, part B:** tests before code. B1: `make_zones` cuts each structure to its own box and calls the unchanged `split_lung_zones` on it. B2: `without_usable_zones.csv` in `shard_dir`, one line per film, for all 13 reasons. B3: a shard that cannot be read is named, with what to do.
+**Done, part C:** steps 2.1 to 2.11. New: `src/cxr/shared/zone_checks.py`, `scripts/t2b1_open_checks.py`, `configs/devrun/nih_zones.yaml`, `docs/t2b1_runs.md`, `tests/unit/test_zone_checks.py`, `tests/integration/test_t2b1_checks.py`. Changed: `scripts/t2b1_zones.py`, `src/cxr/shared/chexmask.py`, `src/cxr/shared/zones.py` (only `make_zones` and two private helpers), both zone configs, `tests/synthetic_zones.py`, `tests/unit/test_make_zones.py`, `tests/integration/test_t2b1_zones.py`, `.gitignore`, `KNOWN_ISSUES.md`, and the plan and requirements documents. `DECISIONS.md` is unchanged; the five drafts are in the report to KVS. Invented data only; nothing under `data/raw/` was opened. From Hugging Face and PhysioNet only file sizes and the public checksum line were asked for, no file was downloaded. Nothing committed or pushed.
+**Tests, first run:** B1 "1 failed, 9 passed, 61 deselected in 13.81s" (the comparison with the reference already holds for the old code; the test that only the cut-out lungs are split failed). B2 and B3 "16 failed, 70 deselected in 24.35s". The two new files failed at import: "1 error in 0.86s", "1 error in 2.46s".
+**Tests, last run:** `test_make_zones.py` "71 passed in 12.44s", `test_chexmask.py` "111 passed in 9.06s", `test_zone_checks.py` "52 passed in 26.55s", `test_t2b1_zones.py` "86 passed in 84.97s (0:01:24)", `test_t2b1_checks.py` "51 passed in 126.94s (0:02:06)". With the added seeds 6141 to 6144: three unit files "619 passed in 143.74s (0:02:23)", `test_t2b1_zones.py` "166 passed in 175.73s (0:02:55)", `test_t2b1_checks.py` in two halves "107 passed, 28 deselected in 220.22s (0:03:40)" and "28 passed, 107 deselected in 116.95s (0:01:56)". Existing files: `test_zones.py` "4 passed in 0.34s", `test_devkit.py` "10 passed in 6.17s", `test_acquisition.py` "20 passed in 4.33s", `test_t0b1_end_to_end.py` "2 passed in 7.58s". Ruff: "All checks passed!".
+**Speed (B1), same 5 invented films of 3000 x 2500:** before 1.82 s per film and a peak of 248 MB, after 0.70 s and 185 MB. The benchmark as a smoke test (5 films, this PC) projects 6.7 hours for 240,000 films with 8 workers; the Kaggle benchmark decides. The synthetic run gives a `zones.parquet` with the same SHA-256 before and after the change.
+**Deliberate errors:** the 8 of the plan, the one KVS added (runs at the image edge not joined) and three more: 12 of 12 found, in temporary copies. Number 11 (raw message for a damaged shard) was repeated after the correction below.
+**Found by the closing seeds:** (1) An error in the new code for B3. It listed the error types that mean "damaged", and seed 6143 gave one that was not in the list (a KeyError from pandas notes inside the file). Now every error while a shard is read counts as damage, except another split and no memory left; tested with 300 damaged shards for each of six seeds, with 6171 to 6174 as new ones. (2) Two wrong tests of the comparison: they changed an empty RCA, or an RCA of 0, into the same value. The corrected tests also compare an empty value with a given one.
+**Found on the way:** if no film has both lungs and a heart, the figure step stopped the run with a pyarrow error; fixed, with a test that failed first (seed 6168). The first version of the guide would have opened silver files of test patients in a small check; the check now leaves them out through C01 and C05, and a test runs it on invented files.
+**Decision:** Awaiting KVS's approval of Unit 2.
+
+## Stage 6 (Unit 2 approved, with four fixes), 2026-12-28T09:02:25Z
+
+**user said:**
+
+````text
+I approve Unit 2 and choices 1 to 10, with the four fixes below. Write each test first and show that it fails before the fix. Use invented data only, with new seeds from 6171 on.
+
+FIX 1. NIH comparison, src/cxr/shared/zone_checks.py, compare_zones
+Problem: scripts/devrun_nih.py reads the RCA with pandas, we read it with float(). For texts with 16 or more decimals the two can differ by about 1.1e-16. A rehearsal with invented NIH files gave "result: different" for 22 of 198 films, although area_px, bbox, quality_ok and mask_rle were all equal.
+- Compare rca_dice with an absolute tolerance of 1e-12. Use a named constant with a comment that says why. It is a rounding tolerance, not a research threshold.
+- area_px, bbox, quality_ok and mask_rle stay exactly equal. Empty against given stays a difference.
+- Also return and print the largest rca_dice difference.
+- Tests: RCA texts with 17 decimals, where the reference is read with pd.read_csv as in devrun_nih.py, give "equal". Assert in the test that at least one value really differs before the tolerance. A difference of 1e-6 in one film still gives "different".
+- Don't change scripts/devrun_nih.py. Correct the docstrings that say "exactly equal".
+
+FIX 2. tests/integration/test_t2b1_zones.py, test_refusals_another_file_stops_before_a_row_is_read
+Problem: it fails with seed 7412. If the last row of the invented file has an empty Width, cutting the last character removes a comma, and the row has 8 of 9 columns.
+- Change one digit inside a number instead, so that the number of columns always stays the same. Keep the purpose: the change is not visible to index_rows, only to the SHA-256.
+- Show that it passes with seeds 7412, 7014 and 7118.
+
+FIX 3. docs/t2b1_runs.md, cell 9
+A run writes three files (config.yaml, env.json, metrics.json), and each of the two runs folders has one registry.csv. Three runs give 3 x 3 + 2 + 2 = 13 files, not 14. Correct the number and the explanation. Say that more files are normal if a cell was run twice.
+Also add to cell 8 what the new line with the largest rca_dice difference should show.
+
+FIX 4. src/cxr/shared/zone_checks.py, read_gold
+Problem: if no image id in the gold file matches a film, for example because the ids end in ".dcm", all gold rows say "no image has this zone and a box" and nothing warns me.
+- Raise BoxError if none of the ids matches a film of this run. The message gives counts only, no id.
+- Test it with ids that end in ".dcm", and with ids where only some match (that must still work).
+- Don't guess the real form of the ids. Add to docs/t2b1_runs.md that it is NOT VERIFIED and has to be settled together with D-T2B1-4.
+- The gold file stays closed.
+
+CHECKS
+- Run the five T2.B1 test files with the fixed seeds, then with ZONE_TEST_SEEDS="6171 6172 7412". Run them one file at a time, at most 2 workers. If one file takes longer than 2 minutes on my PC, split it.
+- Run ruff and the synthetic run. zones.parquet and zone_iou.csv of the synthetic run must have the same SHA-256 as before the fixes.
+- One deliberate error for fix 1 (tolerance 1e-3) and one for fix 4 (no error raised). Both must be found by a test.
+- contracts/, io.py, runs.py, configs/shared/zones.yaml, DECISIONS.md, uv.lock, scripts/devrun_nih.py and Saad's files stay unchanged.
+
+COMMIT 3
+If every check passes, you may make commit 3 on the branch t2-b1-zones without asking again:
+- First run the key check and show the list of staged files. No data, no figure, no file from data/, no .env.
+- Subject: feat(t2b1): zone checks, IoU table, overlay and Kaggle guide
+- Do not push.
+If any check fails, or if you need to change anything beyond these four fixes, do not commit. Stop and tell me.
+
+REPORT
+First and last test run for each fix, the SHA-256 comparison, the deliberate errors, the staged files and the commit hash. Update GUIDE_docs/GUIDE_state.md and GUIDE_docs/audit.md in the same commit. The five DECISIONS.md drafts wait until Finish.
+End with my manual steps and your agent steps in two separate lists.
+````
+
+**Done:** Message received 2026-12-28T08:30:00.177Z. Tests first, then the fixes, on invented data only.
+- **Fix 1:** `compare_zones` lets the RCA differ by at most 1e-12 (`RCA_ROUNDING`) and also returns `largest_rca_difference`, which the script prints. All other columns stay exactly equal; an empty value against a given one stays a difference.
+- **Fix 2:** the test changes the last digit of the file instead of cutting the last character off, so the number of columns stays the same.
+- **Fix 3:** the guide says 13 files. A new test runs cell 9 after the three runs and compares the number. Cell 8 explains the new line.
+- **Fix 4:** `read_gold` stops with a `BoxError`, with counts only, if no image id in the gold file belongs to a film of the run. The guide says that the form of the ids is NOT VERIFIED. The gold file stays closed.
+**Found on the way (fix 1):** the difference in the RCA depends on the version of pandas. In the project's `.venv`, in `uv.lock` and so on Kaggle it is 3.1.2, where `pd.read_csv` gave the same value as `float()` for all invented texts tried, up to 25 decimals. With pandas 3.0.2, 59 to 60% of the texts with 17 decimals differ, by at most 2.2e-16. So the test reads the reference with `pd.read_csv`, and moves every second value by one step itself if the installed pandas shows no difference. It was also run with pandas 3.0.2, where the difference is pandas' own.
+**Tests, first run:** fix 1 and 4, unit "6 failed, 9 passed, 44 deselected in 8.99s"; fix 1, 3 and 4, integration "8 failed, 8 passed, 39 deselected in 124.96s (0:02:04)" (one of the eight because of a mistake in the new test itself: two films stand in the invented file more than once and got different RCA texts; after the correction it failed as intended, "result: different", with both versions of pandas: "1 failed, 54 deselected in 29.31s" and "1 failed, 54 deselected in 29.82s"); fix 2 with seeds 7412, 7014 and 7118 "3 failed, 1 passed, 142 deselected in 24.00s".
+**Tests, last run, fixed seeds:** `test_make_zones.py` "71 passed in 13.71s", `test_chexmask.py` "111 passed in 8.31s"; in two halves `test_zone_checks.py` "30 passed in 22.56s" and "29 passed in 18.57s", `test_t2b1_zones.py` "43 passed in 75.76s (0:01:15)" and "43 passed in 68.65s (0:01:08)", `test_t2b1_checks.py` "28 passed in 151.04s (0:02:31)" and "27 passed in 63.66s (0:01:03)". Fix 2 with seeds 7412, 7014 and 7118: "4 passed, 142 deselected in 19.45s". Fix 1 with pandas 3.0.2: "1 passed, 54 deselected in 25.93s".
+**Tests with the added seeds 6171, 6172 and 7412, in two halves:** `test_make_zones.py` "61 passed in 12.65s" and "59 passed in 23.13s", `test_chexmask.py` "99 passed in 18.35s" and "111 passed in 18.64s", `test_zone_checks.py` "140 passed in 80.26s (0:01:20)" and "138 passed in 100.84s (0:01:40)", `test_t2b1_zones.py` "73 passed in 133.31s (0:02:13)" and "73 passed in 162.16s (0:02:42)", `test_t2b1_checks.py` "61 passed in 353.20s (0:05:53)" and "60 passed in 268.50s (0:04:28)". Seeds 6171 and 6172 had been used once before, for B3; the new tests also have their own seeds 6175 and 6176. Ruff: "All checks passed!".
+**Synthetic run:** same SHA-256 as before the fixes, `zones.parquet` 7c8d5f6d7c94, `zone_iou.csv` 94fb9b78f811.
+**Deliberate errors:** tolerance 1e-3, and no error if no gold id matches: both found, by the unit tests and by the script tests, in temporary copies.
+**Old tests changed because of the fixes:** the RCA step in the comparison test is 1e-6 instead of the smallest possible step (fix 1); the script test with flag and lock but without gold films expects the `BoxError` instead of a table that says "no image has this zone and a box" (fix 4); and the test of fix 2.
+**Decision:** Unit 2 approved with choices 1 to 10 and the four fixes. Commit 3 is allowed if every check passes; no push. The five drafts for `DECISIONS.md` wait until Finish.

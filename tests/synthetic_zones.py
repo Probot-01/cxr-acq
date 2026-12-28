@@ -1,4 +1,5 @@
-"""Invented CheXmask masks, C01 and C05 for the T2.B1 tests. Nothing here comes from a real film.
+"""Invented CheXmask masks, C01, C05, X-rays and reference boxes for the T2.B1 tests. Nothing here comes from a real
+film.
 
 Every problem that the zone script has to notice is planted a known number of times (``PLAN``). The expected zones
 come from ``zones_by_pixel``, a slow second version of the zone rule that uses whole numbers only and shares no code
@@ -10,6 +11,7 @@ Inputs of the synthetic run:  python -m tests.synthetic_zones data/interim/t2b1_
 from __future__ import annotations
 
 import json
+import statistics
 import sys
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -18,8 +20,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
+from PIL import Image
 
-from cxr.shared.io import write_table
+from cxr.shared.io import read_table, write_table
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "configs/shared/chexmask_zones_synthetic.yaml"
@@ -40,6 +43,14 @@ PLAN = {"usable": 29, "patient_not_in_split": 2, "no_chexmask_row": 5, "duplicat
 NO_ROWS = tuple(PLAN)[1:10]
 NINE_ROWS = tuple(PLAN)[10:]
 N_TEST, N_ORPHAN = 8, 3
+
+# Chest ImaGenome regions of each zone, written here a second time (the script reads configs/shared/zones.yaml)
+REGIONS = {f"{s}{z}": tuple(f"{side} {name}" for name in names) for s, side in (("R", "right"), ("L", "left"))
+           for z, names in {"UZ": ("upper lung zone", "apical zone"), "MZ": ("mid lung zone",),
+                            "LZ": ("lower lung zone",), "CP": ("costophrenic angle",)}.items()}
+REGIONS["CS"] = ("cardiac silhouette",)
+GOLD_COLUMNS = {"image_id": "image_id", "region": "bbox_name", "x0": "original_x1", "y0": "original_y1",
+                "x1": "original_x2", "y1": "original_y2"}
 
 # A film worked out by hand: rectangles as (first row, last row + 1, first column, last column + 1).
 # Right lung 120 x 50, left lung 60 x 40, heart 40 x 40 pixels. The CP zone is the lowest 15% of the lung height
@@ -184,6 +195,7 @@ class Film:
     two_problems: bool = False
     resampled: bool = False
     mirrored: bool = False
+    hidden: dict[str, np.ndarray] | None = None    # masks of a test film: they may be used only after the unlock
 
 
 @dataclass
@@ -194,7 +206,11 @@ class World:
     prefix: str
     suffix: str
     n_rows_in_file: int
+    boxes: dict[str, dict[str, dict[str, tuple]]] = field(default_factory=dict)      # planted by add_boxes
 
+    xrays = property(lambda self: self.folder / "xrays")
+    silver = property(lambda self: self.folder / "silver")
+    gold = property(lambda self: self.folder / "gold.csv")
     images = property(lambda self: self.folder / "images.parquet")
     split = property(lambda self: self.folder / "split.parquet")
     chexmask = property(lambda self: self.folder / "chexmask.csv")
@@ -232,9 +248,19 @@ class World:
                 "n_rca_missing": rca.count(""), "n_rca_invalid": sum(t in BAD_RCA for t in rca),
                 "n_films_with_empty_zone": len(holes)}
 
-    def config(self, path: Path, target: Path, **changes) -> str:
-        """Write a run config: the synthetic one with this dataset, outputs in ``target``, and ``changes``."""
+    def checks(self, target: Path) -> dict[str, dict]:
+        """The config parts overlay and iou with the files of add_xrays and add_boxes, and outputs in ``target``."""
         cfg = yaml.safe_load(CONFIG.read_text(encoding="ascii"))
+        return {"overlay": cfg["overlay"] | {"images_root": str(self.xrays), "fig": str(target / "overlay.png"),
+                                             "ids": str(target / "overlay_ids.csv")},
+                "iou": cfg["iou"] | {"silver": str(self.silver), "gold": str(self.gold),
+                                     "out": str(target / "zone_iou.csv"),
+                                     "regions": str(ROOT / "configs/shared/zones.yaml")}}
+
+    def config(self, path: Path, target: Path, **changes) -> str:
+        """Write a run config: the synthetic one with this dataset, outputs in ``target``, and ``changes``. The parts
+        overlay and iou are left out, unless ``changes`` has them (see ``checks``)."""
+        cfg = yaml.safe_load(CONFIG.read_text(encoding="ascii")) | {"overlay": None, "iou": None}
         cfg |= {"images": str(self.images), "split": str(self.split), "chexmask": str(self.chexmask),
                 "id_prefix": self.prefix, "id_suffix": self.suffix, "runs_dir": str(target / "runs"),
                 "shard_dir": str(target / "shards"), "out": str(target / "zones.parquet"), "workers": 1}
@@ -372,7 +398,8 @@ def build_world(folder: Path, seed: int, plan: dict[str, int] = PLAN, prefix: st
     for i in range(N_TEST):                                 # half of them would give zones, the others an error
         size = shape()
         m = make_masks(rng, size, FORMS[i % 4])
-        add(split="test", shape=size, rows=[cells(rng, m, **({} if i % 2 else dict.fromkeys(CELL, "NOT TO BE READ")))])
+        add(split="test", shape=size, rows=[cells(rng, m, **({} if i % 2 else dict.fromkeys(CELL, "NOT TO BE READ")))],
+            hidden=m if i % 2 else None)
     for i in range(5):
         add(frontal=False, rows=[closed], **({"split": "test"} if i == 0 else {}))
     if plan.get("usable", 0) > 1:
@@ -395,7 +422,136 @@ def build_world(folder: Path, seed: int, plan: dict[str, int] = PLAN, prefix: st
     return World(folder, films, plan, prefix, suffix, len(rows))
 
 
+def hand_world(folder: Path, mask_shape: tuple[int, int] = HAND_SHAPE,
+               masks: dict[str, np.ndarray] | None = None) -> tuple[World, str]:
+    """One film with the two lungs and the heart worked out by hand -> (the dataset, its image id)."""
+    world = build_world(folder, 6108, {"usable": 1})
+    film = next(f for f in world.films if f.reason is None and f.frontal and f.split != "test")
+    images = read_table("images", world.images)
+    images.loc[images["dicom_id"] == "syn:" + film.raw, ["rows", "cols"]] = HAND_SHAPE
+    write_table("images", images, world.images)
+    row = {"dicom_id": film.raw} | cells(np.random.default_rng(0), masks or hand_masks(), "0.83")
+    assert (row["Height"], row["Width"]) == tuple(map(str, mask_shape))
+    world.chexmask.write_text(csv_text([row]))
+    return world, "syn:" + film.raw
+
+
+# ---------------------------------------------------------------------------------------------
+# X-rays, reference boxes, and the IoU table that they must give (Unit 2)
+# ---------------------------------------------------------------------------------------------
+
+def add_xrays(world: World, seed: int) -> None:
+    """One grey picture per film of C01, with its size: a bright body, dark lungs and a bright heart, plus noise."""
+    rng = np.random.default_rng(seed)
+    for f in world.films:
+        h, w = max(f.shape[0], 1), max(f.shape[1], 1)                   # a size of 0 occurs in C01, not in a picture
+        x = np.full((h, w), 150.0)
+        masks = f.masks or f.hidden
+        if masks:
+            for name, grey in (("right", 60), ("left", 60), ("heart", 200)):
+                x[nearest(masks[name], (h, w)) > 0] = grey
+        x += rng.normal(0, 8, (h, w))
+        path = world.xrays / f"invented/{f.raw}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(x.clip(0, 255).astype(np.uint8)).save(path)
+
+
+def _planted_boxes(rng: np.random.Generator, masks: dict[str, np.ndarray], shape: tuple[int, int]) -> dict[str, list]:
+    """Region -> [x0, y0, x1, y1] with the end not included: the box of its zone, moved a little. Some are left out,
+    some have no area, and some go over the image edge."""
+    h, w = shape
+    zones = zones_by_pixel(*(nearest(masks[k], shape) for k in ("right", "left", "heart")))
+    out = {}
+    for zone, regions in REGIONS.items():
+        x0, y0, x1, y1 = box(zones[zone])
+        if not zones[zone].any():
+            x0, y0, x1, y1 = 3, 3, 12, 12                                # the reference has a box, our zone is empty
+        x0, y0, x1, y1 = (v + int(d) for v, d in zip((x0, y0, x1 + 1, y1 + 1), rng.integers(-6, 7, 4), strict=True))
+        middle = (y0 + y1) // 2
+        parts = [[x0, middle - 2, x1, y1], [x0 + 3, y0, x1 - 3, middle]] if len(regions) == 2 else [[x0, y0, x1, y1]]
+        for region, b in zip(regions, parts, strict=True):
+            kind = rng.integers(0, 20)
+            if kind == 0:
+                continue
+            out[region] = {1: [b[0], b[1], b[0], b[3]], 2: [w + 2, 1, w + 9, 8], 3: [-7, b[1], b[2], h + 5]}.get(
+                int(kind), b)
+    return out
+
+
+def _cut(b: list, shape: tuple[int, int]) -> tuple | None:
+    x0, y0, x1, y1 = max(b[0], 0), max(b[1], 0), min(b[2], shape[1]), min(b[3], shape[0])
+    return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
+
+
+def add_boxes(world: World, seed: int, end_included: bool = False) -> None:
+    """Write silver/<image id>_SceneGraph.json and gold.csv, and keep in ``world.boxes`` what they hold after the cut
+    at the image edge.
+
+    Silver files of films that may not be read hold no JSON. The gold file covers only test films. The fields without
+    ``original_`` hold other numbers, as in the real files, where they belong to a small copy of the image.
+    """
+    rng = np.random.default_rng(seed)
+    world.silver.mkdir(exist_ok=True)
+    world.boxes = {"silver": {}, "gold": {}}
+    gold, last = [], int(end_included)
+    for i, f in enumerate(sorted(world.films, key=lambda f: f.raw)):
+        path = world.silver / f"{f.raw}_SceneGraph.json"
+        if f.masks is None:
+            if i % 3:
+                path.write_text("NOT TO BE READ")
+        masks, name = (f.masks, "silver") if f.masks is not None else (f.hidden, "gold")
+        if masks is None:
+            continue
+        planted = _planted_boxes(rng, masks, f.shape)
+        world.boxes[name][f.raw] = {r: c for r, b in planted.items() if (c := _cut(b, f.shape))}
+        small = {"x1": 1, "y1": 2, "x2": 30, "y2": 31, "width": 29, "height": 29}
+        things = [small | {"object_id": f"{f.raw}_{r}", "bbox_name": r, "original_x1": b[0], "original_y1": b[1],
+                           "original_x2": b[2] - last, "original_y2": b[3] - last, "original_width": b[2] - b[0],
+                           "original_height": b[3] - b[1]}
+                  for r, b in (planted | {"trachea": [1, 1, 9, 9], "right lung": [0, 0, 20, 20]}).items()]
+        if name == "gold":
+            gold += [{"image_id": f.raw} | {k: t[k] for k in t if k != "object_id"} for t in things]
+        elif rng.integers(0, 12):
+            path.write_text(json.dumps({"image_id": f.raw, "objects": things, "attributes": []}))
+        else:
+            world.boxes[name][f.raw] = {}                                # no silver file for this film
+    pd.DataFrame(gold)[["image_id", "bbox_name", *(c for c in gold[0] if c not in ("image_id", "bbox_name"))]].to_csv(
+        world.gold, index=False)
+
+
+def expected_iou(films: list[Film], boxes: dict, box_set: str, bar: float = 0.5) -> pd.DataFrame:
+    """The 13 rows of one box set, film by film and with whole numbers. ``films`` hold masks or hidden masks."""
+    ours = [zones_by_pixel(*(nearest((f.masks or f.hidden)[k], f.shape) for k in ("right", "left", "heart")))
+            for f in films]
+    good = [f.masks is None or (f.rca is not None and f.rca >= 0.7) for f in films]
+    rows = []
+    for kind, zone, regions in [("zone", z, REGIONS[z]) for z in ZONES] + [
+            ("info", z, (r,)) for z in ("RUZ", "LUZ") for r in REGIONS[z]]:
+        ious, empty, missing = {}, 0, 0
+        for i, f in enumerate(films):
+            ref = [boxes[box_set].get(f.raw, {}).get(r) for r in regions]
+            mask = ours[i][zone]
+            empty, missing = empty + (not mask.any()), missing + (None in ref)
+            if mask.any() and None not in ref:
+                a, b = box(mask), [min(r[0] for r in ref), min(r[1] for r in ref), max(r[2] for r in ref),
+                                   max(r[3] for r in ref)]
+                mine = {(x, y) for x in range(a[0], a[2] + 1) for y in range(a[1], a[3] + 1)}
+                theirs = {(x, y) for x in range(b[0], b[2]) for y in range(b[1], b[3])}
+                ious[i] = Fraction(len(mine & theirs), len(mine | theirs))
+        some = [v for i, v in ious.items() if good[i]]
+        median = statistics.median(some) if some else None
+        assert some and ious                                             # invented data always gives a median
+        rows.append({"box_set": box_set, "zone": zone, "row_type": kind, "regions": " + ".join(regions),
+                     "median_iou": float(median), "n_images": len(some),
+                     "median_iou_all": float(statistics.median(ious.values())), "n_images_all": len(ious),
+                     "n_empty_zone": empty, "n_missing_box": missing, "iou_bar": bar,
+                     "below_bar": bool(median < Fraction(bar)) if kind == "zone" else None, "reason": ""})
+    return pd.DataFrame(rows)
+
+
 if __name__ == "__main__":
     made = build_world(Path(sys.argv[1]), seed=6109)
+    add_xrays(made, seed=6114)
+    add_boxes(made, seed=6117)
     (made.folder / "planted.json").write_text(json.dumps(made.counts, indent=1))
     print(f"invented inputs with {len(made.films)} films written to {made.folder}")
