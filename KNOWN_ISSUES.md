@@ -294,3 +294,28 @@ developers, and the silver and gold rows of the IoU table are missing.
   `runs_dir` write the record of a real run to `runs/registry.csv`, for example `scripts/t1a1_build_manifest.py`,
   `scripts/t1a2_build_split.py` and `scripts/t2a1_acquisition.py`. main3.pdf section 3.4 wants a row there for every run, but git
   tracks the file and the repository is public. T2.B1 writes its real and NIH records to `data/interim/t2b1/runs/`.
+
+## T2.B2 (RAD-DINO zone features, C08)
+
+- **Minimum visible share, TO VALIDATE; T2.B3 must settle it (KVS, 2026-12-29).** The centre crop can cut a zone. Its feature is then made from the part
+  that is left, and `FeatureStore` gives no warning. T2.B2 will store the visible share of every zone in a side table and print how many zones lie below
+  several shares, by zone name. T2.B3 chooses the minimum from these numbers.
+- **After the real run, `src/cxr/shared/features.py` and the locked versions stay as they are until the test films are added at G-P4 (KVS, 2026-12-29).**
+  Meant are transformers, torch, Pillow, numpy and safetensors in `uv.lock`, and the RLE decoder in `src/cxr/shared/zones.py`. Otherwise all shards have to
+  be made again, and the frozen scorer would no longer match its features. T6.B2 (second encoder) has to respect this. It also concerns Saad, because
+  `uv.lock` is shared.
+- **For T4.B3, to be settled together with D-T2B1-4 (KVS, 2026-12-29); it changes no code now.** main3.pdf plans T4.B3 before G-P4, but T4.B3 needs features of
+  benchmark films that are test patients. T2.B2 adds all test films at once, at G-P4. The same question for the zones is in section T2.B1.
+- [ ] **MIMIC test images in the pretraining of RAD-DINO (V9): open, for KVS, Saad and the mentor (KVS, 2026-12-29).** The model card lists 368,960 MIMIC-CXR
+  images. Of about 48,000 frontal test images, at least about 83% were therefore probably seen in pretraining (estimate; the real split does not exist yet).
+  V9 in main2.pdf names only the external test images. main3.pdf, card T2.B2, does say that RAD-DINO was pretrained on MIMIC and that this is disclosed
+  (V9), but nowhere that our own test images are among them.
+  - What it means: our MIMIC results may look better than on unseen images. This concerns both papers. The pretraining itself used images only, no labels.
+  - Labels did play a part in one place: the model card says that this checkpoint was chosen by linear probing on validation sets of the paper's evaluation
+    datasets. The paper (arXiv 2401.10815, section 2.1.1) names VinDr-CXR, CANDID-PTX and RSNA-Pneumonia. VinDr-CXR is our external test (T4.B3), and
+    its test set is the pre-specified primary test set of E1.2 (main2.pdf, section 5.4). Which of its images were used for the choice is NOT VERIFIED.
+  - The second encoder of T6.B2 does not solve the MIMIC point: it has to exclude CheXpert and VinDr, not MIMIC.
+  - To decide: how both papers disclose this, and whether an extra check is needed. Exact overlap: only on the approved machine, with `training_images.csv`,
+    which never goes to Kaggle or into git.
+  - When: before the pre-registration is frozen (G-P4). Blocks nothing now.
+  - Draft: `docs/t2b2_note_pretraining.md`.

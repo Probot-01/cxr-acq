@@ -7,7 +7,7 @@ MIMIC.
 cells and in Part 2 are estimates.
 
 - The zone script: `scripts/t2b1_zones.py`. The two open checks: `scripts/t2b1_open_checks.py`.
-- What is decided: `GUIDE_docs/discover/requirements/requirements.md`.
+- What is decided: `GUIDE_docs/discover/requirements/t2-b1-requirements.md`.
 
 ## Part 1: Kaggle
 

@@ -1,160 +1,285 @@
-# T2.B1 Execution Plan: Anatomical Zones from CheXmask and Zone Validation
+# T2.B2 Execution Plan: RAD-DINO Zone Features
 
-Status: approved by KVS on 27 Dec 2026, with five changes (run records, row positions, NIH outputs, download, commits; worked in below). R1 to R20 are in `GUIDE_docs/discover/requirements/requirements.md` (approved 27 Dec 2026). The T1.B2 version of this file is kept as `t1-b2-execution-plan.md`.
-
-**Size check:** KVS's check shows that height and width in CheXmask's MIMIC file are right as stated. The masks don't have to be rebuilt, so this plan has no section about that.
+Status: approved by KVS on 2026-12-29, with P1 to P4 and seven points, and changed with five additions at the approval of stage 5 (all worked in below). R1 to R21 are in `GUIDE_docs/discover/requirements/requirements.md`. The steps with all tests are in
+`GUIDE_docs/build/plans/t2-b2-code-gen-plan.md`. The T2.B1
+version of this file is kept as `t2-b1-execution-plan.md`.
 
 There are two units. In both, the tests come before the code. Unit 2 starts only after KVS has approved Unit 1.
 
 ## 1. How a run works
 
-1. Read the config and refuse forbidden output paths. Compare the SHA-256 of the CheXmask file with the one in the config. Read C01 and C05, keep the frontal films, and leave out and count the test films.
-2. Go through the CheXmask file once. For each film that is allowed, keep the id, the height, the width and **the position of its row in the file**. For test films nothing is kept. A row that is cut off stops the run.
-3. Find the films that get no rows because of their tables alone: reasons 1 to 6. Print the size check (R6), and stop if more than 5% do not fit.
-4. Work through the films in shards of 1,000, sorted by id. For each film: read its row by position, check that the row holds the expected id, check the RLE codes, decode, resample if needed, split into zones, and give the nine rows or a reason.
-5. Build `zones.parquet` from the shards. Check that all counts add up. Print the coverage and the reasons.
-6. Unit 2 adds the overlay figure and the IoU table. If the config names no images or no boxes, that step is left out and the output says so.
+1. Read the config and refuse forbidden output paths. Read C01 and C05. Read the ids in C07 in parts and check them (R10).
+2. Check that the image files exist, and stop above the limit (R11). Only then load the encoder from its local folder and check it (R1, R2, R4).
+3. Go through the films in shards, sorted by id. Worker processes read the images and turn the masks into weights. The main process runs the model, one batch at a time,
+   and pools the zones.
+4. Write each shard under a temporary name, then rename it, then write its note. After each shard, compare all image reasons with the limit.
+5. Write the index, the side table and `header.json`. Check that the counts add up. Print the numbers of R11 and R12.
+6. Write the run record with the feature-cache hash.
 
-**Two technical choices**
+## 2. Where the code lives
 
-- **Reading by position instead of in chunks** (approved by KVS, 27 Dec 2026).
-  - *Why:* with chunks, the shards depend on the order of the file, and a run that continues must read from the start again. By position, a shard holds the same films whatever the order is, and only one row per worker is in memory.
-  - *Tried on an invented file of 142 MB:* 500 of 500 rows read by position equal those of pandas (seed 6202). One pass took 0.91 s, which gives about 1.4 minutes for the 13 GB file at this PC's speed.
-  - *Rows over several lines:* equal to pandas in 12 of 12 small files: one line, several lines and mixed; Linux and Windows line endings; with and without a line ending after the last row; each file with a duplicate id.
-  - *Cut-off rows:* four of five planted cuts are found, in the middle and at the end of the file. pandas reads three of these four without any error.
-  - *The fifth cannot be seen in the file:* a cut inside the last number of the last row looks like a normal last row. So the config holds the expected SHA-256 of the file, and the run stops if it differs. The script computes this value anyway for the fingerprint.
-- **When are two shapes the same?** Larger width/height ratio divided by the smaller one, minus 1. The result must not exceed the tolerance of 0.01. This way it does not matter which of the two is the mask.
+| File | What it holds | Part of "version of our code" |
+|---|---|---|
+| `src/cxr/shared/features.py` | everything that changes a number in C08: reader, geometry, weights, blank image, batches, `embed_batch`, `zone_pool`, loading the encoder, deterministic mode | yes |
+| `src/cxr/shared/zones.py` | only the function `decode_rle` counts. The rest of the file may change | this function only |
+| `src/cxr/shared/feature_files.py` | everything around it: C07 in parts, shards, notes, resuming, header, hashes, side table | no |
+| `scripts/t2b2_features.py`, `scripts/t2b2_checks.py` | config, order of the steps, messages | no |
 
-**Run records and outputs**
+**P1 to P4, approved by KVS on 2026-12-29:**
 
-- `runs/registry.csv` is tracked by git (`git ls-files` lists it), so a real run must not add rows to it. Real and open NIH runs write their records to `data/interim/t2b1/runs/`, through the `runs_dir` argument of `start_run`, as `scripts/t1b2_n1_validation.py` does.
-- Synthetic runs started by the tests write to temporary folders only. The synthetic run that I start by hand uses `data/interim/t2b1_synthetic/`, which git ignores.
-- Our NIH run writes to `data/processed/t2b1_nih/`. The script refuses to write into `data/processed/devrun_nih/` or over one of its own input files.
+- **P1. A guarded boundary.** `features.py` may import only `decode_rle` from our own code. A test reads its imports and fails if another one is added. Otherwise a helper in
+  another file could change features without changing the code version. No module of this task in `src/` imports from `scripts/` or `tests/`; the same test checks this. The second module, `feature_files.py`, is new; card T2.B2 names only `features.py` and the script.
+- **P2. All four image reasons are looked at again after a restart,** not only "missing" and "unreadable". Reason: if the config points to a folder with resized copies, the run stops
+  with "wrong size". After the folder is corrected, the finished shards would keep that reason, and every restart would stop at the limit again.
+- **P3. After a late image, the other films of that shard are compared with their old rows.** The script prints how many rows differ. It does not stop. Expected is 0; another number means that a
+  frozen scorer no longer matches exactly.
+- **P4. In the G-P4 mode, the check for missing files covers the test films only.** The other films are not read again, so their images may be gone. The limit for image problems is a
+  share of the test films only. Late images are allowed for test shards, never for non-test shards.
 
-## 2. What I reuse
+## 3. What I reuse
 
 | From | Used as it is | For |
 |---|---|---|
-| `src/cxr/shared/zones.py` | `decode_rle`, `encode_rle`, `split_lung_zones`, `structures_to_zones`, `_bbox_from_mask`, `ALL_ZONES` | The zone rule exists only here. `make_zones` checks the lung height and then calls `structures_to_zones`. `zone_bbox` calls `_bbox_from_mask` |
-| `src/cxr/shared/io.py` | `read_table`, `write_table`, `read_metadata`, `split_hash`, `guard_test`, and the names of the `cxr.*` metadata | All tables, the split hash and the test lock |
-| `scripts/t1b1_labels.py` | `open_shards`, `_write_json`, `_file_sha`, `_sha`, `_code`, `_inside`, `INVENTED`, `PROCESSED` | Shard folder, fingerprint check, complete files only |
-| `src/cxr/runs.py`, `src/cxr/config.py`, `src/cxr/utils.py` | `start_run`, `end_run`, `load_config`, `set_seed` | Run record, config, seed |
+| `src/cxr/shared/zones.py` | `decode_rle`, `ALL_ZONES` | masks, order of the zones |
+| `src/cxr/shared/io.py`, `contracts.py` | `read_table`, `write_table`, `read_metadata`, `split_hash`, `guard_test`; `validate` | tables, split hash, test lock; contract check of each part of C07 |
+| `src/cxr/shared/chexmask.py` | `OtherSplitError` | the same error for a C07 of another split |
+| `src/cxr/paper2/temporal_probe.py` | `FeatureStore` | in tests only: it must read our C08 |
+| `scripts/t1b1_labels.py` | `_inside`, `INVENTED`, `PROCESSED`, called by the script only | path checks |
+| `scripts/t2b1_zones.py` | `show`, `INTERIM`, `OPEN_PREFIX`, `TRACKED_RUNS`, called by the scripts only | output, path checks |
+| `scripts/t2b1_open_checks.py` | `peak_mb` | memory |
+| `src/cxr/runs.py`, `config.py`, `utils.py` | `start_run`, `end_run`, `load_config`, `set_seed` | run record, config, seed |
+| `tests/synthetic_zones.py` | `make_masks`, `FORMS` | invented masks |
 
-**No second copy of the shard code.** The new script imports these helpers from `scripts/t1b1_labels.py`, as `scripts/t1b2_n1_validation.py` already does. I tried it: the same inputs continue, a changed config is refused, and nothing in that file changes.
+**The helpers of `scripts/t1b1_labels.py`, one by one.** That file is not changed, because T1.B2 watches it (D-T1B2-2).
 
-Two parts are written new, because the old ones work on reports:
-- `fingerprint()` lists the reader backend and the checkpoint. Ours lists the split hash, the C01 and CheXmask files, the config, and the code that decides the rows.
-- `run_shards()` reads reports inside its loop. Ours hands films to worker processes.
+| Helper | Who uses it | Why |
+|---|---|---|
+| `_inside` | the script calls it | paths are checked in the script only |
+| `open_shards` | `feature_files.py` has its own version, `check_fixed` | the old one advises to remove the folder and start again. At G-P4 that would be the wrong advice, because the frozen scorer needs these shards |
+| `_write_json` | own version, `write_json` | notes and header are written in `feature_files.py` |
+| `_file_sha` | own version, `file_sha` | shards and C07 are checked there |
+| `_code` | own version, inside `code_version` | ours takes one file and one function |
 
-The number of workers and the settings of the figure and the IoU table are not in our fingerprint, and neither is their code. So a later fix to the figure does not force a new run over all films.
+**Workers**
 
-## 3. Unit 1: masks to C07 (R1 to R14)
+- **Who does what:** a worker process reads one film, resizes, crops and normalises it with the model's processor, and makes the mask weights. The main process runs the model, pools the zones and
+  writes the files.
+- **One or more workers use the same way.** With `workers: 1` there is one worker process.
+- **One calculation thread per worker process,** for numpy and torch. Otherwise four workers compete for the cores. The workers are started as new processes on Linux too ("spawn"), so that nothing is
+  taken over from the main process. The main process keeps its own threads.
+- **Order:** the main process hands out the films in their order and keeps the open tasks in a queue. It always waits for the oldest one, even if a later one is done already. So neither the order nor
+  the number of workers can change a batch.
+- **Waiting batches:** at most two (`batches_waiting: 2`), beside the one in the model. A new film is handed out only when a batch is taken. One film needs 3.2 MB, one batch of 64 needs 206 MB, so the
+  three together need about 0.6 GB.
+- **Memory of one worker:** 242 MB, measured on KVS's PC for a film of 3000 x 2500 with nine masks and torch loaded. transformers loads torch in every worker (read in its source). Its own share comes on
+  top and is not measured yet; I plan with 0.5 GB per worker and measure it in step 1.10 of the code generation plan.
+
+## 4. Unit 1: from a film to its features
 
 | # | File | Purpose | Covers |
 |---|---|---|---|
-| 1 | `tests/synthetic_zones.py` (new) | Makes invented masks, C01, C05 and a CheXmask file with planted problems. Also writes the inputs of the synthetic run (`python -m tests.synthetic_zones <folder>`) | R1 to R14 |
-| 2 | `configs/shared/chexmask_zones_synthetic.yaml` (new) | Settings for invented data | R1, R14 |
-| 3 | `tests/fixtures/zones/old_rows.json` (new) | Invented masks with the rows that today's `zones.py` gives. Stored before the file changes | R7 |
-| 4 | `tests/unit/test_make_zones.py` (new) | Zone rule, tiny lungs, boxes, and old callers | R7, R8 |
-| 5 | `src/cxr/shared/zones.py` (changed) | Adds `make_zones` and `zone_bbox`. The CP fraction becomes an optional last argument with today's value, so old callers get the same results. It still imports only numpy | R7, R8 |
-| 6 | `tests/unit/test_chexmask.py` (new) | Row positions, cut-off rows, RLE check, RCA, shape, size check, resampling, reasons, mirrored masks | R1, R3 to R6, R9 |
-| 7 | `src/cxr/shared/chexmask.py` (new) | Everything between the CheXmask file and the rows of one shard | R1, R3 to R6, R9, R11 |
-| 8 | `tests/integration/test_t2b1_zones.py` (new) | The script from start to end: unchanged `runs/registry.csv`, test films, all reasons, resume, workers, `zones.parquet`, split hash, refusals, no ids in the output, T2.A1's descriptors | R2, R6, R8 to R14 |
-| 9 | `scripts/t2b1_zones.py` (new) | Steps 1 to 5 of section 1, and the run record | R1, R2, R6, R9 to R14 |
-| 10 | `configs/shared/chexmask_zones.yaml` (new) | Settings for the real run: `dicom_id`, prefix `mimic:`, `include_test: false` | R1, R14 |
-| 11 | `docs/t2_inputs.md` (one line) | States that boxes in C07 are inclusive | R8 |
+| 1 | `pyproject.toml`, `uv.lock` (changed) | The extra `encoder` with transformers 5.27.1 and pillow 13.0.0 | D-T2B2-1 |
+| 2 | `tests/synthetic_features.py` (new) | Invented films, masks and image files with planted problems; the stand-in encoder and a stand-in processor | R1 to R9, R14 |
+| 3 | `tests/unit/test_features.py` (new) | Reader, geometry, weights, pooling, batches with blank images, import boundary | R3, R5 to R9, R14, R16 |
+| 4 | `tests/unit/test_encoder.py` (new) | Loading from a folder without a network, SHA-256, shapes, backend; geometry and R8 against the **real** processor | R1, R2, R4, R6, R8 |
+| 5 | `src/cxr/shared/features.py` (new) | See section 2 | R1 to R9, R14, R18 (mode) |
 
-**Done when** the new tests and the four existing test files pass, ruff is clean, the synthetic run prints the planted counts, and the tests find every deliberate error. After KVS's approval I commit Unit 1.
+**The comparison with the real processor** needs no weights and no download: the test writes the published settings into a temporary folder. Without the extra it is skipped, and a
+warning names it. pytest prints warnings also with our `-q` setting. On Kaggle and on KVS's PC, `FEATURE_REQUIRE_PROCESSOR=1` turns the skip into a failure.
 
-## 4. Unit 2: checks, benchmark and guide (R15 to R20)
+**Done when** all new tests pass on KVS's PC with the real processor, the existing zone tests still pass, ruff is clean, and the tests find every planted error.
+
+## 5. Unit 2: from the features to C08
 
 | # | File | Purpose | Covers |
 |---|---|---|---|
-| 1 | `tests/synthetic_zones.py` (extended) | Adds invented X-ray images and invented gold and silver boxes | R15 to R17 |
-| 2 | `tests/unit/test_zone_checks.py` (new) | IoU worked out by hand, both box conventions, flags, choice of films, comparison of rows | R15 to R17, R19 |
-| 3 | `src/cxr/shared/zone_checks.py` (new) | Reads boxes, makes the IoU table and the figure, compares two C07 tables | R15 to R17, R19 |
-| 4 | `tests/integration/test_t2b1_checks.py` (new) | Figure and IoU table from start to end, the gold lock, missing images, smoke test of the benchmark, git-ignore and guide | R15 to R20 |
-| 5 | `scripts/t2b1_zones.py` (extended) | Step 6 of section 1 | R15, R16 |
-| 6 | `scripts/t2b1_open_checks.py` (new) | Two commands: `benchmark`, and `nih` for the comparison with `devrun_nih.py`. Both write a run record | R18, R19 |
-| 7 | `configs/devrun/nih_zones.yaml` (new) | Settings for the open NIH check, next to `nih_acquisition.yaml`. Writes to `data/processed/t2b1_nih/` | R19 |
-| 8 | `.gitignore` (lines added) | Real outputs in `reports/tables/`. `data/` is ignored already. `runs/registry.csv` is **not**, so our real and NIH runs don't write there | R20 |
-| 9 | `docs/t2b1_runs.md` (new) | Guide: Kaggle with the SHA-256 check and the input paths of `devrun_nih.py`, the real run, and what may leave the college machine | R20 |
-| 10 | `KNOWN_ISSUES.md` (changed), drafts for `DECISIONS.md` | T2.B1 status, the open notes, and the five drafts. KVS approves the wording at Finish | - |
+| 1 | `tests/synthetic_features.py` (extended) | C01, C05 and C07 with planted problems; writes the inputs of the synthetic run and starts it with the stand-in | R10 to R20 |
+| 2 | `tests/unit/test_feature_files.py` (new) | C07 in parts, side table, fixed fields, feature-cache hash | R10, R12, R16 |
+| 3 | `src/cxr/shared/feature_files.py` (new) | See section 2 | R10, R12 to R17 |
+| 4 | `tests/integration/test_t2b2_features.py` (new) | The script from start to end: reasons, limit, resume, late images, G-P4 mode, header, no ids in the output, path checks, unchanged `runs/registry.csv` | R10 to R17, R20 |
+| 5 | `scripts/t2b2_features.py` (new) | Section 1 | R10 to R17, R20 |
+| 6 | `configs/shared/features.yaml`, `configs/devrun/nih_features.yaml`, `configs/shared/features_synthetic.yaml` (new) | Section 7 | all |
+| 7 | `tests/integration/test_t2b2_checks.py` (new) | The commands of file 8, the projection, and the guide | R1, R18, R19, R21 |
+| 8 | `scripts/t2b2_checks.py` (new) | Commands: `fetch` (three encoder files), `tokens` (order of the tokens), `repeat`, `speed`, `cut` (the small NIH run) and `figure` | R1, R3, R18, R19, R21 |
+| 9 | `docs/t2b2_runs.md` (new) | Part 1: Kaggle cells. Part 2: the real run, with the step before G-P4 | R17, R21 |
 
-**Done when** all new tests and the four existing test files pass, ruff is clean, the figure and the table exist for invented data, and the tests find every deliberate error. After KVS's approval I commit Unit 2. Then KVS pushes and starts the Kaggle jobs.
+**Done when** all new tests pass, ruff is clean, the synthetic run prints the planted counts, and the tests find every planted error.
 
-## 5. Test rounds and seeds
+**At Finish, after Kaggle:** `docs/datasets.md` (entry for the encoder), `docs/t2b2_runs.md` (results), `KNOWN_ISSUES.md` (status, limit of `_grey`, users without the `quality_ok` filter; the open entry about
+MIMIC in the pretraining stays open), and
+`DECISIONS.md` (the five drafts, only after KVS's approval).
 
-Every round runs all new tests again and adds new variations. The seeds are recorded in the tests or in the audit.
+## 6. Which test covers which requirement
+
+| R | Test file | R | Test file |
+|---|---|---|---|
+| R1 | `test_encoder.py` (loading), `test_t2b2_checks.py` (list of files) | R12 | `test_feature_files.py`, `test_t2b2_features.py` |
+| R2 | `test_encoder.py` | R13 | `test_t2b2_features.py` |
+| R3 | `test_features.py`; real model on Kaggle | R14 | `test_features.py`, `test_t2b2_features.py` |
+| R4 | `test_encoder.py` | R15 | `test_t2b2_features.py` |
+| R5 | `test_features.py` | R16 | `test_feature_files.py`, `test_features.py` (code version), `test_t2b2_features.py` |
+| R6 | `test_features.py`; `test_encoder.py` (real processor) | R17 | `test_t2b2_features.py` |
+| R7 | `test_features.py` | R18 | `test_t2b2_checks.py`; real model on Kaggle |
+| R8 | `test_features.py`; `test_encoder.py` (real processor) | R19 | `test_t2b2_checks.py`; measured on Kaggle |
+| R9 | `test_features.py` | R20 | `test_t2b2_features.py` |
+| R10 | `test_feature_files.py`, `test_t2b2_features.py` | R21 | `test_t2b2_checks.py`; NIH run on Kaggle |
+| R11 | `test_t2b2_features.py` | | |
+
+Guardrails: `tests/integration/test_t2b2_features.py`.
+
+## 7. The three configs
+
+| | Real | NIH (open) | Synthetic |
+|---|---|---|---|
+| File | `configs/shared/features.yaml` | `configs/devrun/nih_features.yaml` | `configs/shared/features_synthetic.yaml` |
+| `run_type`, ids | `real`, `mimic:` | `open`, only `nih:` | `synthetic`, only invented prefixes |
+| C01 | `data/processed/manifest/images.parquet` | `data/processed/devrun_nih/images.parquet` | `data/interim/t2b2_synthetic/images.parquet` |
+| C05 | `data/processed/split/split.parquet` | `data/processed/devrun_nih/split.parquet` | `data/interim/t2b2_synthetic/split.parquet` |
+| C07 | `data/processed/zones/zones.parquet` | `data/processed/t2b1_nih/zones.parquet` | `data/interim/t2b2_synthetic/zones.parquet` |
+| Images | `data/raw/mimic-cxr-jpg` (NOT VERIFIED) | `data/interim/nih/images` | `data/interim/t2b2_synthetic/xrays` |
+| Encoder | `data/raw/encoders/rad-dino` | the same | the stand-in |
+| C08 | `data/processed/features/`: `features_index.parquet` and `shards/` | `data/processed/t2b2_nih/` | `data/interim/t2b2_synthetic/features/` |
+| Films per shard | 10,000 | 400 (four shards) | 20 |
+| Batch size | 64 (main2.pdf, "at batch 64") | 64 | 4 |
+| `workers` (not a fixed field) | 4, so that Kaggle measures the real settings; may be changed on the college machine | 4 | 2 |
+| `batches_waiting` | 2 | 2 | 2 |
+| Device | `cuda`, one GPU; no fallback to the CPU | `cuda` | `cpu` |
+| `max_image_problems` | 0.05 TO VALIDATE | 0.05 | 0.50, because problems are planted |
+| `include_test` | false | false | false |
+
+All records of real and NIH runs go to `data/interim/t2b2/runs`. Every folder in this table is ignored by git.
+
+**Inputs of the synthetic run.** `python -m tests.synthetic_features data/interim/t2b2_synthetic` writes about 60 invented films with ids `syn:...`: small JPG and PNG files (tall, wide, square, odd
+sizes), C01, C05 and C07. Planted: every image reason, empty zones, zones outside the crop, `quality_ok` false, and test patients. With `--run` it also starts the script with the stand-in.
+
+**The stand-in stays in `tests/`.** The script takes the function that loads the encoder as an argument, which its command line never sets. The stand-in is accepted only for `run_type: synthetic`.
+
+**The speed check** takes encoder, batch size, number of workers and deterministic mode from the real config. Its own part `speed` holds: 512 different films of 3000 x 2500, planned file size 1.25 to 1.7 MB
+(TO VALIDATE), 240,000 target films, 48 hours. The films are made in a temporary folder before the clock starts. *Tried (seed 6289):* noise of 2 grey levels and JPG quality 95 give 1.49 MB.
+
+## 8. Test rounds and seeds
 
 | Round | When | New variations | Seeds |
 |---|---|---|---|
-| 1 | Unit 1, written before the code | Section 2 of the requirements, R1 to R14 | 6101 to 6113, 6120, 6121, 6123 |
-| 2 | Unit 1, before I stop | Films wider than tall, masks at half and double size, more films with two problems | 6131 to 6134 |
-| 3 | Unit 2, written before the code | Section 2 of the requirements, R15 to R20 | 6114 to 6119, 6122 |
-| 4 | Unit 2, before I stop | Boxes partly outside the image, odd image sizes, other shard sizes | 6141 to 6144 |
-| 5 | Kaggle, whole suite | More random films than on the PC | 6151 to 6154, through `ZONE_TEST_SEEDS` |
-| Later | Changes B1 to B3 (KVS, 27 Dec 2026) | Random films for the faster `make_zones`; the list of films; damaged shards; a figure without films | 6161 to 6168, 6171 to 6174 |
-| Later | Four fixes with the approval of Unit 2 (KVS, 28 Dec 2026) | RCA texts with 17 decimals; gold ids of another form; an empty last field in the CheXmask file | 6171, 6172, 6175, 6176, 7412 |
-| Later | After every fix | A test that shows the error first, then new seeds | from 6181 |
+| 1 | Unit 1, written before the code | R1 to R9, R14 | 6251 to 6256, 6261, 6263 |
+| 2 | Unit 1, before I stop | Other sizes and mask forms, films just above 518 pixels, very long films | 6271 to 6274 |
+| 3 | Unit 2, written before the code | R10 to R21 | 6257 to 6260, 6262, 6264 to 6267 |
+| 4 | Unit 2, before I stop | Other shard and batch sizes, several problems in one batch, a stop at another place | 6275 to 6278 |
+| 5 | Kaggle, through `FEATURE_TEST_SEEDS` | More random films than on the PC | 6291 to 6294 |
+| Later | After every fix | A test that shows the error first, then new seeds | from 6295 |
 
-## 6. All jobs
+Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the documents).
 
-Times and memory are **estimates**, unless a line says "measured".
+## 9. Steps: who and where
 
-| # | Job | Where | Who starts it | Time | Memory |
-|---|---|---|---|---|---|
-| 1 | **Commit 1:** requirements and this plan | [LOCAL PC] | agent, approved | seconds | - |
-| 2 | New test files, one at a time, at most 2 workers | [LOCAL PC] | agent | under 2 min each | under 1 GB |
-| 3 | Four existing test files, ruff | [LOCAL PC] | agent | 25 s for the tests (measured) | under 1 GB |
-| 4 | Synthetic run on small masks | [LOCAL PC] | agent | under 1 min | under 1 GB |
-| 5 | Smoke test, 5 invented films of 3000 x 2500 | [LOCAL PC] | agent | under 30 s | under 1 GB |
-| 6 | Deliberate errors in temporary copies, once per unit, 2 at a time | [LOCAL PC] | agent | 1 to 2 min | under 1 GB |
-| 7 | **Commit 2:** Unit 1 | [LOCAL PC] | agent, after approval of Unit 1 | seconds | - |
-| 8 | **Commit 3:** Unit 2 | [LOCAL PC] | agent, after approval of Unit 2 | seconds | - |
-| 9 | Push, once, after commit 3 | [LOCAL PC] | **KVS** | seconds | - |
-| 10 | Set up the notebook, download 4.2 GB, compare the SHA-256 | [KAGGLE] | **KVS** | 10 to 20 min | under 2 GB |
-| 11 | Whole test suite | [KAGGLE] | **KVS** | 10 to 30 min, a rough guess: no earlier time is recorded | under 4 GB |
-| 12 | Benchmark, 60 invented films of 3000 x 2500, with 1, 2 and 4 workers | [KAGGLE] | **KVS** | 5 to 10 min | under 3 GB |
-| 13 | `devrun_nih.py`, 2,000 films | [KAGGLE] | **KVS** | 5 to 10 min | under 3 GB |
-| 14 | Our script on the same films, comparison, figure | [KAGGLE] | **KVS** | 3 to 6 min | under 3 GB |
-| 15 | Look at the NIH overlays | [LOCAL PC] | **KVS** | 10 min | - |
-| 16 | Real run: size check | [COLLEGE MACHINE] | **KVS** | 5 to 10 min | under 2 GB |
-| 17 | Real run: zones for up to 240,000 films, 8 workers | [COLLEGE MACHINE] | **KVS** | **3 to 12 h**, see below | about 4 GB, and 22 GB of disk |
-| 18 | Real run: build `zones.parquet`, figure, silver IoU | [COLLEGE MACHINE] | **KVS** | 30 to 60 min | under 2 GB |
-| 19 | Look at the MIMIC overlays | [COLLEGE MACHINE] | **KVS and Saad** | 30 min | - |
+| # | Step | Who | Where |
+|---|---|---|---|
+| 1 | Approve this plan, then the code generation plan (stage 5) | **KVS** | - |
+| 2 | **Commit 1:** documents and records | agent, after KVS's yes | [LOCAL PC] |
+| 3 | Add the extra to `pyproject.toml` and `uv.lock`, and compare the lock with the trial. **Then I stop** | agent | [LOCAL PC] |
+| 4 | Install the extra and check the versions (section 10) | **KVS** | [LOCAL PC] |
+| 5 | Unit 1: tests, then code, test runs, planted errors | agent | [LOCAL PC], stand-in and real processor, no model weights |
+| 6 | Approve Unit 1 | **KVS** | - |
+| 7 | **Commit 2:** Unit 1 | agent, after KVS's yes | [LOCAL PC] |
+| 8 | Unit 2: tests, then code, synthetic run, planted errors | agent | [LOCAL PC], stand-in only |
+| 9 | Approve Unit 2 | **KVS** | - |
+| 10 | **Commit 3:** Unit 2 | agent, after KVS's yes | [LOCAL PC] |
+| 11 | **Push the branch.** Kaggle can only start after this | **KVS** | [LOCAL PC] |
+| 12 | Kaggle: first the GPU check, then notebook A without a GPU, then notebook B (section 11) | **KVS** | [KAGGLE] |
+| 13 | Look at the figure, paste the results back | **KVS** | [LOCAL PC] |
+| 14 | Finish: enter the results and the documents | agent | [LOCAL PC] |
+| 15 | **Commit 4:** documents | agent, after KVS's yes | [LOCAL PC] |
+| 16 | Push again, open the pull request | **KVS** | [LOCAL PC] |
+| 17 | Real run on MIMIC. T2.B2 is not complete before it | **KVS**, later | [COLLEGE MACHINE] |
 
-The Kaggle results come after commit 3. Writing them into the audit and the state file needs one more commit of documents at Finish. I ask for it then.
+**Limits on KVS's PC:** one test file at a time, at most 2 workers, about 2 minutes and 2 GB per run. If a file needs more, I split it. Before each test run I check the free memory.
+Below 1.5 GB I stop and ask KVS to close programs.
 
-**The real run may come close to the 12-hour limit.** On this PC, one film of 3000 x 2500 took 0.9 s today and 1.3 to 1.4 s in stage 1, with other invented masks; your probe gave 0.36 s. With 8 workers and no loss from sharing the work, that is 3 to 12 hours. Job 12 gives the number that counts. If it is above the limit, I propose a faster way with identical rows and wait for approval. The number of cores of the college machine is not known.
+**If Kaggle shows a bug,** the fix gets its own test, its own commit and one more push, each after KVS's yes.
 
-**Memory of one worker:** 165 MB for the masks of one film (measured), and about the same again for Python.
+## 10. Installing the extra (KVS, step 4)
 
-**Kaggle limits:** four cores, 30 GB of memory, 12 hours and 20 GB of disk, according to books that quote Kaggle. Kaggle's own page could not be read, so the first cell of the guide prints the real values.
+Not before step 3. In PowerShell, in the root of the repository:
 
-**Files for jobs 13 and 14,** both on Hugging Face and open without a login (checked 27 Dec 2026):
-| File | From | Path that `devrun_nih.py` expects |
-|---|---|---|
-| `images_001.zip` (2.0 GB) | `alkzar90/NIH-Chest-X-ray-dataset`, `data/images/` | `data/raw/nih/images_001.zip`, with a folder `images/` inside (NOT VERIFIED) |
-| `Data_Entry_2017_v2020.csv` | the same dataset, `data/` | `data/raw/nih/Data_Entry_2017_v2020.csv` |
-| `ChestX-Ray8.csv` (2.2 GB) | `ming0100/chexmask`, `OriginalResolution/` | `data/raw/chexmask_v1/ChestX-Ray8.csv` |
+```powershell
+uv pip freeze --python .\.venv\Scripts\python.exe | Set-Content "$env:TEMP\t2b2_before.txt"
+uv sync --frozen --inexact --extra dev --extra encoder
+uv pip freeze --python .\.venv\Scripts\python.exe | Set-Content "$env:TEMP\t2b2_after.txt"
+Compare-Object (Get-Content "$env:TEMP\t2b2_before.txt") (Get-Content "$env:TEMP\t2b2_after.txt")
+```
 
-- **`ming0100/chexmask` is a community copy, not an official one.** Before `ChestX-Ray8.csv` is used, the guide compares its SHA-256 with the line in PhysioNet's `SHA256SUMS.txt` (CheXmask 1.0.0). If they differ, the file is deleted and downloaded from PhysioNet.
-- *Checked on 27 Dec 2026, without downloading the CSV:* PhysioNet's line and the value that Hugging Face shows are the same (`48766ab0268235d63666bb2bacbd9f642b33fce7c1be40b9e1ecb381605545fa`), and so is the size (2,192,460,565 bytes). PhysioNet serves the file without a login. The comparison on the downloaded file is still needed.
-- **Only this one file is downloaded from the CheXmask copy.** It also holds `MIMIC-CXR-JPG.csv`, which must never go to Kaggle.
-- `devrun_nih.py` writes `data/processed/devrun_nih/` and `data/interim/nih/images/`, and it overwrites two tracked files: `reports/figures/devrun_nih_overlay.png` and `reports/tables/devrun_nih_counts.json`. On Kaggle that does no harm, because nothing is committed there.
+- **Download:** at most 26.5 MB, by the file sizes in the trial lock file. The largest is transformers with 14.0 MB. No model weights.
+- **Expected:** `Compare-Object` lists 22 packages, all with `=>`. **A line with `<=` means that a version changed or a package disappeared:** stop and paste everything.
+- **Why 22 and not 23:** `httpx2-jsfetch` is in the lock file, but it is only for Python inside a browser.
+- `--frozen` uses the lock file as it is. `--inexact` removes nothing.
+- *Checked with a dry run of uv against the real `.venv`, which installs nothing:* 22 new packages. Only our own package `cxr` is registered again, at the same place.
 
-## 7. What I will not do
+## 11. The guide `docs/t2b2_runs.md`
 
-- No rebuilt masks, no faster zone code (changed by KVS on 27 Dec 2026: a faster `make_zones` with identical rows), no new zone rule, no T2.B2 features, no decision about gold films. No new dependency.
-- **These files stay unchanged:**
-  - `contracts/`, `src/cxr/shared/io.py`, `src/cxr/runs.py`, `configs/shared/zones.yaml`, `scripts/t0b1_devkit.py`, `scripts/devrun_nih.py`, `scripts/t1b1_labels.py`, `src/cxr/shared/reports_n1.py`
-  - `src/cxr/shared/acquisition.py`, everything in `src/cxr/paper2/`, and Saad's other files. The one line in `docs/t2_inputs.md` is the exception named in your task.
-  - all existing tests, among them `tests/unit/test_zones.py`
-- **Reported, not changed:** `configs/reproduce/paper2.yaml` marks this step `gpu: true` and `status: pending`, but it is CPU work. `configs/reproduce/paper1.yaml` has no zone step.
-- I open no real data. I don't push, and I commit only after approval.
-- Nothing of ours writes to `runs/` or `data/processed/devrun_nih/`.
+**Part 1, Kaggle. Two notebooks,** so that downloads and tests use no GPU time. Times are estimates; those marked * come from the results of T2.B1.
 
-## 8. What stays open after both units
+| Order | Cell | What | Time |
+|---|---|---|---|
+| 1 | B1 | Notebook B, accelerator **GPU T4 x2** (one GPU is used; not the P100, which torch 2.16.0 does not support): commit, GPU, driver | 1 min |
+| 2 | B2 | Install from `uv.lock` with the extra | 3 to 10 min * |
+| 3 | B3 | One small calculation on the GPU. **If it fails: stop, and paste the output** | 1 min |
+| 4 | A1, A2 | Notebook A, no accelerator: commit, machine; install | 4 to 11 min * |
+| 5 | A3 | Tests of T2.B2 with seeds 6291 to 6294 and `FEATURE_REQUIRE_PROCESSOR=1` | 5 to 10 min |
+| 6 | A4 | Whole test suite | 15 to 25 min (14 min * without T2.B2) |
+| 7 | A5 | Cell 6 of `docs/t2b1_runs.md`: three NIH files, 4.2 GB | 5 to 15 min * |
+| 8 | A6 | Cell 7 of it (`scripts/devrun_nih.py`), **then restore the two tracked files that it overwrites:** `git checkout -- reports/figures/devrun_nih_overlay.png reports/tables/devrun_nih_counts.json` | 5 to 10 min * |
+| 9 | A7 | Cell 8 of it: C07. The run record now shows a clean commit | 5 to 10 min * |
+| 10 | A8 | The three encoder files (346 MB), with their SHA-256 | 1 to 3 min |
+| 11 | A9 | Pack images, C01, C05, C07 and encoder into `t2b2_prepared.tar`, about 1.2 GB | 1 to 2 min |
+| 12 | B1 to B3 again | A new session of notebook B, with the output of notebook A as input | 5 to 12 min |
+| 13 | B4 | Unpack, and compare the SHA-256 values | 1 to 2 min |
+| 14 | B5 | Order of the tokens (R3) and the repeat check (R18) | 2 to 5 min |
+| 15 | B6 | Speed check: make 512 films, then measure | 4 to 10 min |
+| 16 | B7 | NIH run, delete one shard, make it again | up to 20 min at the limit of 1.39 films per second |
+| 17 | B8 | Small run with cut films, and the figure | 2 to 5 min |
+| 18 | B9 | Pack the results with a SHA-256 for each file, and print the size of the zip | 1 min |
 
-T2.B1 is then **not** complete. Still missing: the Kaggle jobs, the MIMIC numbers (criterion A), both developers' look at the overlays (criterion B), and the silver and gold rows of the IoU table (criterion C). The gold rows also need a decision before gate G-P2.
+**How the files get into the GPU session:** notebook A is run with "Save Version", "Save & Run All". Its files then stay as the output of that version. In notebook B: "Add Input", tab "Notebook Output", notebook A.
+The names of the buttons and the folder below `/kaggle/input` are NOT VERIFIED, so cell B4 searches for the file. Both notebooks are private and hold open data only.
+
+**What the last cell packs:** the run records, the figure, C01, C05, C07, C08 (index, shards, `header.json`) and the side table of the NIH run, and `SHA256SUMS.txt`. The features alone have 43 MB. KVS unpacks it into
+`data/interim/t2b2/kaggle/`, which git ignores. T2.B3 can then use the open features without a GPU.
+
+**Part 2, college machine. Installed only from `uv.lock`, never with conda:**
+
+```bash
+uv sync --frozen --python 3.12 --extra dev --extra encoder
+```
+
+- **Always Python 3.12.** For Python 3.11 the lock file gives numpy 2.4.6 instead of 2.5.5, and numpy is a fixed field.
+- **Without internet on the machine:** on a Linux PC (x86-64) with internet and Python 3.12, `uv export --frozen --extra dev --extra encoder --no-emit-project -o requirements.txt` and `pip download -r requirements.txt -d wheels`
+  (102 packages, about 3.4 GB by the lock file). Copy both, then `uv venv --python 3.12` and `uv pip install --no-index --find-links wheels --require-hashes -r requirements.txt`. The code is found through `PYTHONPATH=src`. Python 3.12
+  itself and git have to be on the machine. The repository is copied with its `.git` folder; otherwise git gives no commit, and the real run stops. The three encoder files are copied too; the script checks their SHA-256. The export was tried on the trial lock file; the rest is NOT VERIFIED.
+- **If `uv.lock` has changed before G-P4:** the environment is built from the `uv.lock` of the commit in the run record. `git worktree add ../cxr-t2b2 <commit>`, then `uv sync` as above in that folder. The run uses that environment
+  with the current code. So the real run must start from a clean commit, without `-dirty` or `nogit` in the record; the script checks this for real runs.
+- **Before test films are added:** one non-test shard is made again in a temporary folder on the GPU of that day and compared with the stored one (R17).
+
+## 12. What I will not do
+
+- No change to `contracts/`, `io.py`, `runs.py`, `zone_checks.py`, `zones.py`, `chexmask.py`, `scripts/t1b1_labels.py`, `docs/setup.md`, `environment.yml`, `.github/`, existing tests, or Saad's files.
+- No model weights on KVS's PC, no download inside a test, no MIMIC data or MIMIC ids anywhere outside the college machine.
+- No scorer, no second encoder, no `reports/compute_check.md` (T0.B2), no minimum visible share (T2.B3).
+
+## 13. Open risks
+
+| Risk | What happens then |
+|---|---|
+| The real model does not run on Kaggle's GPU. **Early check by KVS, 2026-12-29** (on `main`, real model, invented pictures) | **Result: open, KVS pastes it.** It does not replace R3, R18 or R19. If it fails, Unit 1 goes on, and I give KVS options |
+| Kaggle's NVIDIA driver is too old for torch 2.16.0, which needs 580 or newer (NOT VERIFIED) | The first cell prints driver and GPU and stops. No silent run on the CPU. KVS decides |
+| A calculation of the model has no deterministic version on the GPU | The error is reported (R18). KVS and Saad decide |
+| The script is slower than 1.39 films per second | The real run waits. The printed shares show which side is too slow |
+| The lock file changes between the trial and step 3 | I compare both. If an existing version would change, I stop |
+| Another task updates `uv.lock` before G-P4 | The run at G-P4 stops with the name of the package. The environment is then built from the `uv.lock` of the commit in the run record (section 11) |
+| The college machine is set up with conda, as `docs/setup.md` says | Versions without a number, Python 3.11 and another numpy. The guide forbids it, and the script stops if a fixed version differs. Point for Saad |
+| The college machine has no internet | Wheels are brought along (section 11), NOT VERIFIED |
+| Kaggle does not hand the output of notebook A to notebook B as expected | Cells A5 to A8 also run in notebook B. That costs 20 to 40 minutes of GPU time |
+
+## 14. Points for Saad
+
+They are in section 7 of the requirements. The point about MIMIC images in the pretraining of RAD-DINO is an open entry in `KNOWN_ISSUES.md`, section T2.B2. The draft note
+`docs/t2b2_note_pretraining.md` is not sent now.

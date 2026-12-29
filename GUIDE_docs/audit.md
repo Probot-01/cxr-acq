@@ -2563,3 +2563,565 @@ The commit list, the staged files and the new hash. Then stop.
 **Done:** Message received 2026-12-28T12:07:59.485Z. Note (a) in `KNOWN_ISSUES.md`, section T2.B1, has KVS's text. The entry above treated the wording on panel 22 as a replacement; that was wrong, it adds to the overlap with the heart. The two RCA values are from KVS; the agent did not open the figure. Note (b) is unchanged.
 **Number of commits:** before this commit, `git log --oneline origin/main..HEAD` lists four: 8868c48, d4f6912, 9a898b9, c549702. The agent's reports said five and then six for the pull request; right is four before and five after this commit.
 **Decision:** Commit 5 approved by KVS, documents only. No push, no merge.
+
+## Stage 1 (Start, T2.B2), 2026-12-28T19:42:19Z
+
+**user said:**
+
+````text
+<role>
+You are a careful Python/ML research engineer working with KVS (Developer 2, Workstream B) on the cxr-acq repository.
+Explain each important technical choice in plain English: what you chose, the alternative, and why.
+If something is not in the task card or the repository, ask. Never invent an API, a file name or a number.
+</role>
+
+<context>
+Two chest X-ray papers share one foundation. Paper 1 detects findings per region with reliability-gated, mention-aware
+kNN evidence. Paper 2 judges change between two films with an acquisition-conditioned, calibrated reference. Both score
+the same frozen features per anatomical zone. So features are made once, identically, and never change silently.
+
+This task is phase P2, S3 (gate G-P2).
+- Upstream: T2.B1 (C07 zones, owner KVS). Code merged into main on 2026-12-28 through pull request 7 (ece1fd0). Its real
+  run is deferred.
+- Downstream: T2.B3 (scorer), T3.B1 (retrieval bank), T4.A3 (Saad, reads C08 through FeatureStore), T4.B3 (external test
+  sets) and T6.B2 (second encoder, so the encoder id must come from the config).
+
+RAD-DINO was pretrained on MIMIC, CheXpert, NIH, PadChest and BRAX. This must be disclosed (V9 in main2.pdf).
+
+Limits: no licensed data and no approved machine. main3.pdf sections 1.3 and 5.3 allow P2 work on open data while access
+is pending. No result from open data is a finding of either paper.
+My PC has an Intel chip, no GPU and 8 GB RAM. All GPU work and every heavy CPU step runs on Kaggle (preferred) or Colab,
+with open or invented data only.
+</context>
+
+<given>
+Read these before writing anything. Check that each exists, and report anything missing or different.
+- Rules: CLAUDE.md, AGENT_BRIEF.md, GUIDE_docs/guide_workflow.md, GUIDE_docs/GUIDE_state.md, DECISIONS.md (D-P0-2 and
+  D-T2B1-1 to D-T2B1-5), KNOWN_ISSUES.md ("Deferred work" items 6, 7, 9 and 11; sections T2.B1 and T4.A3)
+- Task card: GUIDE_docs/references/main3.pdf, T2.B2 (also T0.B2, T2.B3, T4.A3, T4.B3, T6.B2; sections 3.1, 3.2 and 3.4);
+  GUIDE_docs/references/main2.pdf, section 4.3, equation (1), and section 11
+- Contracts: contracts/C08_features_index.schema.json, contracts/C07_zones.schema.json, contracts/C01_images.schema.json,
+  contracts/CONTRACTS.md
+- Shared code: src/cxr/shared/io.py, src/cxr/shared/contracts.py, src/cxr/runs.py, src/cxr/config.py, src/cxr/utils.py
+- T2.B1 code to reuse: src/cxr/shared/zones.py (decode_rle, ALL_ZONES), src/cxr/shared/chexmask.py (read_zones,
+  OtherSplitError), src/cxr/shared/zone_checks.py (_grey: rule for images), scripts/t2b1_zones.py and
+  scripts/t1b1_labels.py (shards, fingerprint, resume, path checks), scripts/t2b1_open_checks.py (benchmark, peak_mb)
+- Consumer of C08, read only (Saad): src/cxr/paper2/temporal_probe.py (FeatureStore), configs/paper2/t4a3_b24.yaml,
+  tests/unit/test_temporal_probe.py
+- Earlier use of RAD-DINO, read only: scripts/devrun_taix_e20b.py. It uses the image-level vector only and pins no revision.
+- Optional-package pattern: the CheXbert loader in src/cxr/shared/reports_n1.py and
+  tests/unit/test_reports_n1_chexbert.py (late import, stand-in for transformers)
+- Configs and guides as models: configs/shared/chexmask_zones.yaml, configs/shared/chexmask_zones_synthetic.yaml,
+  configs/devrun/nih_zones.yaml, docs/t2b1_runs.md, docs/datasets.md
+- Tests as models: tests/synthetic_zones.py, tests/integration/test_t2b1_zones.py
+- Packages: pyproject.toml, uv.lock, environment.yml, .github/workflows/tests.yml
+
+Facts checked for me on 2026-12-28. Check each one again yourself before you build on it.
+- uv.lock has torch 2.16.0 and pillow 13.0.0. It has neither transformers nor torchvision. GitHub installs ".[dev]" with pip,
+  not from the lock.
+- In transformers 5.27.1, AutoImageProcessor.from_pretrained takes backend="pil" or "torchvision". If the named backend is
+  not available, it falls back to the other one with only a warning.
+- In 5.27.1 both backends use: new longer side = int(518 * longer / shorter), and crop offset = (size - 518) // 2.
+  torchvision's own center_crop rounds instead, so for some sizes it is one pixel off. Do not use it for the masks.
+- microsoft/rad-dino publishes: shorter side 518, crop 518 x 518, bicubic, mean 0.5307, std 0.2583, patch 14, 768 values.
+- The authors' package rad-dino 0.1.1 asks for the slow processor (use_fast=False, now "pil") and takes CLS and patches from
+  last_hidden_state, positions 0 and 1 onwards.
+- Candidates for the config, NOT VERIFIED until my Kaggle run: revision 110cbc18d5133582e320b43d53bf5c44e410c936, SHA-256 of
+  model.safetensors dbfb9f54459c38773505de64a6ab7807bdcb392610fe1e697166342e43fb91ae.
+- That model repository also holds other weight files, and training_images.csv, a list of the pretraining images.
+- data/interim/t2b1/kaggle/ on my PC holds the run records and the figure of T2.B1, but not the NIH zones.parquet.
+</given>
+
+<task>
+Task: T2.B2, RAD-DINO zone features (S3). Owner: KVS. Branch: t2-b2-features, from updated main.
+
+Specification (from the card):
+- Model microsoft/rad-dino with its own processor (shorter side 518, centre crop).
+- Patch tokens 37 x 37 x 768 and CLS. Zone feature = [mask-weighted mean of the patches; CLS], 1536 values, float16.
+- Masks get the same resize and crop as the image, then are area-downsampled to 37 x 37.
+- Output C08 in shards of 10,000 images with a JSON header (model id, revision hash, processor config).
+- Implement src/cxr/shared/features.py with embed_batch and zone_pool; a resumable script with a done-list; a unit test
+  that the mask transform matches the image transform (a synthetic image with a square mask).
+- Deliverables: feature shards and index; timing log.
+
+Steps:
+1. Encoder. Load it by id and full commit hash from the config, never by "main". Use only model.safetensors, and no remote
+   code. Check the file's SHA-256 against the config. It must also load from a local folder without a network, because the
+   college machine may be offline. Encoder id, revision, input size, patch size and vector length come from the config or
+   the model, and a mismatch stops the run. Import torch and transformers late, so that importing features.py stays light.
+2. Processor. Use the model's own processor with its published settings. Name the backend in the config, then check
+   processor.backend after loading and stop if it differs. Write the backend, all settings and the versions of
+   transformers, torch, pillow, safetensors and (if used) torchvision into the header. runs.py does not record all of these
+   and must not change.
+3. Images. Follow the rule of _grey: 8-bit grey values at full size. _grey reports two problems with one error, so write your
+   own small reader with separate reasons, and test that it gives the same pixels. An image that is missing, unreadable, has
+   more than 8 bits, or has another size than in C01 gets no feature and exactly one reason. Never clip an image to white.
+4. Masks. Send each zone mask through exactly the same geometry as the image: the same new size and the same crop offsets.
+   Then take the area share of each of the 37 x 37 patches as its weight, from 0 to 1.
+5. zone_pool. Weighted mean of the patch tokens plus the CLS vector, computed in float32 and stored in float16. Stop on a
+   value that is not finite. Show which model output you use for CLS and patches, and why.
+6. Zones without a feature. A zone with area_px 0 gets no row (requirement in KNOWN_ISSUES.md). A zone that lies fully outside
+   the crop has no weight: no row and its own reason. Never write zeros or a copy of CLS instead. Count partly cut zones and
+   store the visible share of each zone in a side table. Do not add columns to C08.
+7. Output. C08 index through write_table; float16 .npy shards; one header.json beside the shards, in the layout that
+   FeatureStore already reads (data/processed/features/features_index.parquet and data/processed/features/shards).
+   Header: encoder_id, checkpoint_hash, preprocessing_config (required by C08), plus dim, dtype, revision, processor backend,
+   versions, split hash, SHA-256 of C07 and of each shard. Define one feature-cache hash for the run record and explain
+   it. It is known only at the end of a run, while start_run is called at the beginning: say how you handle this without
+   changing runs.py.
+8. Script scripts/t2b2_features.py: shards in a fixed order, a done-list, final names only for complete files, a fingerprint
+   that refuses to mix inputs, a run record, and a timing log with images per second. A stopped run continues and gives the
+   same files. Batches must start new at each shard, because the batch an image is in can change its last bits. So
+   batch size, number type, attention implementation and device type belong to the fingerprint; the number of workers
+   that read images does not.
+9. Films. Read C01 with the split, and C07 with our split-hash check. C07 holds no test films until G-P4 (D-T2B1-1), and this
+   script must not embed any, even if one appears in C07. At G-P4, C07 is made again, so its SHA-256 changes. Say how the
+   test films are then added without making the other shards again. (Proposed: test films get their own shards after the
+   others, and each shard is checked by a hash of its own films, sizes and zone rows, not by the hash of the whole C07 file.)
+10. Open-data run, for Kaggle GPU: the 1,548 NIH films with zones from T2.B1. The notebook has to make C01, C05, the images and
+    C07 again with cells 6 to 8 of docs/t2b1_runs.md. scripts/devrun_nih.py overwrites two tracked files; restore them in the
+    notebook, so that the run record does not say "dirty". Use a shard size that gives several shards. Run it, delete one
+    shard, make it again and compare.
+    - All NIH films are square, so the crop never cuts them. Also run a few films cut to about 3056:2544, tall and wide,
+      with their masks cut in the same way.
+    - NIH films are 1024 x 1024. MIMIC films are about 3000 x 2500, so reading and resizing takes longer. Measure speed with
+      invented 8-bit JPGs of 3000 x 2500 and nine zone masks each. Project hours and disk space for 240,000 images from
+      these, not from NIH. Print images per second, the share of time spent on reading, masks and GPU, and peak GPU memory.
+11. One figure for my eyes: open NIH films after the crop, some of them cut to a rectangle first, with the 37 x 37 weights of
+    some zones drawn on them. It stays in data/interim/t2b2.
+12. Write docs/t2b2_runs.md: Part 1 Kaggle (every cell with what I should see and what to paste back), Part 2 the real run later.
+
+Expected outputs: code, tests, configs (real, NIH, synthetic), the guide, and on invented data a small C08 in temporary
+folders.
+
+Excluded: the scorer (T2.B3), retrieval (T3.B1), a second encoder (T6.B2), any training or fine-tuning, any change to
+contracts/, io.py, runs.py, T2.B1's code or results, or Saad's files.
+</task>
+
+<rules>
+1. Read the whole task card and every file above before writing code.
+2. Do not change any contract or interface. Use src/cxr/shared/io.py for tables. If memory needs an exception, ask first.
+3. Use only invented data. Never ask for, open or print real records, reports or images from a credentialed dataset. Real
+   open-data runs are my manual steps.
+4. No credentialed data goes to Kaggle, Colab or any online AI service. This includes every list of MIMIC image ids, and
+   features made from MIMIC images. So never download the whole model repository: fetch config.json, preprocessor_config.json
+   and model.safetensors by name, and never training_images.csv.
+5. No code reads the test split unless CXR_UNLOCK_TEST is set. Never add a way around this.
+6. UNM is never NEG. This task reads no labels.
+7. Settings and thresholds live in config. Seed every random operation with cxr.utils.set_seed and the config seed.
+8. Every script that produces a result writes a run record with cxr.runs. Records of real and open runs go to
+   data/interim/t2b2/runs, not to runs/, because git tracks runs/registry.csv.
+9. Write tests first: unit tests in tests/unit/, integration tests in tests/integration/. Existing tests stay unchanged.
+10. In each testing round, add new input variations with recorded seeds (fixed seeds plus extra ones from an environment
+    variable, as ZONE_TEST_SEEDS does for T2.B1).
+11. Tests must not download anything. Use a tiny stand-in encoder on my PC: at most 2 workers, about 2 minutes and 2 GB per
+    test run. The real model runs only on Kaggle. The real processor needs no weights, so it can be built from its settings
+    and tested on my PC once Q1 is answered.
+12. Small functions with docstrings that state inputs, outputs and units.
+13. Keep all pinned versions. No new package before I have answered Q1. Do not widen the scope.
+14. Messages and logs show counts and column names, never ids.
+15. The repository is public: no ids, data, features, weights or figures from credentialed datasets. Never open .env.
+16. Never invent a result. Mark unchecked facts NOT VERIFIED and open thresholds TO VALIDATE.
+17. Do not make this task wait for Saad unless main3.pdf requires it. Collect points for him in one short note.
+18. Give every file with its path from the root of the repository.
+19. Commit only after I approve. Never push.
+</rules>
+
+<success_criteria>
+Acceptance criteria from the card, all to be kept:
+A. "Every image with zones has features."
+   Show: on invented films with planted problems (empty zone, zone fully and partly outside the crop, missing image,
+   unreadable image, wrong size, more than 8 bits), every image and every zone has a feature or exactly one reason, and the
+   counts equal the planted ones. On Kaggle: all 1,548 NIH films. Developer only: MIMIC.
+B. "Re-running a shard gives identical values (bitwise in float16 on the same GPU, or max abs difference < 10^-3)."
+   Show: bitwise equality with the stand-in on CPU, also after a stopped run. On Kaggle with the real model: the same shard
+   twice on the same GPU, with the largest difference and the number of different values printed. Say which of the two
+   conditions was met. Never change the limit yourself (see Q6).
+C. "Header recorded."
+   Show: the header has all required fields, and a changed weight file, revision, processor setting or backend stops the run.
+Also from the card:
+D. The mask transform matches the image transform.
+   Show: a stand-in encoder whose patch token is the mean grey value of its patch. An image with a bright square and the same
+   square as mask gives the bright value; a mask shifted by one patch does not. Use tall, wide, square and odd sizes, squares
+   at the crop edge, and sizes where (longer side after resize - 518) divided by 4 leaves 3, because a rounding crop is one
+   pixel off there. Compare our geometry with the real processor too, not only with our own code.
+
+Also show: zone_pool equals a value worked out by hand; patch order is row by row (an exchange of x and y must be found by a
+test); C08 passes its contract; FeatureStore reads our output unchanged and returns the right vectors; no test film is in the
+output; no id is in any message.
+On Kaggle also check the patch order with the real model: change one patch of a film whose row and column differ, and show
+that the token at row * 37 + column changes most.
+
+For each criterion, name the test or command, and quote its real output.
+T2.B2 is not complete until the real MIMIC run is done. Say so at Finish.
+</success_criteria>
+
+<how_we_work>
+Follow G.U.I.D.E. and stop after every stage for my written approval:
+
+1. Start.
+   - Check with git that I am KVS, that main holds pull request 7, and that the working tree is clean.
+   - Correct GUIDE_docs/GUIDE_state.md: it still says that T2.B1 is not merged. Never edit GUIDE_docs/saad/ or GUIDE_history/.
+   - Keep the T2.B1 records in GUIDE_docs/discover/ under a t2-b1- prefix, as was done for T1.B2. docs/t2b1_runs.md points to
+     requirements.md: correct that link, and check that tests/integration/test_t2b1_checks.py still passes.
+   - Quote this whole prompt in GUIDE_docs/audit.md.
+   - Report missing files, every fact in <given> that you find different, and conflicts between the sources.
+2a. Questions: at most six, in GUIDE_docs/discover/requirements/requirement-verification-questions.md, with options A to D,
+   "Other", your recommendation and an [Answer]: line. Use these:
+   Q1 Packages and backend. transformers is mandatory in main3.pdf 3.2 and listed in environment.yml without a version, but
+      is not in pyproject.toml or uv.lock. (proposed: one exact version as an optional extra, a lock update that changes no
+      other version, backend "pil" as in the authors' own package, no torchvision, a note for Saad. Say what the tests on
+      GitHub can then check, and whether .github/workflows/tests.yml would have to change.)
+   Q2 The centre crop cuts about 17% off the longer side of a 3056 x 2544 film. What happens to partly cut zones? (proposed:
+      keep the published processing, make the feature from the visible part, store the visible share, count them, and leave a
+      minimum share to a later decision, TO VALIDATE)
+   Q3 Do films with quality_ok false get features? (proposed: yes, for every zone with area_px above 0; users of C08 filter
+      with quality_ok from C07, as main2.pdf 4.3 excludes them from training)
+   Q4 C07 for all of MIMIC needs about 17 GB in memory through read_table. (proposed: read it by row group with the same
+      checks, an exception like D-T2B1-3)
+   Q5 How is a mask resized? The image uses bicubic, which can give a float mask values below 0 or above 1. (compare area,
+      nearest and bilinear against the exact area shares, then recommend one)
+   Q6 The limit 10^-3 of criterion B. float16 steps are about 0.00098 for values from 1 to 2, and 0.00195 from 2 to 4. So one
+      rounding step already breaks the limit for values of 2 and more. (proposed: aim for bitwise equality. If it is not
+      reached on Kaggle, stop and show the differences in float32 before rounding and in float16. Saad and I then decide.)
+   State this as an assumption, not as a question: this task prints speed and memory on Kaggle, and T0.B2 stays a separate
+   step on the college GPU.
+2b. Requirements. 3. User stories: skip. 4. Execution plan, one or two units. 5. Code generation plan.
+6. Code: tests first and shown failing, then the implementation, then the tests. Plant deliberate errors (exchanged x and y, a
+   shifted crop, a changed backend, a film of the test split) and show that a test finds each one. Run the suite in parts
+   on my PC.
+7. Finish: actual command output, PASS or FAIL per criterion, what is still developer only, drafts for DECISIONS.md, and
+   updates for KNOWN_ISSUES.md and docs/datasets.md (encoder, revision, licence, download date, SHA-256).
+
+Kaggle rules for the guide:
+- GPU T4 x2, but use one GPU only, so that a repeat runs on the same type. Not the P100: recent PyTorch versions refuse it.
+- The first cells show the commit, the GPU name, the driver, torch.cuda.is_available() and one small calculation on the GPU.
+  If the locked torch does not work there, stop and give me options. Do not change uv.lock for it.
+- Do the CPU steps (tests, downloads, zones) before the GPU steps, and say how much GPU time each cell needs.
+- I have to push the branch before Kaggle can clone it. Ask me for that as a manual step.
+
+At EVERY stop, use this layout:
+  A. Stage, and what was done, in three or four lines.
+  B. Checklist: each item, PASS or FAIL, with the quoted line or output that proves it.
+  C. MY MANUAL STEPS, numbered. Each one has a label [LOCAL PC], [KAGGLE] or [COLLEGE MACHINE], NOW or LATER, the exact command
+     or click, what I should see, what to do if I see something else, and what to paste back. Commands for my PC are for
+     PowerShell. If there is nothing for me to do, write "none except your approval".
+  D. YOUR AGENT STEPS, numbered: what you will do after my approval, and what you will not do.
+  E. The one decision you need from me now.
+Never put a manual step into the agent list or the other way round. Never ask me to run a heavy step on my PC.
+
+No application code before stage 5 is approved.
+Start with stage 1 only.
+</how_we_work>
+````
+
+**Done:** Message received 2026-12-28T19:32:50.640Z. Git: user is KVS, `main` and `origin/main` are ece1fd0 (pull request 7, merged 2026-12-28), the working tree was clean, the branch is `t2-b2-features`. `GUIDE_state.md` corrected: T2.B1 is merged, T2.B2 is active. The three T2.B1 records in `discover/` were renamed with the prefix `t2-b1-`, content unchanged. The link in `docs/t2b1_runs.md` points to `t2-b1-requirements.md`. No code written, no package installed, no weights downloaded, no data opened.
+**Files:** every file named in the prompt exists. `GUIDE_docs/saad/` and `GUIDE_history/` do not exist in this repository.
+**Facts checked at the source (PyPI, GitHub, Hugging Face; public files only):** all facts in <given> are confirmed. The revision is the current one of microsoft/rad-dino, and the SHA-256 equals the one that Hugging Face lists for `model.safetensors`. Both stay NOT VERIFIED until KVS's Kaggle run, because the file itself was not downloaded.
+**Found:** (1) main3.pdf 3.2 and `environment.yml` list torchvision; where it is installed and no backend is named, transformers takes "torchvision". (2) transformers does not require pillow, which is in the lock only through matplotlib. (3) The locked torch uses CUDA 13.2, which needs driver 580 or newer; Kaggle's driver is NOT VERIFIED. (4) main2.pdf 4.3 calls zones with a low RCA unavailable, which touches Q3. (5) V9 names external test images only, but the model card lists 368,960 MIMIC images too; whether our MIMIC test patients are among them was not checked. (6) FeatureStore reads one header per folder, so the header has to stay right when the test films are added at G-P4. (7) Pillow opens a colour PNG with 16 bits per channel as 8-bit RGB, so the mode check of `_grey` does not notice it.
+**Test results:** `test_t2b1_checks.py` with the added seed 6181 "77 passed in 264.85s (0:04:24)"; `test_temporal_probe.py` "8 passed in 18.55s". Ruff: "All checks passed!". GitHub on ece1fd0: "1937 passed in 476.43s (0:07:56)". The whole suite was not run on this PC.
+**Decision:** Stopped at Stage 1; awaiting KVS.
+
+## Stage 2a (Requirements, questions, T2.B2), 2026-12-28T20:03:05Z
+
+**user said:**
+
+````text
+Stage 1 is approved. Start Stage 2a and write the six questions. Then stop.
+
+Take these points into account:
+
+1. Q1: name pillow directly in the extra, at the locked version 13.0.0. A trial on a copy of uv.lock, with
+   transformers 5.27.1, added 23 packages and changed no existing version. Repeat it yourself and quote your own output.
+   torchvision stays out of the extra. Record this as a difference from main3.pdf 3.2, with the reason, in a draft for
+   DECISIONS.md.
+
+2. Images with more than 8 bits: the gap is wider than your point 7. Pillow 13.0.0 opens 16-bit RGB, RGBA and
+   grey-with-alpha PNGs as 8-bit. Only plain 16-bit grey stays I;16. So im.mode is not enough: read the bit depth from the
+   file itself. Test all four PNG types with invented files. Do not change _grey, but add this limit of it to
+   KNOWN_ISSUES.md at Finish.
+
+3. Q3: put your point 3 into the question. Say which users of C08 have to filter with quality_ok, and what happens if one of
+   them forgets. FeatureStore does not know quality_ok.
+
+4. G-P4 (your point 8) is not a seventh question. Solve it in the requirements and the execution plan: say which header
+   fields stay fixed, which grow when test films are added, and how the feature-cache hash changes then. FeatureStore stays
+   unchanged.
+
+5. Criterion A: use "a feature or exactly one reason". Write in the requirements that this is how we read the card, and
+   report both numbers: films with at least one feature, and zones with a feature.
+
+6. V9: draft one short note for Saad and the mentor about MIMIC images in the pretraining of RAD-DINO. Do not download
+   training_images.csv. The note blocks nothing.
+
+7. Q5: compare the three methods with new seeds, on tall, wide, square and odd sizes, and include a very small zone such as
+   a costophrenic angle. Show the largest and the mean error against the exact area shares.
+
+Still not allowed: application code, installing packages, changes to pyproject.toml or uv.lock, commits and pushes.
+At the stop, use the same layout, with my manual steps and your agent steps in separate lists.
+
+you can make more questions if needed for clarification
+````
+
+**Done:** Message received 2026-12-28T19:55:29.791Z. Six questions with options, recommendations and `[Answer]:` lines are in `requirement-verification-questions.md`, with nine assumptions, the draft D-T2B2-1 and three points for Saad. A seventh question was not needed. The draft note for Saad and the mentor is `docs/t2b2_note_pretraining.md`. No application code, no package installed, `pyproject.toml` and `uv.lock` unchanged, no commit.
+**Lock trial on a copy (uv 0.13.14):** "packages before 75, after 98; added 23; removed []; changed versions {}". With torchvision: 24 added, none changed.
+**PNG check, Pillow 13.0.0, seeds 6201 and 6202:** 16-bit RGB, RGBA and grey with alpha open as 8-bit; only plain grey stays I;16. Confirmed.
+**Q5, seeds 6211 to 6213, 252 invented zones:** exact area shares in one step have no error. Largest errors: Pillow BOX 0.045, nearest 0.063, bilinear 0.011, bicubic 0.0057 with values from -0.005 to 1.005. Nearest lost 23 of 63 very small zones.
+**Found:** (1) `scripts/t4a3_b24.py` trains and sets thresholds without `mask_ok`, so the only existing user of C08 already forgets the quality filter. (2) It also records the checkpoint hash as the feature-cache hash. (3) By the published counts, at least about 89% of our MIMIC test images were in RAD-DINO's pretraining. This replaces point 5 of the entry above, "not checked". `training_images.csv` was not downloaded.
+**Decision:** Stage 1 approved by KVS. Stopped at Stage 2a; awaiting KVS's answers.
+
+## Stage 2b (Requirements, T2.B2), 2026-12-28T20:18:53Z
+
+**user said:**
+
+````text
+Answers: A to Q1, Q2, Q3, Q4, Q5 and Q6, with these conditions. Enter them in the questions file, then write the
+requirements and stop.
+
+Q1: A. The processor loads with backend="pil" without torchvision: tried with transformers 5.27.1 and pillow 13.0.0, from a
+    local folder with the published settings. When "torchvision" was named, it gave "pil" with only a warning. So the script
+    compares processor.backend with the config and stops if they differ. Test both cases. A skipped comparison with the real
+    processor must be visible in the test output, and it counts as a FAIL on Kaggle.
+
+Q2: A. The side table holds image ids, so it stays in a git-ignored folder. It has one row for every zone in C07 of the films
+    in this run: dicom_id, zone, visible share, and the reason if there is no feature. Print how many zones are below a few
+    visible shares, by zone name, so that T2.B3 can choose the minimum from numbers. Add "minimum visible share, TO VALIDATE"
+    to KNOWN_ISSUES.md as a point that T2.B3 must settle.
+
+Q3: A. Your table is not complete. I found no check of mask_ok or quality_ok in scripts/t3a2_measure.py (E2.1),
+    scripts/t4a1_reference.py (fit of the reference and the baselines) and scripts/t4a2_decision.py (calibration on cal_p2).
+    They use these zones through the scores. Check this yourself, trace each path to the end, and add what you confirm to
+    the table and to the points for Saad: "to be decided before the first real run of T3.A2, T4.A1, T4.A2 and T4.A3". It
+    does not block this task. Do not change his files. My own T2.B3 and T3.B1 filter on quality_ok.
+
+Q4: A. Also check that the number of rows read equals the number in the file's metadata. Every film must be in C01 and must
+    not be a test patient in C05. A test film in C07 stops the run, with a count and no id.
+
+Q5: A, with two conditions.
+    - Cut each mask to its own box before the calculation, and move the result back. In a trial with 24 invented zones this
+      gave the same weights (largest difference 1e-15) in 3.4 ms instead of 27.8 ms. Without it, 40 ms per zone means about
+      24 core hours for 240,000 films. Test that both ways agree, also for a zone at the image edge.
+    - Rows and columns have their own scale, because the new longer side is rounded down. Do not use one scale for both.
+    Add the difference from the card's wording (one step instead of two, same result) to the drafts for DECISIONS.md.
+
+Q6: A. Print the versions, the GPU name, the attention implementation and the deterministic settings with the result. If the
+    deterministic mode stops with an error, report it. Do not switch it off silently.
+
+Part 2, assumptions: agreed, with these changes.
+- 2: also count the frontal non-test films of C01 that have no rows in C07. They are not "images with zones", so they are
+  reported beside criterion A and not as a failure of it.
+- 8: "these films have no empty zone" needs evidence. Look for n_films_with_empty_zone in the metrics.json of the NIH run
+  under data/interim/t2b1/kaggle/ and quote it. If it is not 0, correct the expected 13,932 rows.
+- New, 10: speed. The requirements get a time limit for the full run, on the slower of the two sides (reading and masks on the
+  CPU, or the model on the GPU). Take 48 hours from T0.B2 as the limit.
+
+docs/t2b2_note_pretraining.md: correct the share. "At least about 89%" compares the 8,150 unused images with 20% of all
+377,110 MIMIC images, lateral views included. We use frontal films only: 20% of about 240,000 is about 48,000, which
+gives at least about 83%. Show the calculation, say that both numbers are estimates until the real split exists, and say
+that the count 368,960 comes from the model card. I send the note only after I have read the corrected version.
+
+In the requirements, state each requirement once with its test and its seeds. Include:
+- the header: which fields stay fixed and which grow when the test films are added at G-P4;
+- the feature-cache hash: what goes into it, when it changes, and how it gets into the run record without a change in runs.py;
+- the rule that new batches start at each shard;
+- both numbers for criterion A;
+- what is shown now and what is developer only, for criteria A to D.
+
+Still not allowed: application code, installing packages, changes to pyproject.toml or uv.lock, commits and pushes.
+At the stop, use the same layout, with my manual steps and your agent steps in separate lists.
+````
+
+**Done:** Message received 2026-12-28T20:11:51.506Z. The answers are in `requirement-verification-questions.md`, in KVS's own words, with the changed assumptions 2 and 8 and the new 10. `requirements.md` has R1 to R21, the header at G-P4, the feature-cache hash, the points for Saad and five drafts for `DECISIONS.md`. "Minimum visible share, TO VALIDATE" is in `KNOWN_ISSUES.md`. The note `docs/t2b2_note_pretraining.md` is corrected. No application code, no package installed, `pyproject.toml` and `uv.lock` unchanged, no commit.
+**Correction of the entry above (Stage 2a), Found (3):** "at least about 89% of our MIMIC test images" compared with all MIMIC images, lateral views included. For the frontal films that we use: 20% of about 240,000 = 48,000; 48,000 - 8,150 = 39,850, at least about 83%. Both are estimates until the real split exists.
+**Q3, checked in the code and on invented tables (seed 6241, 124 of 1,240 films with `quality_ok` false):** rows used with `mask_ok` false: T3.A2 508 of 2,537; T4.A1 fit 245 of 1,266 and val 147 of 631; T4.A2 calibration 116 of 640; T4.A3 fit 330 of 1,800. No step raised an error. No file of Saad was changed.
+**Q5, box cut:** seed 6243, cumulative sums, 27 zones: "whole 363.3 ms, own box 15.0 ms (median 14.8), largest difference 0.0e+00". Seed 6242, matrices: "whole 385.8 ms, own box 42.4 ms", "largest difference 1.8e-15". KVS's 3.4 ms was not reached on this PC.
+**Evidence for 13,932 rows (metrics.json of the NIH run of T2.B1):** n_films_with_empty_zone 0, lung_empty_or_not_given 0, heart_empty_or_not_given 0, n_with_rows 1548.
+**Decision:** Q1 to Q6 answered by KVS with A and conditions. Stopped at Stage 2b; awaiting KVS's approval of the requirements.
+
+## Stage 4 (Execution plan, T2.B2), 2026-12-28T20:42:25Z
+
+**user said:**
+
+````text
+The requirements R1 to R21 are approved with the six changes below, including your three points. Enter the changes in
+GUIDE_docs/discover/requirements/requirements.md, then write the execution plan (stage 4) and stop. Show me the changed
+requirements in your stop message, so that I can check them together with the plan.
+
+1. R5 and R11, wrong image folder. Before the model is loaded, check for every film that its image file exists. If the share of
+   missing files is above a limit in the config, stop and print the counts. During the run, apply the same limit to all
+   image reasons together. Start value 0.05, as max_misfit in T2.B1, TO VALIDATE.
+   Test: just below and just above the limit; a wrong folder stops before the model is loaded.
+
+2. R8, tolerance. An exact match is not possible: bicubic resizing blurs edges and overshoots a little, while the weights are
+   exact area shares. My trial (seed 9107, dark 20, bright 220) gave:
+   - squares that fill whole patches: 0.000 off without scaling, at most 3.7 grey levels off for films 2 to 5 times larger;
+   - other squares, against the value worked out from the shares: at most 0.7 grey levels off;
+   - a mask shifted by one patch: at least 14 grey levels off.
+   Measure this yourself with new seeds. Then fix the tolerances in the requirements before you write the test, with a clear
+   distance to the shifted mask. Never widen a tolerance later to make a test pass. The exact comparison of the geometry
+   stays in R6.
+
+3. R14 and R15, gaps and late images.
+   - A film that cannot be read is replaced in its batch by a fixed blank image, and that output is thrown away. The last batch
+     of a shard is filled up in the same way, so that every batch has the same size.
+   - If a run is started again and a "missing" or "unreadable" image can be read now, its shard is made again. This is not a
+     failed comparison: print the number of such shards, and give them a new SHA-256. If C08 was already complete, also print
+     that the feature-cache hash changes. In the G-P4 mode this never happens.
+   Test: an image that appears between two sessions, before and after C08 is complete.
+
+4. Section 3, fixed fields.
+   - "Version of our code" covers only the code that makes a feature: src/cxr/shared/features.py and the RLE decoder in
+     src/cxr/shared/zones.py. Script, guide and messages stay out, and line endings do not count. Keep resume and report
+     logic out of features.py for this reason. If you see a cleaner boundary, propose it in the plan.
+   - Add numpy to the fixed versions. Record the CPU name beside the GPU name, but do not fix it.
+   - Take torchvision out of the fixed fields. It is recorded only, because R4 already checks the backend.
+   - Write into KNOWN_ISSUES.md, section T2.B2: after the real run, features.py and the locked versions stay as they are until
+     the test films are added. Otherwise all shards have to be made again, and the frozen scorer would no longer match
+     its features. T6.B2 has to respect this.
+   - Guide, Part 2: before test films are added at G-P4, make one non-test shard again in a temporary folder on the GPU of that
+     day, with the check of R18, and show the difference.
+
+5. R19. Judge the 48 hours on the films per second of the whole script from start to end, measured with the real settings.
+   The two sides are shown beside it and only explain where the time goes. Print the number of CPU cores and reading workers,
+   because the college machine may have others than Kaggle.
+
+6. R21 and Finish. docs/datasets.md gets an entry for the encoder: model id, revision, licence (MIT), download date, the three
+   SHA-256 values, and the five pretraining datasets as the disclosure (V9). The execution plan names the three configs (real,
+   NIH, synthetic) and the inputs for the synthetic run.
+
+One more point for KNOWN_ISSUES.md, it changes no code now: main3.pdf plans T4.B3 before G-P4, and T4.B3 needs features of
+benchmark films that are test patients. R17 adds all test films at once, at G-P4. T4.B3 has to settle this together with
+D-T2B1-4.
+
+For the execution plan:
+- Two units. Unit 1: reader, geometry, weights, zone_pool and embed_batch, with their tests. Unit 2: script, shards, header,
+  G-P4 mode, configs, speed check, figure and guide. Unit 2 starts only after I have approved Unit 1.
+- For each file: its path, new or changed, and the R numbers it covers. For each R number: the test file.
+- For each step: whether it is mine or yours, and where it runs. On my PC only with the stand-in, at most 2 workers, about
+  2 minutes and 2 GB per test run.
+- The installation of the extra on my PC is my manual step. Give me the exact command and the expected download size, and say
+  how I check afterwards that no other version has changed.
+- Name the commits you will ask me for, and the point where I have to push the branch for Kaggle.
+
+The note docs/t2b2_note_pretraining.md: the number and the calculation in your report are right. I read the file myself and
+send it.
+
+Still not allowed: application code, installing packages, changes to pyproject.toml or uv.lock, commits and pushes.
+At the stop, use the same layout, with my manual steps and your agent steps in separate lists.
+````
+
+**Done:** Message received 2026-12-28T20:29:04.526Z. The six changes are in `requirements.md` (R8, R11, R14 to R17, R19, R21, sections 3 to 5). The execution plan is written, with two units, three configs, the test rounds, the steps with owner and place, the install command, four commits and the push. Two points are added to `KNOWN_ISSUES.md`, section T2.B2: frozen code and versions until G-P4, and T4.B3. No application code, no package installed, `pyproject.toml` and `uv.lock` unchanged, no commit.
+**R8, own measurement:** seeds 6281 to 6286, 1,147 invented films of at least 518 pixels. Whole patches: 0.000 off without scaling, at most 3.71 for films 2 to 6 times larger. Other squares: at most 1.46. A search for the worst case (seeds 6287 and 6288) found 3.99 and 1.85. Fixed tolerances: 0.01, 6 and 3 grey levels, for squares of 1 to 6 patches. A first idea of 5 and 1.5 was dropped before it was fixed: seed 6285 reached 0.98 of it.
+**R8, found:** the test with a shifted mask does not work across the crop edge. A mask pushed out over the edge still lies on the bright square; the smallest difference was 0.00. Inside the crop it was 33 or more for whole patches and about 15 or more for the others. So only shifts inside the crop count.
+**Install, dry run of uv against the real `.venv` (nothing installed):** 22 new packages, no existing version changed; at most 26.5 MB by the sizes in the trial lock file.
+**Proposals in the plan, not yet approved:** P1 import boundary of `features.py` and a second module `feature_files.py`; P2 all four image reasons are looked at again after a restart; P3 compare the other films after a late image; P4 in the G-P4 mode only the test films need their images.
+**Decision:** R1 to R21 approved by KVS with six changes. Stopped at Stage 4; awaiting KVS's approval of the execution plan.
+
+## Stage 5 (Code generation plan, T2.B2), 2026-12-28T21:47:07Z
+
+**user said** (sent twice with the same text, 2026-12-28T21:37:59.374Z and 2026-12-28T21:38:08.862Z; the first turn was interrupted):
+
+````text
+The changed requirements and the execution plan are approved, with P1 to P4 and the points below. Enter them in both
+documents, then write the code generation plan (stage 5) in GUIDE_docs/build/plans/ and stop.
+
+1. KNOWN_ISSUES.md, section T2.B2. I do not send docs/t2b2_note_pretraining.md now. Keep the file as a draft and add this
+   entry. Check each number and quote against the note, the model card and main2.pdf first, and correct me if one is wrong:
+
+   - [ ] **MIMIC test images in the pretraining of RAD-DINO (V9): open, for KVS, Saad and the mentor.** The model card lists
+     368,960 MIMIC-CXR images. Of about 48,000 frontal test images, at least about 83% were therefore probably seen in
+     pretraining (estimate; the real split does not exist yet). V9 in main2.pdf names only the external test images.
+     - What it means: our MIMIC results may look better than on unseen images. This concerns both papers. Pretraining used
+       images only, no labels.
+     - The second encoder of T6.B2 does not solve this: it has to exclude CheXpert and VinDr, not MIMIC.
+     - To decide: how both papers disclose this, and whether an extra check is needed. Exact overlap: only on the approved
+       machine, with training_images.csv, which never goes to Kaggle or into git.
+     - When: before the pre-registration is frozen (G-P4). Blocks nothing now.
+     - Draft: `docs/t2b2_note_pretraining.md`.
+
+   In the plan, "Points for Saad" and Finish refer to this entry. Sending the note is no longer one of my steps.
+
+2. College machine. docs/setup.md installs with conda from environment.yml, which has no version for transformers. The fixed
+   versions of section 3 come from uv.lock. So Part 2 of the guide installs with "uv sync --frozen" and the extra
+   "encoder", never with conda, and says what to do if the machine has no internet. If uv.lock changes before G-P4, the
+   environment is built from the uv.lock of the commit in the run record. Write this into the guide and into the risk table.
+   Do not change docs/setup.md or environment.yml; add the difference to the points for Saad.
+
+3. feature_files.py must not import from scripts/. Say for each helper of scripts/t1b1_labels.py (open_shards, _write_json,
+   _file_sha, _code, _inside) whether the script calls it, or feature_files.py gets its own small version. Do not change
+   scripts/t1b1_labels.py: T1.B2 watches it (D-T1B2-2). Extend the test of P1: no module of this task in src/ imports from
+   scripts/ or tests/.
+
+4. Workers. Reading, resizing, cropping, normalising and the mask weights all happen in the worker processes. The main process
+   only runs the model, pools and writes. Say how the results get back in the right order with one, two or more workers, and
+   how many finished batches may wait in memory. Say how much memory one worker needs. Add the number of workers for all
+   three configs to section 7.
+
+5. Speed check. Fix these in the real config:
+   - at least 512 different invented films, so that starting up does not decide the result;
+   - JPG files of about 1.5 MB each. main3.pdf plans 300 to 400 GB for 240,000 films, so 1.25 to 1.7 MB per film, TO VALIDATE.
+     Print the mean size;
+   - the time to make these films is not part of the measurement.
+
+6. P4 and the limit. In the G-P4 mode the share is taken of the test films only, not of all films. Test: just below and just
+   above the limit in this mode.
+
+7. Kaggle part of the guide.
+   - GPU T4 x2, one GPU used. Not the P100.
+   - First cells: commit, GPU, driver, one small calculation on the GPU. Then stop if it fails.
+   - Steps without GPU come first: tests, downloads, and C01, C05, images and C07 with cells 6 to 8 of docs/t2b1_runs.md. If
+     they can run in a session without GPU, say how the files get into the GPU session. Give the expected time of each cell.
+   - Restore the two tracked files that scripts/devrun_nih.py overwrites, before any run record is written.
+   - The last cell packs the run records, the figure, and also C01, C05, C07, C08 with header.json and the side table of the
+     NIH run, with a SHA-256 for each file. T2.B3 can then use the open features without a GPU. Print the size of the zip.
+
+For the code generation plan:
+- Steps with checkboxes, tests before code in each step, with the test names and the planted errors.
+- For each function: name, inputs, outputs, units. Name every planted error once, and the test that has to find it.
+- After each step: the exact test command, its expected time and memory on my PC.
+- Mark clearly where you stop for me: after the lock file change, after Unit 1 and after Unit 2.
+- Seeds as in section 8 of the execution plan.
+
+After I have approved stage 5, you ask me for commit 1. Still not allowed until then: application code, installing packages,
+changes to pyproject.toml or uv.lock, commits and pushes.
+At the stop, use the same layout, with my manual steps and your agent steps in separate lists.
+````
+
+**Done:** The seven points and P1 to P4 are in `requirements.md` and `execution-plan.md`. The code generation plan is `GUIDE_docs/build/plans/t2-b2-code-gen-plan.md`: functions, steps with 134 named tests, 50 planted errors with the test that has to find each, commands, three stops. The entry about MIMIC in the pretraining is in `KNOWN_ISSUES.md`. No application code, no package installed, `pyproject.toml` and `uv.lock` unchanged, no commit.
+**Point 1, checked:** 368,960, 48,000 and 83% agree with the model card and the note; V9 in main2.pdf reads "Encoder pretraining overlaps external test images". Two additions: main3.pdf, card T2.B2, does name MIMIC as pretraining data ("this is disclosed (V9)"); and the checkpoint was chosen by linear probing on validation sets (model card), so with labels. The paper (arXiv 2401.10815, section 2.1.1, read by a web agent) names VinDr-CXR, CANDID-PTX and RSNA-Pneumonia as evaluation sets. Which VinDr images were used is NOT VERIFIED. The draft note is corrected in the same two places.
+**Point 2, found:** the lock file gives numpy 2.4.6 for Python 3.11 and 2.5.5 for Python 3.12, so the guide fixes Python 3.12. `uv export` was tried on the trial lock file: 102 packages with hashes, about 3.4 GB for Linux. The installation without internet is NOT VERIFIED.
+**Point 4, measured (seed 6290, KVS's PC):** one process with torch and one film of 3000 x 2500 with nine masks: 242 MB; without torch 71 MB; reading and resizing 0.20 s, nine masks 0.16 s. transformers loads torch in every worker (read in its source); its own share is not measured.
+**Point 5, tried (seed 6289):** noise of 2 grey levels and JPG quality 95 give files of 1.49 MB.
+**Added by the agent, not asked for:** a real run starts only from a clean git commit (R20), because point 2 needs the `uv.lock` of that commit.
+**Decision:** Stage 4 approved by KVS with P1 to P4. Stopped at Stage 5; awaiting KVS's approval of the code generation plan.
+
+## Stage 5 approved, commit 1 (T2.B2), 2026-12-29T10:33:44Z
+
+**user said** (received 2026-12-29T10:31:44.353Z):
+
+````text
+The code generation plan is approved, including the rule that a real run starts only from a clean commit. The entry on the
+pretraining is right. Additions:
+
+1. Clean commit (R20): a real run also stops if git gives no commit ("nogit").
+2. Two more planted errors in Unit 2: the test lock is not asked for at G-P4 (test_gp4_without_the_lock_stops), and a real run
+   starts from a changed commit (test_refusals_real_run_from_a_changed_commit).
+3. Workers: one calculation thread per worker process, for numpy and torch. Otherwise 4 workers compete for the cores.
+4. KNOWN_ISSUES.md, entry on the pretraining: add that VinDr-CXR is the pre-specified primary test set of E1.2 (main2.pdf 5.4).
+5. Make both plans agree: the command "tokens" is missing in section 5 of the execution plan, and seeds 6289 and 6290 are
+   missing in its list of used seeds.
+
+Memory: before each test run, check the free memory of my PC. Below 1.5 GB, stop and ask me to close programs.
+
+Early GPU check: I run a small check on Kaggle now, on main, with the real model and invented pictures. I paste the result.
+Enter it in the risk table. It does not replace R3, R18 or R19. If it fails, go on with Unit 1 and give me options.
+
+Commit 1: yes, if only documents are staged and the key check prints nothing. Show me the staged files in your report.
+Message: docs(t2b2): requirements, plans and open points
+Then do step 1.1 and stop at STOP 1. Do not push.
+````
+
+**Done:** The five additions are worked in. (1) R20: a real run also stops at "nogit"; new test `test_refusals_real_run_without_a_commit`. The guide has to say that the repository is copied with its `.git` folder. (2) Planted errors 51 and 52. (3) One calculation thread per worker process; new function `worker_pool`, new test `test_order_one_thread_per_worker`. (4) `KNOWN_ISSUES.md` names VinDr-CXR test as the pre-specified primary test set of E1.2 (read in main2.pdf, section 5.4). (5) `tokens` and the seeds 6289 and 6290 are in the execution plan. The code generation plan now has 136 named tests and 52 planted errors.
+**Memory rule:** entered in both plans and in the state file. Free memory now: 0.81 GB, so no test run may start before KVS has closed programs.
+**Early GPU check:** has a row in the risk table, result open.
+**Decision:** Stage 5 approved by KVS with five additions. Commit 1 approved, for documents only and with an empty key check. No push. Next: step 1.1, then STOP 1.

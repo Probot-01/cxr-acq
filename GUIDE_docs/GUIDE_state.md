@@ -1,21 +1,27 @@
 # GUIDE State
 
-- **Active Task:** T2.B1 — Anatomical zones from CheXmask (S3) and zone validation: **code finished, real run deferred.** Not complete: the MIMIC numbers, the MIMIC overlays and the IoU table are missing
-- **Current stage:** Stage 7 — Finish (2026-12-28): steps 3.1 to 3.7, 4.1 and 4.2 are done. Steps 4.3 and 4.4, the real run and the look at the MIMIC overlays, are deferred
-- **Stages completed:** Stage 1 — Start (approved by KVS, 2026-12-26); Stage 2a — Questions (answered by KVS, 2026-12-26: A to Q1 to Q6, with additions); Stage 2b — Requirements (approved by KVS with changes to R6, R9 and R15, 2026-12-27); Stage 4 — Execution plan (approved by KVS with five changes, 2026-12-27); Stage 5 — Code generation plan (approved by KVS with six changes, 2026-12-27); Stage 6 — Code and test run (Unit 1 approved with three changes, 2026-12-27; Unit 2 approved with four fixes, 2026-12-28)
-- **Next:** KVS pushes commits 4 and 5 and opens the pull request to `main`; Saad looks at it. Before gate G-P2: the decision about the gold boxes (D-T2B1-4, open). Later: the real run, item 9 of "Deferred work" in `KNOWN_ISSUES.md`
-- **Kaggle run (KVS, 2026-12-28, commit 9a898b9):** all nine cells passed; R18 and R19 are met. Results: `docs/t2b1_runs.md`, section 1.5. KVS checked the NIH figure: all 25 films plausible, two notes in `KNOWN_ISSUES.md`
-- **Decisions:** D-T2B1-1, 2, 3 and 5 approved by KVS (2026-12-28), not yet seen by Saad. D-T2B1-4 is open
-- **Size check (KVS, 2026-12-27):** height and width in CheXmask's `MIMIC-CXR-JPG.csv` are right as stated (first 200 MB); the ID column is `dicom_id`. The masks need not be rebuilt.
-- **Branch:** `t2-b1-zones`, created 2026-12-26 from `main` at 8f9ac07. Commit 1 (documents): 8868c48, 2026-12-27. Commit 2 (Unit 1): 2026-12-27, "feat(t2b1): CheXmask masks to C07 zones". Commit 3 (Unit 2 with the four fixes): 2026-12-28, "feat(t2b1): zone checks, IoU table, overlay and Kaggle guide". KVS pushed these three; `origin/t2-b1-zones` is at 9a898b9 (checked with git, 2026-12-28). Commit 4 (documents of Finish): c549702, 2026-12-28, "docs(t2b1): Kaggle results, decisions and status". Commit 5 (note on the NIH figure): 2026-12-28, "docs(t2b1): revise the note on panel 22". Commits 4 and 5 were not pushed when commit 5 was made. The branch is not merged.
+- **Active Task:** T2.B2 — RAD-DINO zone features (S3, contract C08), owner KVS
+- **Current stage:** Stage 6 — Code and test run, Unit 1 (2026-12-29): starts with step 1.1, the extra in `pyproject.toml` and `uv.lock`
+- **Stages completed:** Stage 1 — Start (approved by KVS, 2026-12-29); Stage 2a — Questions (answered by KVS, 2026-12-29: A to Q1 to Q6, with conditions); Stage 2b — Requirements (R1 to R21 approved by KVS with six changes, 2026-12-29); Stage 4 — Execution plan (approved by KVS with P1 to P4 and seven points, 2026-12-29); Stage 5 — Code generation plan (approved by KVS with five additions, 2026-12-29)
+- **Next:** STOP 1 after step 1.1: KVS installs the extra (step 1.2) and pastes the comparison of the versions. Then Unit 1 up to STOP 2, then Unit 2 up to STOP 3. KVS's early GPU check on Kaggle: the result goes into the risk table of the execution plan. Stage 3, user stories, is skipped on KVS's instruction
+- **Carry to Finish:** the entry for the encoder in `docs/datasets.md`; add to `KNOWN_ISSUES.md` the 16-bit limit of `_grey` (without changing `_grey`) and the users that do not filter on `quality_ok`; the drafts D-T2B2-1 to D-T2B2-5 and the points for Saad (`requirements.md`, sections 7 and 8); the entry about MIMIC images in the pretraining stays open in `KNOWN_ISSUES.md`, and its draft note `docs/t2b2_note_pretraining.md` is not sent now
+- **Branch:** `t2-b2-features`, from `main` at ece1fd0 (checked with git, 2026-12-29). Commit 1 (documents only) is approved by KVS. Nothing is pushed
 - **Developer:** KVS
-- **Upstream sync (checked with git, 2026-12-26):** `docs-pending-work` is merged into `origin/main` through pull request 6 (8f9ac07). Local `main` was fast-forwarded to it, so both are the same commit.
-- **Limits:** no licensed data and no approved machine. T2.B1 is built on invented data. KVS ran the open NIH check on Kaggle; the real run comes later on the college machine.
-- **Waiting work:** see the section "Deferred work: KVS (Workstream B)" in `KNOWN_ISSUES.md`.
-- **Test command (PowerShell):** `$env:PYTHONPATH="src"; $env:MPLBACKEND="Agg"; python -m pytest`. On this PC run it in parts: 8 GB RAM.
-- **Data:** no licensed data is in use. The agent works on invented data only; KVS used open NIH files on Kaggle.
+- **Upstream sync (checked with git and GitHub, 2026-12-29):** pull request 7 (T2.B1) is merged; local `main` and `origin/main` are both ece1fd0. The tests on GitHub passed there: "1937 passed in 476.43s"
+- **Limits:** no licensed data and no approved machine. The code is built on invented data; KVS runs the open NIH part on a Kaggle GPU. The real MIMIC run comes later on the college machine, and T2.B2 is not complete before it
+- **Waiting work:** see the section "Deferred work: KVS (Workstream B)" in `KNOWN_ISSUES.md`; this task is item 11 there, its real run item 7
+- **Test command (PowerShell):** `$env:PYTHONPATH="src"; $env:MPLBACKEND="Agg"; .\.venv\Scripts\python.exe -m pytest`. On this PC run it in parts, one process at a time: 8 GB RAM, about 0.8 GB of it free on 2026-12-29. Before each test run, check the free memory; below 1.5 GB, stop and ask KVS to close programs (KVS, 2026-12-29)
+- **Data:** no licensed data is in use. The agent works on invented data only; open NIH files are used by KVS on Kaggle
 
 ## Previous tasks
+- **T2.B1 — Anatomical zones from CheXmask (S3) and zone validation: code merged, real run deferred.** Not complete: the MIMIC numbers, the MIMIC overlays and the IoU table are missing.
+  - **Code:** merged into `main` through pull request 7 (ece1fd0, 2026-12-28), with the commits 8868c48, d4f6912, 9a898b9, c549702 and 181ec1f. GitHub shows no review on the pull request.
+  - **Real run (steps 4.3 and 4.4):** deferred, item 9 of "Deferred work" in `KNOWN_ISSUES.md`. Guide: `docs/t2b1_runs.md`, Part 2. Before gate G-P2: the decision about the gold boxes (D-T2B1-4, open).
+  - **Stages completed:** Stage 1 (approved by KVS, 2026-12-26); Stage 2a (answered by KVS, 2026-12-26: A to Q1 to Q6, with additions); Stage 2b (approved with changes to R6, R9 and R15, 2026-12-27); Stage 4 (approved with five changes, 2026-12-27); Stage 5 (approved with six changes, 2026-12-27); Stage 6 (Unit 1 approved with three changes, 2026-12-27; Unit 2 with four fixes, 2026-12-28); Stage 7: steps 3.1 to 3.7, 4.1 and 4.2 done (2026-12-28)
+  - **Kaggle run (KVS, 2026-12-28, commit 9a898b9):** all nine cells passed; R18 and R19 are met. Results: `docs/t2b1_runs.md`, section 1.5. KVS checked the NIH figure: all 25 films plausible, two notes in `KNOWN_ISSUES.md`.
+  - **Decisions:** D-T2B1-1, 2, 3 and 5 approved by KVS (2026-12-28), not yet seen by Saad. D-T2B1-4 is open.
+  - **Size check (KVS, 2026-12-27):** height and width in CheXmask's `MIMIC-CXR-JPG.csv` are right as stated (first 200 MB); the ID column is `dicom_id`. The masks need not be rebuilt.
+  - **Records:** kept with the prefix `t2-b1-` in `discover/` (renamed 2026-12-29, content unchanged, so links inside them still use the plain names) and `build/plans/`; audit entries in `audit.md`.
 - **T1.B2 — Validation of N1 and confirmation of the finding list (S2): code merged, real run deferred.** Not complete: there is no real score and no decision on the finding list F.
   - **Code:** merged into `main` through pull request 5 (7f5d3ab, 2026-12-26). Branch `t1-b2-n1-val`; nothing on it is waiting to be pushed. GitHub shows no review on the pull request.
   - **Real run (step 3.2, KVS):** deferred until there is licensed data and an approved machine (planned: the college GPU machine, not recorded as approved yet). See items 1 to 3 and 5 of "Deferred work" in `KNOWN_ISSUES.md`. Guide: `docs/t1b2_real_run.md`.
