@@ -33,8 +33,9 @@ T2.B2 is not complete before the MIMIC run.
 **R1. Exact files.** The encoder is named by model id and full commit hash; "main" is refused. A separate step downloads exactly three files by
 name: `config.json`, `preprocessor_config.json` and `model.safetensors`. The run itself loads them from a local folder, without a network and
 without remote code. The config holds the SHA-256 of all three, so a copied folder proves its own revision. A mismatch stops the run.
+The script checks all three files before any worker starts, because the comparison of settings in R4 does not notice an extra entry in `preprocessor_config.json`.
 *Test (seed 6251):* one changed byte in each file stops the run; "main" and a short hash are refused; loading works with network
-access blocked; the download list has exactly these three names.
+access blocked; the download list has exactly these three names; one extra entry in `preprocessor_config.json` stops the run before a worker starts (seed 6265).
 
 **R2. Shape.** Input size, patch size and vector length come from the config and must equal those of the model. The number of tokens must be
 1 + 37 x 37. A mismatch stops the run.
@@ -146,9 +147,13 @@ a new RCA limit alone does not; without the lock the run stops.
 ### Repeatability, speed, records
 
 **R18. Repeat (criterion B).** PyTorch's deterministic mode is on. If it stops with an error, the error is reported; the script never switches the mode off.
+**TF32 is switched off** for convolutions and for matrix products. PyTorch 2.16.0 allows it for convolutions by default, and the patch embedding of RAD-DINO is a convolution. On GPUs from the RTX 30 series on
+it would not run in full float32 (R3). The T4 has no TF32, so Kaggle cannot show this.
 A check makes one shard twice and prints the number of different values and the largest difference, in float32 before the rounding and in float16
 after it, and says which of the card's two conditions is met. **If the result is not bitwise equal, it stops, and KVS and Saad decide.** With the result
 it prints the versions, the GPU name, the attention implementation and the deterministic settings.
+*Measured by KVS on Kaggle, 2026-12-29 (seed 9301, 64 invented pictures, not X-rays):* 0.84% of the values are 2 or more, the largest is 6.45. There the gap between two float16 values is larger than
+0.001, so the card's second condition can fail through rounding alone. Bitwise equality stays the goal. One batch twice gave 0 different values. This does not replace the check.
 *Test (seed 6264):* stand-in on the CPU; a planted difference of one float16 step must be found. *Kaggle:* the real model.
 
 **R19. Speed.** The full run (240,000 films) may take at most **48 hours** (T0.B2). This is judged on **the films per second of the whole script from start to end**, with the settings
@@ -157,6 +162,7 @@ MB, from the 300 to 400 GB in main3.pdf, TO VALIDATE); the mean size is printed.
 measurement looks slower than the real run, never faster. Printed beside it, only as an explanation: the two sides (reading with masks on the CPU, the model on the GPU), and
 the share of time for reading, masks and GPU. Also printed: the number of CPU cores and of reading workers, because the college machine may have others than Kaggle; the peak
 GPU memory; the projected disk space. Above the limit, the real run waits for KVS's decision.
+*Measured by KVS on Kaggle, 2026-12-29:* the model alone makes 6.1 to 6.2 films per second on a T4, so about 11 hours for 240,000 films; peak GPU memory 3.78 GB. This is not the speed of the whole script.
 *Test (no seed):* the projection with planted times, just below and just above the limit. *Kaggle:* the measurement.
 
 **R20. Run record and timing log.** Every run writes a record with `cxr.runs` to `data/interim/t2b2/runs`, also when it fails. It holds the counts, the times
@@ -183,7 +189,7 @@ Evidence for 13,932 rows (1,548 films x 9): the `metrics.json` of the NIH run of
 |---|---|---|
 | **Fixed: encoder** | `encoder_id`, `revision`, `checkpoint_hash` (SHA-256 of `model.safetensors`), SHA-256 of the two JSON files | must be the same, or the run stops |
 | **Fixed: processing** | `preprocessing_config` (all processor settings, backend, geometry, mask method), `dim`, `dtype`, order of the vector | the same |
-| **Fixed: calculation** | number type, attention implementation, batch size, device type, deterministic settings, versions of transformers, torch, pillow, numpy and safetensors | the same |
+| **Fixed: calculation** | number type, attention implementation, batch size, device type, deterministic settings (deterministic mode, cuDNN benchmark off, `CUBLAS_WORKSPACE_CONFIG`, TF32 off for convolutions and for matrix products), versions of transformers, torch, pillow, numpy and safetensors | the same |
 | **Fixed: run** | split hash, shard size, version of our code: SHA-256 of `src/cxr/shared/features.py` and of the RLE decoder in `src/cxr/shared/zones.py`. Line endings do not count. Scripts, guide and messages stay out | the same |
 | **Fixed after the first complete run** | `feature_cache_hash_non_test`. Before G-P4, only a late image (R15) changes it, and the script says so | the same; this proves that the earlier features did not change |
 | **Grows** | list of shards; for each: name, group (non-test or test), number of films and rows, SHA-256 of the file, hash of its inputs, SHA-256 of the C07 file, GPU name, CPU name | the test shards are added, the old entries stay |

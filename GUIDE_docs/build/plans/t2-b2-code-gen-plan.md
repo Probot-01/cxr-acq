@@ -3,7 +3,7 @@
 Status: approved by KVS on 2026-12-29, with five additions (worked in below). R1 to R21 are in `GUIDE_docs/discover/requirements/requirements.md`, files, configs and the guide in `GUIDE_docs/discover/plans/execution-plan.md` (both approved
 2026-12-29).
 
-**How each step works:** I write the tests and see them fail, write the code, run the command of the step, and tick the box. A step is done when its tests pass and ruff is clean. After two failed
+**How each step works:** I write the tests and see them fail, write the code, run the command of the step, and tick the box. In Unit 2 the report shows the failing run of each step, made before its code (KVS, 2026-12-29). A step is done when its tests pass and ruff is clean. After two failed
 fixes I stop and look for the cause again. If a decision is missing, I stop and ask.
 
 **Three stops for KVS:** **STOP 1** after the change of the lock file (step 1.1), **STOP 2** after Unit 1 (step 1.12), **STOP 3** after Unit 2 (step 2.16).
@@ -31,10 +31,11 @@ fixes I stop and look for the cause again. If a decision is missing, I stop and 
 | `zone_weights(mask_rle, bbox, area_px, geo)` | mask text, box and area of C07; geometry | weights (37, 37), `float64`; visible share | both 0 to 1; stops if the mask in the box does not have `area_px` pixels |
 | `blank_image(size)` | 518 | black image (518, 518), `uint8` | always the same |
 | `load_processor(spec)` | settings | processor of transformers | stops if the backend or a setting differs (R4) |
+| `to_pixels(grey, spec, processor)` | grey image, settings, processor | pixels (3, 518, 518), `float32` | used for films and for the blank image (added while working) |
 | `prepare(job, spec, processor)` | one film: path, size, its zones | `Ready`: pixels (3, 518, 518) `float32` or a reason; weights (zones, 1369) `float32`; visible shares | runs in a worker process |
 | `check_files(spec)` | folder and three SHA-256 | nothing | stops with the name of the file |
 | `load_encoder(spec)` | settings | model in `float32` on the device | network off, `use_safetensors`, no remote code; stops if a size differs (R2) or the GPU is missing |
-| `fix_calculation()` | - | the deterministic settings, for the header | also sets `CUBLAS_WORKSPACE_CONFIG`, before the GPU is used first |
+| `fix_calculation()` | - | the deterministic settings, for the header | also sets `CUBLAS_WORKSPACE_CONFIG`, before the GPU is used first, and switches TF32 off |
 | `embed_batch(model, images, blank, spec)` | up to `batch_size` arrays (3, 518, 518), or None for a gap | CLS (k, 768) and patches (k, 1369, 768), `float32`, for the k real images, in order | fills up with the blank image; drops its output; stops if the number of tokens is not 1 + 1369 |
 | `zone_pool(patches, cls, weights)` | (1369, 768), (768), (zones, 1369) | (zones, 1536), `float32` | [weighted mean; CLS]; on the device of the model; stops at a weight sum of 0 |
 | `to_float16(values)` | `float32` array | `float16` array | stops if a value is not finite before or after |
@@ -70,7 +71,7 @@ Beside each `shard_00000.npy` lie `shard_00000.json` (the note) and `shard_00000
 
 ## 2. Unit 1: from a film to its features
 
-- [ ] **1.1 AGENT: the extra** (D-T2B2-1; nothing random)
+- [x] **1.1 AGENT: the extra** (D-T2B2-1; nothing random)
   - Files: `pyproject.toml`, `uv.lock`
   - I add `encoder = ["transformers==5.27.1", "pillow==13.0.0"]`, run `uv lock`, and compare the new lock file with the old one and with the trial.
   - Command: `uv lock --check; git diff --stat -- pyproject.toml uv.lock`. Seconds, under 200 MB.
@@ -78,49 +79,50 @@ Beside each `shard_00000.npy` lie `shard_00000.json` (the note) and `shard_00000
 
 **STOP 1. I wait for KVS.**
 
-- [ ] **1.2 KVS: install the extra and compare the versions.** Commands and expected output: execution plan, section 10. Up to 26.5 MB.
+- [x] **1.2 KVS: install the extra and compare the versions.** Commands and expected output: execution plan, section 10. Up to 26.5 MB.
 
-- [ ] **1.3 AGENT: invented films and stand-ins** (used by R1 to R9, R14; seed 6251)
+- [x] **1.3 AGENT: invented films and stand-ins** (used by R1 to R9, R14; seed 6251)
   - Files: `tests/unit/test_features.py`, then `tests/synthetic_features.py`
-  - Tests: `test_invented_films_are_the_same_for_the_same_seed`, `test_invented_problems_are_planted_the_stated_number_of_times`, `test_stand_in_has_the_shape_of_rad_dino`
+  - Tests: `test_invented_films_are_the_same_for_the_same_seed`, `test_invented_problems_are_planted_the_stated_number_of_times`, `test_stand_in_has_the_shape_of_rad_dino`,
+    `test_invented_squares_are_written_down_correctly` (added while working)
   - Command: `PYTEST tests/unit/test_features.py -k invented`. About 20 s, 400 MB.
-- [ ] **1.4 AGENT: reader** (R5; seed 6252)
+- [x] **1.4 AGENT: reader** (R5; seed 6252)
   - Files: `tests/unit/test_features.py`, then `src/cxr/shared/features.py` (also in the next steps)
   - Tests: `test_reader_bit_depth_from_the_file` (four PNG types with 8 and 16 bits, a 12-bit JPG header), `test_reader_same_pixels_as_grey`, `test_reader_first_reason`, `test_reader_wrong_size` (also height and
     width exchanged), `test_reader_cut_off_files`, `test_reader_message_has_no_path`
   - Command: `PYTEST tests/unit/test_features.py -k reader`. About 15 s, 200 MB.
-- [ ] **1.5 AGENT: geometry** (R6; seed 6253)
+- [x] **1.5 AGENT: geometry** (R6; seed 6253)
   - Tests: `test_geometry_by_hand` (3056 x 2544 gives 622 x 518 and 52), `test_geometry_crop_is_rounded_down` (sizes with remainder 3), `test_geometry_tall_wide_square_odd`
   - Command: `PYTEST tests/unit/test_features.py -k geometry`. About 10 s, 150 MB.
-- [ ] **1.6 AGENT: weights** (R7; seed 6254)
+- [x] **1.6 AGENT: weights** (R7; seed 6254)
   - Tests: `test_weights_equal_a_second_version_in_whole_numbers`, `test_weights_with_and_without_the_box` (at most 1e-12 apart, also at the image edge), `test_weights_tiny_zones`,
     `test_weights_cut_by_the_crop`, `test_weights_visible_share_by_hand`, `test_weights_wrong_area_stops`
   - Command: `PYTEST tests/unit/test_features.py -k weights`. About 40 s, 400 MB.
-- [ ] **1.7 AGENT: pooling, float16, masks follow the image** (R8, R9; seeds 6255, 6256)
+- [x] **1.7 AGENT: pooling, float16, masks follow the image** (R8, R9; seeds 6255, 6256)
   - Tests: `test_pool_by_hand` (every patch has another value, so an exchange of rows and columns shows), `test_pool_equal_patches_give_their_value`, `test_pool_empty_weights_stop`, `test_half_not_finite_before`,
     `test_half_too_large_after`, `test_follow_whole_patches`, `test_follow_other_squares`, `test_follow_shifted_mask_is_far_off`
   - The tolerances 0.01, 6 and 3 and the distance of 10 grey levels come from R8. I do not change them.
   - Command: `PYTEST tests/unit/test_features.py -k "pool or half or follow"`. About 60 s, 600 MB.
-- [ ] **1.8 AGENT: batches** (R3, R14; seeds 6261, 6263)
+- [x] **1.8 AGENT: batches** (R3, R14; seeds 6261, 6263)
   - Tests: `test_batches_tokens_know_their_place`, `test_batches_have_the_same_size`, `test_batches_gap_moves_no_film`, `test_batches_blank_output_is_dropped`, `test_batches_wrong_number_of_tokens`
   - Command: `PYTEST tests/unit/test_features.py -k batches`. About 30 s, 600 MB.
-- [ ] **1.9 AGENT: loading and the real processor** (R1, R2, R4, R6, R8; seeds 6251, 6253, 6255)
+- [x] **1.9 AGENT: loading and the real processor** (R1, R2, R4, R6, R8; seeds 6251, 6253, 6255)
   - Files: `tests/unit/test_encoder.py`, then `src/cxr/shared/features.py`
   - Tests: `test_loading_changed_file_stops` (each of the three files), `test_loading_refuses_main_and_short_hash`, `test_loading_without_network`, `test_loading_other_shape_stops`,
-    `test_loading_no_gpu_no_fallback`, `test_processor_pil_is_accepted`, `test_processor_named_torchvision_stops`, `test_processor_changed_setting_stops`, `test_real_geometry` (our crop against the real one, pixel by
+    `test_loading_no_gpu_no_fallback`, `test_loading_deterministic_mode` (R18, added while writing the tests), `test_processor_pil_is_accepted`, `test_processor_named_torchvision_stops`, `test_processor_changed_setting_stops`, `test_real_geometry` (our crop against the real one, pixel by
     pixel), `test_real_masks_follow_the_image`, `test_real_processor_is_not_skipped_silently`
   - The small model of these tests has random weights and is made in the test. Nothing is downloaded. On GitHub, the tests that need transformers are skipped, and a warning names them.
   - Command: `$env:FEATURE_REQUIRE_PROCESSOR="1"; PYTEST tests/unit/test_encoder.py; Remove-Item Env:FEATURE_REQUIRE_PROCESSOR`. About 90 s, 900 MB.
-- [ ] **1.10 AGENT: one film in a worker, and the boundary** (R14, R16, P1; seed 6263)
+- [x] **1.10 AGENT: one film in a worker, and the boundary** (R14, R16, P1; seed 6263)
   - Tests in `tests/unit/test_features.py`: `test_prepare_gives_pixels_weights_and_shares`, `test_prepare_unreadable_image_still_gives_shares`, `test_boundary_features_imports_only_decode_rle`,
     `test_boundary_loads_torch_and_transformers_late`
-  - I also measure the peak memory of one worker with the real processor and a film of 3000 x 2500, and enter it in the execution plan (now: 242 MB measured without transformers, 500 MB planned).
+  - I also measure the peak memory of one worker with the real processor and a film of 3000 x 2500, and enter it in the execution plan. *Measured on 2026-12-29:* 474 MB (500 MB were planned).
   - Command: `PYTEST tests/unit/test_features.py -k "prepare or boundary"`. About 30 s, 600 MB.
-- [ ] **1.11 AGENT: planted errors 1 to 20** (table in section 3)
+- [x] **1.11 AGENT: planted errors 1 to 20 and 53** (table in section 3)
   - I copy code and tests to a temporary folder outside the repository, change one thing, and run the test that has to find it. Never in the project. Each error: 15 to 30 s.
   - Command, in each copy: `PYTEST <file> -k <test>`. In four parts of about 2 minutes, 600 MB each.
   - Done when: the unchanged copy passes, and the named test fails for every error.
-- [ ] **1.12 AGENT: close Unit 1** (new seeds 6271 to 6274)
+- [x] **1.12 AGENT: close Unit 1** (new seeds 6271 to 6274)
   - New variations through `FEATURE_TEST_SEEDS`: other sizes and mask forms, films just above 518 pixels, very long films.
   - Commands, one after the other, each under 2 minutes: `PYTEST tests/unit/test_features.py`; `PYTEST tests/unit/test_encoder.py`; `PYTEST tests/unit/test_zones.py tests/unit/test_make_zones.py
     tests/unit/test_temporal_probe.py`; `.\.venv\Scripts\python.exe -m ruff check src tests scripts`
@@ -128,8 +130,8 @@ Beside each `shard_00000.npy` lie `shard_00000.json` (the note) and `shard_00000
 
 **STOP 2. I wait for KVS's approval of Unit 1.**
 
-- [ ] **1.13 KVS:** read the report and approve Unit 1.
-- [ ] **1.14 AGENT: commit 2,** after the approval. Audit and state first, then the key check (section 7), then the list of staged files. No push.
+- [x] **1.13 KVS:** read the report and approve Unit 1.
+- [x] **1.14 AGENT: commit 2,** after the approval. Audit and state first, then the key check (section 7), then the list of staged files. No push.
 
 ## 3. Planted errors in Unit 1
 
@@ -155,6 +157,7 @@ Beside each `shard_00000.npy` lie `shard_00000.json` (the note) and `shard_00000
 | 18 | Loaded backend not compared with the config | `test_processor_named_torchvision_stops` |
 | 19 | Four extra tokens are accepted | `test_batches_wrong_number_of_tokens` |
 | 20 | A helper imported from another file of ours | `test_boundary_features_imports_only_decode_rle` |
+| 53 | TF32 for convolutions is left on | `test_loading_deterministic_mode` |
 
 ## 4. Unit 2: from the features to C08
 
@@ -179,7 +182,7 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
   - Command: `PYTEST tests/unit/test_feature_files.py -k "fixed or code or hash or side or boundary"`. About 30 s, 300 MB.
 - [ ] **2.5 AGENT: the script, refusals, limit, run record** (R10, R11, R20, guardrails; seeds 6265, 6266)
   - Tests: `test_refusals_open_prefix`, `test_refusals_synthetic_into_processed`, `test_refusals_stand_in_in_an_open_run`, `test_refusals_real_run_from_a_changed_commit`, `test_refusals_real_run_without_a_commit`,
-    `test_refusals_output_is_an_input`,
+    `test_refusals_output_is_an_input`, `test_refusals_changed_processor_file_before_a_worker_starts` (one extra entry in `preprocessor_config.json`),
     `test_limit_just_below_and_above`, `test_limit_during_the_run`, `test_limit_wrong_folder_before_the_model`, `test_record_registry_unchanged`, `test_record_has_the_hash`, `test_record_of_a_failed_run`,
     `test_no_id_in_output_log_or_record`
   - Command: `PYTEST tests/integration/test_t2b2_features.py -k "refusals or limit or record or no_id"`. About 90 s, 900 MB.
@@ -197,6 +200,7 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
   - Command: `PYTEST tests/integration/test_t2b2_features.py -k gp4`. About 90 s, 900 MB.
 - [ ] **2.9 AGENT: real and NIH config** (all; nothing random)
   - Files: also `configs/shared/features.yaml`, `configs/devrun/nih_features.yaml`
+  - Revision and SHA-256 of the three encoder files: execution plan, section 7.
   - Tests: `test_configs_load`, `test_configs_outputs_are_ignored_by_git`, `test_configs_fit_t4a3`, `test_configs_same_encoder_and_settings`
   - Command: `PYTEST tests/integration/test_t2b2_features.py -k configs`. About 15 s, 300 MB.
 - [ ] **2.10 AGENT: encoder files, tokens, repeat** (R1, R3, R18; seed 6264)
@@ -216,7 +220,7 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
   - Tests: `test_guide_files_and_config_keys_exist`, `test_guide_never_installs_with_conda`, `test_guide_restores_the_two_files_before_the_zones`, `test_guide_has_no_mimic_and_no_training_list`,
     `test_guide_last_cell_packs_everything` (the cell runs on the synthetic output), `test_guide_python_cells_have_no_syntax_error`
   - Command: `PYTEST tests/integration/test_t2b2_checks.py -k guide`. About 30 s, 400 MB.
-- [ ] **2.14 AGENT: planted errors 21 to 52** (table in section 5)
+- [ ] **2.14 AGENT: planted errors 21 to 52 and 54** (table in section 5)
   - Method and command as in 1.11. In eight parts of about 2 minutes, 900 MB each.
 - [ ] **2.15 AGENT: synthetic run** (seed of the config)
   - Commands: `.\.venv\Scripts\python.exe -m tests.synthetic_features data/interim/t2b2_synthetic --run`. About 60 s, 900 MB.
@@ -268,6 +272,7 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
 | 50 | The whole model repository is downloaded | `t2b2_checks.py` | `test_fetch_asks_for_three_names` |
 | 51 | The test lock is not asked for at G-P4 | `t2b2_features.py` | `test_gp4_without_the_lock_stops` |
 | 52 | A real run starts from a changed commit | `t2b2_features.py` | `test_refusals_real_run_from_a_changed_commit` |
+| 54 | The workers start before the encoder files are checked | `t2b2_features.py` | `test_refusals_changed_processor_file_before_a_worker_starts` |
 
 ## 6. Seeds
 
@@ -280,12 +285,12 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
 | 5, Kaggle | 6291 to 6294 | `FEATURE_TEST_SEEDS` |
 | After every fix | from 6295 | a test that shows the error first |
 
-Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the documents).
+Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the documents), 9301 (early GPU check on Kaggle), and 7411, 7412, 88031 and 70551 (KVS's own checks).
 
 ## 7. After Unit 2
 
 - [ ] **3.1 KVS [LOCAL PC]:** push the branch, after commit 3.
-- [ ] **3.2 KVS [KAGGLE]:** GPU check, notebook A, notebook B, as in `docs/t2b2_runs.md`.
+- [ ] **3.2 KVS [KAGGLE]:** notebook A, notebook B, as in `docs/t2b2_runs.md`.
 - [ ] **3.3 KVS [LOCAL PC]:** unpack the results, look at the figure, paste the outputs back.
 - [ ] **3.4 AGENT:** compare the outputs with R3, R4, R6, R18, R19 and R21, and record them with the commit. If a run fails, I look for the cause before I change anything.
 - [ ] **4.1 AGENT: Finish.** `docs/datasets.md`, `docs/t2b2_runs.md` (results), `KNOWN_ISSUES.md`, the five drafts for `DECISIONS.md` after KVS's approval of the wording, audit and state. The entry about MIMIC in the

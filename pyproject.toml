@@ -25,6 +25,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5", "pre-commit>=3.7", "pydicom>=2.4"]
+encoder = ["transformers==5.27.1", "pillow==13.0.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

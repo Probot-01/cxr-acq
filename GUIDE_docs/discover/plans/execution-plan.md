@@ -9,7 +9,7 @@ There are two units. In both, the tests come before the code. Unit 2 starts only
 ## 1. How a run works
 
 1. Read the config and refuse forbidden output paths. Read C01 and C05. Read the ids in C07 in parts and check them (R10).
-2. Check that the image files exist, and stop above the limit (R11). Only then load the encoder from its local folder and check it (R1, R2, R4).
+2. Check that the image files exist, and stop above the limit (R11). Then check the SHA-256 of all three encoder files, before any worker starts (R1). Only then start the workers and load the encoder from its local folder (R2, R4).
 3. Go through the films in shards, sorted by id. Worker processes read the images and turn the masks into weights. The main process runs the model, one batch at a time,
    and pools the zones.
 4. Write each shard under a temporary name, then rename it, then write its note. After each shard, compare all image reasons with the limit.
@@ -71,8 +71,8 @@ There are two units. In both, the tests come before the code. Unit 2 starts only
   the number of workers can change a batch.
 - **Waiting batches:** at most two (`batches_waiting: 2`), beside the one in the model. A new film is handed out only when a batch is taken. One film needs 3.2 MB, one batch of 64 needs 206 MB, so the
   three together need about 0.6 GB.
-- **Memory of one worker:** 242 MB, measured on KVS's PC for a film of 3000 x 2500 with nine masks and torch loaded. transformers loads torch in every worker (read in its source). Its own share comes on
-  top and is not measured yet; I plan with 0.5 GB per worker and measure it in step 1.10 of the code generation plan.
+- **Memory of one worker:** 474 MB at its highest, measured on KVS's PC on 2026-12-29 (seed 6263) with the real processor and a JPG of 3000 x 2500 with nine masks (500 MB were planned). Loading transformers and torch
+  takes 386 MB of it. One film needs 0.35 s: 0.04 s reading, 0.20 s in the processor, the rest for the masks.
 
 ## 4. Unit 1: from a film to its features
 
@@ -152,6 +152,14 @@ All records of real and NIH runs go to `data/interim/t2b2/runs`. Every folder in
 **Inputs of the synthetic run.** `python -m tests.synthetic_features data/interim/t2b2_synthetic` writes about 60 invented films with ids `syn:...`: small JPG and PNG files (tall, wide, square, odd
 sizes), C01, C05 and C07. Planted: every image reason, empty zones, zones outside the crop, `quality_ok` false, and test patients. With `--run` it also starts the script with the stand-in.
 
+**The three encoder files,** for the real and the NIH config. KVS downloaded them on Kaggle on 2026-12-29 and measured sizes and hashes. Revision: `110cbc18d5133582e320b43d53bf5c44e410c936`.
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `config.json` | 879 | `89daf9751d9576d586dedf9543c1083211611fa3a36908db7a799b3ce7c68ede` |
+| `preprocessor_config.json` | 756 | `c537fc995c30e2353f07253899618d60e9eae3d5f82473778602c007c6523b56` |
+| `model.safetensors` | 346,345,912 | `dbfb9f54459c38773505de64a6ab7807bdcb392610fe1e697166342e43fb91ae` |
+
 **The stand-in stays in `tests/`.** The script takes the function that loads the encoder as an argument, which its command line never sets. The stand-in is accepted only for `run_type: synthetic`.
 
 **The speed check** takes encoder, batch size, number of workers and deterministic mode from the real config. Its own part `speed` holds: 512 different films of 3000 x 2500, planned file size 1.25 to 1.7 MB
@@ -168,7 +176,7 @@ sizes), C01, C05 and C07. Planted: every image reason, empty zones, zones outsid
 | 5 | Kaggle, through `FEATURE_TEST_SEEDS` | More random films than on the PC | 6291 to 6294 |
 | Later | After every fix | A test that shows the error first, then new seeds | from 6295 |
 
-Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the documents).
+Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the documents), 9301 (early GPU check on Kaggle), and 7411, 7412, 88031 and 70551 (KVS's own checks).
 
 ## 9. Steps: who and where
 
@@ -185,7 +193,7 @@ Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the docume
 | 9 | Approve Unit 2 | **KVS** | - |
 | 10 | **Commit 3:** Unit 2 | agent, after KVS's yes | [LOCAL PC] |
 | 11 | **Push the branch.** Kaggle can only start after this | **KVS** | [LOCAL PC] |
-| 12 | Kaggle: first the GPU check, then notebook A without a GPU, then notebook B (section 11) | **KVS** | [KAGGLE] |
+| 12 | Kaggle: notebook A without a GPU, then notebook B (section 11). The early GPU check passed on 2026-12-29 | **KVS** | [KAGGLE] |
 | 13 | Look at the figure, paste the results back | **KVS** | [LOCAL PC] |
 | 14 | Finish: enter the results and the documents | agent | [LOCAL PC] |
 | 15 | **Commit 4:** documents | agent, after KVS's yes | [LOCAL PC] |
@@ -220,24 +228,23 @@ Compare-Object (Get-Content "$env:TEMP\t2b2_before.txt") (Get-Content "$env:TEMP
 
 | Order | Cell | What | Time |
 |---|---|---|---|
-| 1 | B1 | Notebook B, accelerator **GPU T4 x2** (one GPU is used; not the P100, which torch 2.16.0 does not support): commit, GPU, driver | 1 min |
-| 2 | B2 | Install from `uv.lock` with the extra | 3 to 10 min * |
-| 3 | B3 | One small calculation on the GPU. **If it fails: stop, and paste the output** | 1 min |
-| 4 | A1, A2 | Notebook A, no accelerator: commit, machine; install | 4 to 11 min * |
-| 5 | A3 | Tests of T2.B2 with seeds 6291 to 6294 and `FEATURE_REQUIRE_PROCESSOR=1` | 5 to 10 min |
-| 6 | A4 | Whole test suite | 15 to 25 min (14 min * without T2.B2) |
-| 7 | A5 | Cell 6 of `docs/t2b1_runs.md`: three NIH files, 4.2 GB | 5 to 15 min * |
-| 8 | A6 | Cell 7 of it (`scripts/devrun_nih.py`), **then restore the two tracked files that it overwrites:** `git checkout -- reports/figures/devrun_nih_overlay.png reports/tables/devrun_nih_counts.json` | 5 to 10 min * |
-| 9 | A7 | Cell 8 of it: C07. The run record now shows a clean commit | 5 to 10 min * |
-| 10 | A8 | The three encoder files (346 MB), with their SHA-256 | 1 to 3 min |
-| 11 | A9 | Pack images, C01, C05, C07 and encoder into `t2b2_prepared.tar`, about 1.2 GB | 1 to 2 min |
-| 12 | B1 to B3 again | A new session of notebook B, with the output of notebook A as input | 5 to 12 min |
-| 13 | B4 | Unpack, and compare the SHA-256 values | 1 to 2 min |
-| 14 | B5 | Order of the tokens (R3) and the repeat check (R18) | 2 to 5 min |
-| 15 | B6 | Speed check: make 512 films, then measure | 4 to 10 min |
-| 16 | B7 | NIH run, delete one shard, make it again | up to 20 min at the limit of 1.39 films per second |
-| 17 | B8 | Small run with cut films, and the figure | 2 to 5 min |
-| 18 | B9 | Pack the results with a SHA-256 for each file, and print the size of the zip | 1 min |
+| 1 | A1, A2 | Notebook A, no accelerator: commit, machine; install | 4 to 11 min * |
+| 2 | A3 | Tests of T2.B2 with seeds 6291 to 6294 and `FEATURE_REQUIRE_PROCESSOR=1` | 5 to 10 min |
+| 3 | A4 | Whole test suite | 15 to 25 min (14 min * without T2.B2) |
+| 4 | A5 | Cell 6 of `docs/t2b1_runs.md`: three NIH files, 4.2 GB | 5 to 15 min * |
+| 5 | A6 | Cell 7 of it (`scripts/devrun_nih.py`), **then restore the two tracked files that it overwrites:** `git checkout -- reports/figures/devrun_nih_overlay.png reports/tables/devrun_nih_counts.json` | 5 to 10 min * |
+| 6 | A7 | Cell 8 of it: C07. The run record now shows a clean commit | 5 to 10 min * |
+| 7 | A8 | The three encoder files (346 MB), with their SHA-256 | 1 to 3 min |
+| 8 | A9 | Pack images, C01, C05, C07 and encoder into `t2b2_prepared.tar`, about 1.2 GB | 1 to 2 min |
+| 9 | B1 | Notebook B, with the output of notebook A as input, accelerator **GPU T4 x2** (one GPU is used; not the P100, which torch 2.16.0 does not support): commit, GPU, driver | 1 min |
+| 10 | B2 | Install from `uv.lock` with the extra | 3 to 10 min * |
+| 11 | B3 | One small calculation on the GPU. **If it fails: stop, and paste the output** | 1 min |
+| 12 | B4 | Unpack, and compare the SHA-256 values | 1 to 2 min |
+| 13 | B5 | Order of the tokens (R3) and the repeat check (R18) | 2 to 5 min |
+| 14 | B6 | Speed check: make 512 films, then measure | 4 to 10 min |
+| 15 | B7 | NIH run, delete one shard, make it again | up to 20 min at the limit of 1.39 films per second |
+| 16 | B8 | Small run with cut films, and the figure | 2 to 5 min |
+| 17 | B9 | Pack the results with a SHA-256 for each file, and print the size of the zip | 1 min |
 
 **How the files get into the GPU session:** notebook A is run with "Save Version", "Save & Run All". Its files then stay as the output of that version. In notebook B: "Add Input", tab "Notebook Output", notebook A.
 The names of the buttons and the folder below `/kaggle/input` are NOT VERIFIED, so cell B4 searches for the file. Both notebooks are private and hold open data only.
@@ -269,15 +276,17 @@ uv sync --frozen --python 3.12 --extra dev --extra encoder
 
 | Risk | What happens then |
 |---|---|
-| The real model does not run on Kaggle's GPU. **Early check by KVS, 2026-12-29** (on `main`, real model, invented pictures) | **Result: open, KVS pastes it.** It does not replace R3, R18 or R19. If it fails, Unit 1 goes on, and I give KVS options |
-| Kaggle's NVIDIA driver is too old for torch 2.16.0, which needs 580 or newer (NOT VERIFIED) | The first cell prints driver and GPU and stops. No silent run on the CPU. KVS decides |
-| A calculation of the model has no deterministic version on the GPU | The error is reported (R18). KVS and Saad decide |
-| The script is slower than 1.39 films per second | The real run waits. The printed shares show which side is too slow |
+| Kaggle's NVIDIA driver is too old for torch 2.16.0 | **Passed in the early check on 2026-12-29:** Tesla T4, driver 580.178.04, torch 2.16.0+cu132. Kaggle can change its machines, so cells B1 to B3 stay: they print driver and GPU, and stop. No silent run on the CPU |
+| A calculation of the model has no deterministic version on the GPU | **Passed on 2026-12-29:** deterministic mode on, no error; one batch twice gave 0 different values, and two processes the same fingerprint. If it happens later, the error is reported (R18), and KVS and Saad decide |
+| The script is slower than 1.39 films per second | Still open: the early check measured only the model (6.1 films per second). The real run waits. The printed shares show which side is too slow |
 | The lock file changes between the trial and step 3 | I compare both. If an existing version would change, I stop |
 | Another task updates `uv.lock` before G-P4 | The run at G-P4 stops with the name of the package. The environment is then built from the `uv.lock` of the commit in the run record (section 11) |
 | The college machine is set up with conda, as `docs/setup.md` says | Versions without a number, Python 3.11 and another numpy. The guide forbids it, and the script stops if a fixed version differs. Point for Saad |
 | The college machine has no internet | Wheels are brought along (section 11), NOT VERIFIED |
 | Kaggle does not hand the output of notebook A to notebook B as expected | Cells A5 to A8 also run in notebook B. That costs 20 to 40 minutes of GPU time |
+
+**The early GPU check** (KVS, 2026-12-29, `main` at ece1fd0, real model, 64 invented pictures, seed 9301) used transformers 5.27.1, backend "pil", sdpa and float32. It does not replace R3, R18 or R19, which
+run with the finished script. All its numbers are in `GUIDE_docs/audit.md`.
 
 ## 14. Points for Saad
 

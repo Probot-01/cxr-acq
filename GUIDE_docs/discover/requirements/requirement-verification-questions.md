@@ -242,6 +242,9 @@ your PC, which was busy at the time. The time that counts is measured on Kaggle 
 
 So a harmless difference of one millionth can break the second condition. How large RAD-DINO's values are is NOT VERIFIED.
 
+*Added on 2026-12-29:* KVS measured it on Kaggle with 64 invented pictures (seed 9301), not with X-rays: 0.84% of the values are 2 or more, the largest is 6.45.
+So bitwise equality stays the goal.
+
 **Options**
 
 - A. **(Recommended)** Aim for bitwise equality, with PyTorch's deterministic mode switched on. If Kaggle does not reach it, stop and show the

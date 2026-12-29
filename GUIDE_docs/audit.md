@@ -3125,3 +3125,120 @@ Then do step 1.1 and stop at STOP 1. Do not push.
 **Memory rule:** entered in both plans and in the state file. Free memory now: 0.81 GB, so no test run may start before KVS has closed programs.
 **Early GPU check:** has a row in the risk table, result open.
 **Decision:** Stage 5 approved by KVS with five additions. Commit 1 approved, for documents only and with an empty key check. No push. Next: step 1.1, then STOP 1.
+
+## Stage 6 (Code and test run, T2.B2), STOP 1, 2026-12-29T10:35:39Z
+
+**Commit 1:** a3e15f3, "docs(t2b2): requirements, plans and open points", 12 Markdown files. The key check printed nothing. Not pushed.
+**Step 1.1:** the extra `encoder = ["transformers==5.27.1", "pillow==13.0.0"]` is in `pyproject.toml`; `uv lock` added 23 packages (80 before, 103 now). None removed, no version changed, the same as the trial. Of the existing entries only our own package `cxr` changed (the new extra); twelve other changed lines only have two platform entries in another order. `uv lock --check` passes. Dry run of the installation: 22 new packages, and `cxr` registered again. Both files are changed, not committed.
+**Found:** `regex` 2026.12.31, `httpx2` and `httpcore2` 2.18.4 and `typer` 0.30.3 were uploaded to PyPI on 2026-12-28, one day before. PyPI lists no advisory for them. The calculation of the features does not use them. Older versions (2026.12.19, 2.18.1, 2.18.1, 0.29.5) can be locked without another change (tried in a temporary folder). KVS decides.
+**Not done:** nothing installed, no test run (free memory 0.68 GB, below KVS's limit of 1.5 GB), no application code.
+**Decision:** Stopped at STOP 1; awaiting KVS's installation (step 1.2).
+
+## Stage 6 (Code and test run, T2.B2), after STOP 1, 2026-12-29T12:36:34Z
+
+**user said** (received 2026-12-29T12:34:59.342Z):
+
+````text
+The early GPU check on Kaggle passed (KVS, 2026-12-29, main at ece1fd0, real model, 64 invented pictures, seed 9301):
+- Tesla T4, driver 580.178.04, 15360 MiB; 4 CPU cores, 31 GB memory
+- torch 2.16.0+cu132, CUDA 13.2, transformers 5.27.1, backend pil, sdpa, float32, deterministic mode on, no error
+- output shape (64, 1370, 768)
+- same batch twice: 0 different values. Two separate processes: the same fingerprint 7771348dd56eeb94
+- share of values from 2 upwards: 0.0084, largest 6.45
+- model only: 6.2 and 6.1 films per second; peak GPU memory 3.78 GB
+
+Encoder files, downloaded at revision 110cbc18d5133582e320b43d53bf5c44e410c936:
+- config.json, 879 bytes, SHA-256 89daf9751d9576d586dedf9543c1083211611fa3a36908db7a799b3ce7c68ede
+- preprocessor_config.json, 756 bytes, SHA-256 c537fc995c30e2353f07253899618d60e9eae3d5f82473778602c007c6523b56
+- model.safetensors, 346345912 bytes, SHA-256 dbfb9f54459c38773505de64a6ab7807bdcb392610fe1e697166342e43fb91ae
+
+Please:
+1. Use these three SHA-256 values in the real and the NIH config. Revision and hashes are no longer NOT VERIFIED.
+2. Update the risk table: driver and deterministic mode passed on this date. Keep the check in cells B1 to B3, because Kaggle can
+   change its machines. The separate GPU check before notebook A is no longer needed: start with notebook A.
+3. Record for Q6: values of 2 and more do occur, so bitwise equality stays the goal. Measured on invented pictures, not on X-rays.
+4. Record for R19: the model alone needs about 11 hours for 240,000 films on a T4. This is not the speed of the whole script.
+5. This check does not replace R3, R18 or R19. They still run with the finished script.
+6. Seed 9301 is used.
+
+If commit 1 is already made, put these changes into commit 2. Go on from where you are. The stops stay as agreed.
+````
+
+Outside the pasted text, KVS wrote that the free memory is "more than 1.5".
+
+**Step 1.2, checked by the agent:** KVS installed the extra with the lock file as it was, so the four one-day-old packages stay. `Compare-Object` on KVS's two lists: 22 new packages, 0 gone or changed. transformers 5.27.1, pillow 13.0.0, torch 2.16.0, numpy 2.5.5.
+**Done:** The six points are in the documents: hashes and revision in the execution plan, section 7 (the configs are made in step 2.9); risk table; notebook A comes first, cells B1 to B3 stay; Q6 and R18; R19; seed 9301. These changes go into commit 2.
+
+## Stage 6 (Code and test run, T2.B2), waiting for memory, 2026-12-29T12:42:41Z
+
+**Done:** The test files of Unit 1 are written before the code: `tests/synthetic_features.py`, `tests/unit/test_features.py`, `tests/unit/test_encoder.py`, with 47 tests (46 planned; `test_loading_deterministic_mode` is added for R18). ruff: "All checks passed!". None of them has been run. `src/cxr/shared/features.py` does not exist yet.
+**Memory:** eleven readings between 1.04 and 1.38 GB, below KVS's limit of 1.5 GB, so no test run was started.
+**Decision:** Stopped; awaiting KVS, who closes programs.
+
+## Stage 6 (Code and test run, T2.B2), still waiting for memory, 2026-12-29T13:01:51Z
+
+**user said:** three memory readings, 1.51, 1.52 and 1.52, and: "continue and tell me when I can use chrome again"
+
+**Done:** `src/cxr/shared/features.py` is written, after its tests. No test has been run. **Difference from the plan:** the plan says that the tests are seen to fail before the code is written. That run was not possible, so only the missing module was shown ("No module named 'cxr.shared.features'"). The failing run will be made in a copy without the file.
+**Memory:** before the first test run 1.02 GB, later 0.8 to 1.06 GB, measured in two ways. Brave and Chrome still had 12 processes each.
+**Decision:** Stopped; awaiting KVS, who closes programs or changes the limit.
+
+## Stage 6 (Code and test run, T2.B2), STOP 2, 2026-12-29T13:47:03Z
+
+**user said:** Brave and Chrome ended with `Stop-Process`; output "still running: 0" and "1.85".
+
+**Done:** Unit 1: `src/cxr/shared/features.py`, `tests/synthetic_features.py`, `tests/unit/test_features.py`, `tests/unit/test_encoder.py`. The free memory was checked before each run (1.77 to 2.12 GB).
+**First failing run,** in a copy without `features.py`: "ImportError: cannot import name 'features' from 'cxr.shared'", "2 errors in 0.92s". It came after the code was written, as noted in the entry before.
+**Last runs:** `test_features.py` in two parts: "16 passed, 79 deselected in 19.94s" and "79 passed, 16 deselected in 39.73s"; `test_encoder.py` with `FEATURE_REQUIRE_PROCESSOR=1`: "32 passed in 32.59s"; without transformers: "3 passed, 29 skipped, 14 warnings in 5.69s". Existing tests: `test_zones.py` "4 passed in 0.40s", `test_make_zones.py` "71 passed in 7.13s", `test_temporal_probe.py` "8 passed in 9.10s". ruff: "All checks passed!". The whole suite was not run on this PC.
+**Seeds:** 6251 to 6256, 6261, 6263, and the new 6271 to 6274, now fixed in the tests.
+**R8, largest error over five seeds** (limits 0.01, 6 and 3, unchanged): 0.0001; 3.84; 0.61 grey levels. Shifted masks: at least 15.4 off (limit 10).
+**Planted errors 1 to 20:** all found by the named test. Error 1 first failed through a crash in the planted version; planted again without the crash, it fails with "assert 8 == 16". Error 9 shows as "a zone without any weight has no feature".
+**One worker:** 474 MB at its highest, 0.35 s per film of 3000 x 2500 (seed 6263, real processor).
+**Added:** tests `test_loading_deterministic_mode` (R18) and `test_invented_squares_are_written_down_correctly`; function `to_pixels`. 48 tests in Unit 1.
+**Decision:** Stopped at STOP 2; awaiting KVS's approval of Unit 1 and of commit 2.
+
+## Stage 6 (Code and test run, T2.B2), Unit 1 approved with one fix, 2026-12-29T14:17:28Z
+
+**user said** (received 2026-12-29T14:15:59.561Z):
+
+````text
+Unit 1 is approved with one fix. Do the fix first, then make commit 2 with the files and the message you named. Do not push.
+
+Fix in src/cxr/shared/features.py, fix_calculation(): PyTorch 2.16.0 allows TF32 for convolutions by default
+(torch.backends.cudnn.allow_tf32 is True, and it stays True after fix_calculation). The patch embedding of RAD-DINO is a
+convolution. On GPUs from the RTX 30 series on, it would not run in full float32. The T4 has no TF32, so Kaggle cannot show this.
+- Set torch.backends.cudnn.allow_tf32 and torch.backends.cuda.matmul.allow_tf32 to False.
+- Put both into the returned settings, so that they are in the header and in the fixed fields.
+- First extend test_loading_deterministic_mode, starting with both set to True, and show that it fails. Then change the code.
+  Restore both settings after the test.
+- Add one planted error: TF32 for convolutions is left on.
+- Run tests/unit/test_encoder.py, tests/unit/test_features.py and ruff again, and quote the output.
+- Add this to R3 or R18 in the requirements, and to section 3 (fixed fields: deterministic settings).
+
+For Unit 2:
+1. load_processor alone does not notice a changed preprocessor_config.json if our settings are still the same (I tried it with
+   one extra key). load_encoder does notice. So the script checks all three files with check_files before any worker
+   starts. Add a test and a planted error for this order.
+2. In Unit 1 the failing test run was made after the code. In Unit 2, show the failing run of each step before you write its
+   code, as in rule 9. Record the Unit 1 deviation in GUIDE_docs/audit.md.
+3. Seeds 7411, 7412, 88031 and 70551 are used.
+
+After commit 2, show the commit and the list of files, and ask me to close programs. Start Unit 2 only after I answer.
+````
+
+**Checked:** on KVS's PC (torch 2.16.0+cpu), `torch.backends.cudnn.allow_tf32` is True before and after `fix_calculation()`, and `torch.backends.cuda.matmul.allow_tf32` is False. KVS's point is right.
+**Done without a test run:** `test_loading_deterministic_mode` is extended. Entered in the documents: TF32 in R18 and in the fixed fields, planted errors 53 (TF32) and 54 (order of the file check), the new test `test_refusals_changed_processor_file_before_a_worker_starts` for step 2.5, the failing run of each step in Unit 2, and the seeds 7411, 7412, 88031 and 70551.
+**Unit 1, difference from rule 9:** `features.py` was written after its tests, but before they were seen to fail. The failing run was made afterwards, in a copy without the file. In Unit 2 the failing run of each step comes before its code.
+**Not done yet:** the change of `fix_calculation()`, because KVS wants to see the test fail first, and the free memory was between 0.83 and 0.9 GB (limit 1.5 GB).
+**Decision:** Unit 1 approved with this fix; commit 2 approved for after the fix, no push. Stopped; awaiting KVS, who closes programs.
+
+## Stage 6 (Code and test run, T2.B2), fix of Unit 1 and commit 2, 2026-12-29T14:24:29Z
+
+**user said:** "still running: 0", "1.52", "continue"
+
+**Failing run, before the change:** `test_loading_deterministic_mode`: "AssertionError: assert True is False" for `torch.backends.cudnn.allow_tf32`; "1 failed, 31 deselected in 4.97s".
+**Change:** `fix_calculation()` in `src/cxr/shared/features.py` sets `torch.backends.cudnn.allow_tf32` and `torch.backends.cuda.matmul.allow_tf32` to False and returns both settings.
+**After the change:** `tests/unit/test_encoder.py` with `FEATURE_REQUIRE_PROCESSOR=1`: "32 passed in 49.40s"; `tests/unit/test_features.py` in two parts: "79 passed, 16 deselected in 31.84s" and "16 passed, 79 deselected in 15.56s"; ruff: "All checks passed!".
+**Planted error 53** (TF32 for convolutions left on): found, "assert True is False". A first line "NOT FOUND" was not a result: the test had not run, because the memory was too low, and my script did not notice it. The script is corrected.
+**Memory:** each run started with at least 1.5 GB free. Several starts were refused between 1.31 and 1.50 GB.
+**Decision:** Commit 2 as approved by KVS, no push. Stopped; Unit 2 starts only after KVS's answer.

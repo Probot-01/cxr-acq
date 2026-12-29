@@ -1,11 +1,11 @@
 # GUIDE State
 
 - **Active Task:** T2.B2 — RAD-DINO zone features (S3, contract C08), owner KVS
-- **Current stage:** Stage 6 — Code and test run, Unit 1 (2026-12-29): starts with step 1.1, the extra in `pyproject.toml` and `uv.lock`
+- **Current stage:** Stage 6 — Code and test run, Unit 1 finished (2026-12-29): steps 1.1 and 1.2 done (the extra is installed on KVS's PC; `pyproject.toml` and `uv.lock` go into commit 2). Unit 1 is approved by KVS with one fix (2026-12-29): TF32 off in `fix_calculation()`. The fix is made and tested. Unit 2 has not started: it waits for KVS's answer
 - **Stages completed:** Stage 1 — Start (approved by KVS, 2026-12-29); Stage 2a — Questions (answered by KVS, 2026-12-29: A to Q1 to Q6, with conditions); Stage 2b — Requirements (R1 to R21 approved by KVS with six changes, 2026-12-29); Stage 4 — Execution plan (approved by KVS with P1 to P4 and seven points, 2026-12-29); Stage 5 — Code generation plan (approved by KVS with five additions, 2026-12-29)
-- **Next:** STOP 1 after step 1.1: KVS installs the extra (step 1.2) and pastes the comparison of the versions. Then Unit 1 up to STOP 2, then Unit 2 up to STOP 3. KVS's early GPU check on Kaggle: the result goes into the risk table of the execution plan. Stage 3, user stories, is skipped on KVS's instruction
+- **Next:** KVS closes programs and allows Unit 2 to start, then Unit 2 up to STOP 3. KVS's early GPU check on Kaggle passed (2026-12-29); the results are in the risk table of the execution plan and in `audit.md`. Stage 3, user stories, is skipped on KVS's instruction
 - **Carry to Finish:** the entry for the encoder in `docs/datasets.md`; add to `KNOWN_ISSUES.md` the 16-bit limit of `_grey` (without changing `_grey`) and the users that do not filter on `quality_ok`; the drafts D-T2B2-1 to D-T2B2-5 and the points for Saad (`requirements.md`, sections 7 and 8); the entry about MIMIC images in the pretraining stays open in `KNOWN_ISSUES.md`, and its draft note `docs/t2b2_note_pretraining.md` is not sent now
-- **Branch:** `t2-b2-features`, from `main` at ece1fd0 (checked with git, 2026-12-29). Commit 1 (documents only) is approved by KVS. Nothing is pushed
+- **Branch:** `t2-b2-features`, from `main` at ece1fd0 (checked with git, 2026-12-29). Commit 1 (documents only) is a3e15f3, commit 2 is Unit 1 (both 2026-12-29). Nothing is pushed
 - **Developer:** KVS
 - **Upstream sync (checked with git and GitHub, 2026-12-29):** pull request 7 (T2.B1) is merged; local `main` and `origin/main` are both ece1fd0. The tests on GitHub passed there: "1937 passed in 476.43s"
 - **Limits:** no licensed data and no approved machine. The code is built on invented data; KVS runs the open NIH part on a Kaggle GPU. The real MIMIC run comes later on the college machine, and T2.B2 is not complete before it
