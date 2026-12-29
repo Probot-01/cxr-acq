@@ -1,0 +1,63 @@
+# T2.B2 zone features: SYNTHETIC run (invented films, a stand-in for the encoder). ASCII only.
+# Inputs and run:  python -m tests.synthetic_features data/interim/t2b2_synthetic --run
+run_type: synthetic                                    # refuses every output path under data/processed/
+seed: 0
+paper: shared
+experiment: T2.B2-synthetic
+id_prefix: "syn:"
+images: data/interim/t2b2_synthetic/images.parquet     # C01
+split: data/interim/t2b2_synthetic/split.parquet       # C05
+zones: data/interim/t2b2_synthetic/zones.parquet       # C07
+images_root: data/interim/t2b2_synthetic/xrays         # image file = this + column path of C01
+include_test: false                                    # true only after G-P4; also needs the test lock
+encoder:
+  id: stand-in of tests/synthetic_features.py          # no weights; the mean grey value of each patch
+  revision: "0000000000000000000000000000000000000000"
+  folder: data/interim/t2b2_synthetic/encoder
+  sha256:                                              # three small invented files
+    config.json: 77d72d9ac83a3862c2ccf82805531feef95b2c6a6872947c446fc9f35c80d9c9
+    preprocessor_config.json: cf6c49aae29e6544c22fe4dde63cc0bff15e421265c1156760875e4a3625177f
+    model.safetensors: 6a018c5327ff525c6a5e5887fc8ef4aa7d5fcf8e4fa550cbecf16e73d57e7365
+  processor:                                           # as published for microsoft/rad-dino
+    do_convert_rgb: true
+    do_resize: true
+    size: {shortest_edge: 518}                         # pixels
+    resample: 3                                        # bicubic
+    do_center_crop: true
+    crop_size: {height: 518, width: 518}
+    do_rescale: true
+    rescale_factor: 0.00392156862745098                # 1 / 255
+    do_normalize: true
+    image_mean: [0.5307, 0.5307, 0.5307]
+    image_std: [0.2583, 0.2583, 0.2583]
+  backend: pil
+  input_size: 518                                      # pixels
+  patch_size: 14                                       # pixels
+  dim: 768                                             # values per token; a zone feature has twice as many
+  attention: sdpa
+  dtype: float32
+  device: cpu
+  batch_size: 4
+index: data/interim/t2b2_synthetic/features/features_index.parquet     # C08
+shard_dir: data/interim/t2b2_synthetic/features/shards                 # .npy shards, notes and header.json
+side: data/interim/t2b2_synthetic/features/zone_visibility.parquet     # visible share and reason of every zone
+runs_dir: data/interim/t2b2_synthetic/runs
+shard_size: 20                                         # films
+workers: 2                                             # processes that read images; not a fixed field
+batches_waiting: 2                                     # finished batches in memory, beside the one in the model
+max_image_problems: 0.50                               # stop above this share; high, because problems are planted
+visible_levels: [0.1, 0.25, 0.5, 0.75, 1.0]            # zones below each share are counted by name
+repeat_max_difference: 0.001                           # only reported by t2b2_checks.py repeat (card T2.B2: 1e-3)
+speed:                                                 # only for t2b2_checks.py speed
+  films: 12                                            # all different
+  shape: [300, 250]                                    # rows, columns: small, so the files are too
+  file_mb: [1.25, 1.7]                                 # planned mean size of a file, from main3.pdf TO VALIDATE
+  target_films: 240000                                 # frontal films of MIMIC, rounded up
+  limit_hours: 48                                      # main3.pdf, T0.B2
+cut:                                                   # small run with films of another shape: t2b2_checks.py cut
+  films: 4                                             # half of them tall, half wide
+  shape: [3056, 2544]                                  # long and short side of a MIMIC film; only the ratio counts
+  folder: data/interim/t2b2_synthetic/cut              # its own inputs and its own C08
+figure:                                                # what the encoder sees: t2b2_checks.py figure
+  films: 4                                             # from each of the two runs
+  path: data/interim/t2b2_synthetic/weights.png

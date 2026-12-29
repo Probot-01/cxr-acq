@@ -1,0 +1,58 @@
+# T2.B2 zone features: REAL run (approved machine only). ASCII only: load_config uses the system encoding.
+# After this run, everything under "encoder" and shard_size stay as they are until the test films are added (G-P4).
+run_type: real                                         # needs a clean git commit; refuses invented ids
+seed: 0
+paper: shared
+experiment: T2.B2
+id_prefix: "mimic:"
+images: data/processed/manifest/images.parquet         # C01, from T1.A1
+split: data/processed/split/split.parquet              # C05, from T1.A2
+zones: data/processed/zones/zones.parquet              # C07, from T2.B1
+images_root: data/raw/mimic-cxr-jpg                    # image file = this + column path of C01 NOT VERIFIED
+include_test: false                                    # true only after G-P4, with a new C07; also needs the test lock
+encoder:                                               # the same part in features.yaml and nih_features.yaml
+  id: microsoft/rad-dino                               # licence MIT
+  revision: 110cbc18d5133582e320b43d53bf5c44e410c936   # full commit hash on Hugging Face
+  folder: data/raw/encoders/rad-dino                   # python scripts/t2b2_checks.py fetch
+  sha256:                                              # measured by KVS on Kaggle on 2026-12-29
+    config.json: 89daf9751d9576d586dedf9543c1083211611fa3a36908db7a799b3ce7c68ede
+    preprocessor_config.json: c537fc995c30e2353f07253899618d60e9eae3d5f82473778602c007c6523b56
+    model.safetensors: dbfb9f54459c38773505de64a6ab7807bdcb392610fe1e697166342e43fb91ae
+  processor:                                           # as in its preprocessor_config.json; compared before the run
+    do_convert_rgb: true
+    do_resize: true
+    size: {shortest_edge: 518}                         # pixels
+    resample: 3                                        # bicubic
+    do_center_crop: true
+    crop_size: {height: 518, width: 518}
+    do_rescale: true
+    rescale_factor: 0.00392156862745098                # 1 / 255
+    do_normalize: true
+    image_mean: [0.5307, 0.5307, 0.5307]
+    image_std: [0.2583, 0.2583, 0.2583]
+  backend: pil                                         # not torchvision, whose resizing gives slightly other pixels
+  input_size: 518                                      # pixels
+  patch_size: 14                                       # pixels
+  dim: 768                                             # values per token; a zone feature has twice as many
+  attention: sdpa
+  dtype: float32
+  device: cuda                                         # one GPU; there is no fallback to the CPU
+  batch_size: 64                                       # main2.pdf, "at batch 64"
+index: data/processed/features/features_index.parquet  # C08; this and shard_dir as in configs/paper2/t4a3_b24.yaml
+shard_dir: data/processed/features/shards              # .npy shards, notes and header.json
+side: data/processed/features/zone_visibility.parquet  # visible share and reason of every zone; holds image ids
+runs_dir: data/interim/t2b2/runs                       # not runs/: git tracks runs/registry.csv
+shard_size: 10000                                      # films
+workers: 4                                             # processes that read images; not a fixed field
+batches_waiting: 2                                     # finished batches in memory, beside the one in the model
+max_image_problems: 0.05                               # stop above this share of images that cannot be used TO VALIDATE
+visible_levels: [0.1, 0.25, 0.5, 0.75, 1.0]            # zones below each share are counted by name
+repeat_max_difference: 0.001                           # only reported by t2b2_checks.py repeat (card T2.B2: 1e-3)
+speed:                                                 # only for t2b2_checks.py speed
+  films: 512                                           # all different
+  shape: [3000, 2500]                                  # rows, columns: a large MIMIC film
+  file_mb: [1.25, 1.7]                                 # planned mean size of a file, from main3.pdf TO VALIDATE
+  target_films: 240000                                 # frontal films of MIMIC, rounded up
+  limit_hours: 48                                      # main3.pdf, T0.B2
+cut: null                                              # only for open films
+figure: null                                           # only for open films

@@ -44,19 +44,22 @@ fixes I stop and look for the cause again. If a decision is missing, I stop and 
 
 | Name | Inputs | Output |
 |---|---|---|
-| `write_json(path, data)`, `file_sha(path)` | - | complete file only; SHA-256 |
+| `write_json(path, data)`, `file_sha(path)`, `read_note(path)` | - | complete file only; SHA-256; a note or None |
 | `code_version()` | - | SHA-256 of `features.py` and of the text of `decode_rle`, without line endings |
 | `check_zone_table(path, split, films, test)` | C07, split hash, C01 films, test patients | ids in order with their row groups; counts. Stops as in R10 |
-| `film_zones(path, split, wanted)` | ids of one shard | one film after the other with its zone rows; one row group in memory; every part validated |
-| `input_hash(films)` | ids, sizes, zone names, areas, masks | SHA-256 of the inputs of a shard |
+| `film_zones(table, ids)` | checked C07 file; ids of one shard | one film after the other with its zone rows; one row group in memory; every part validated |
+| `InputHash`, `input_hash(films)` | ids, sizes, zone names, areas, boxes, masks | SHA-256 of the inputs of a shard |
 | `worker_pool(workers)` | number of worker processes | pool of new processes ("spawn"), each with one calculation thread for numpy and torch |
 | `in_order(tasks, submit, ahead)` | tasks; at most `ahead` open ones | results in the order of the tasks |
+| `fixed_fields(spec, deterministic, split, shard_size)`, `package_version(name)` | settings | the fixed fields of section 3 of the requirements |
 | `check_fixed(folder, fixed)` | fixed fields of section 3 | writes `fixed.json`, or compares and stops with the names of the fields |
 | `ShardNote` | - | name, group, films, rows, SHA-256, input hash, SHA-256 of C07, GPU, CPU, reasons, seconds |
-| `late_images(rows, films, read)` | films with one of the four image reasons | numbers of the shards to make again |
-| `feature_hash(fixed, notes)` | - | the feature-cache hash; the same function for the non-test shards |
+| `late_images(note, rows, films, read)` | a finished shard | how many images that could not be used can be used now |
+| `index_hash(rows)`, `feature_hash(fixed, notes)` | - | SHA-256 of the index rows of a shard; the feature-cache hash, with the same function for the non-test shards |
+| `check_non_test(folder, fixed, notes)` | the shards without test films | stops if they are not those of the last complete run without test films (`non_test.json`) |
 | `visible_counts(side, levels)` | side table; shares from the config | number of zones below each share, by zone name |
-| `finish(folder, notes, fixed, split)` | all notes | index through `write_table`, side table, `header.json` |
+| `join_tables(folder, notes)` | all notes | the tables beside the shards, one after the other |
+| `finish(folder, index, side, rows, notes, fixed, recorded)` | all notes and rows | index through `write_table`, side table, `header.json` |
 
 Beside each `shard_00000.npy` lie `shard_00000.json` (the note) and `shard_00000.parquet` (its index rows, visible shares and reasons). Both are ignored by git, and `FeatureStore` does not read them.
 
@@ -64,7 +67,7 @@ Beside each `shard_00000.npy` lie `shard_00000.json` (the note) and `shard_00000
 
 | Name | What it does |
 |---|---|
-| `scripts/t2b2_features.py`: `FeatureConfig`, `check_paths(cfg)`, `check_images(films, limit)`, `make_shard(...)`, `report(m)`, `main(config, load=load_encoder, processor=load_processor)` | One run from start to end. The command line never sets `load` or `processor` |
+| `scripts/t2b2_features.py`: `FeatureConfig`, `check_paths(cfg)`, `check_start(...)`, `check_packages(cfg)` (a real or open run without the extra stops before a worker starts or `fixed.json` is written), `select_films(...)`, `check_images(films, limit)`, `shard_values(...)`, `make_shard(...)`, `check_known_shards(...)`, `make_all(...)`, `count_zones(...)`, `report(m)`, `main(config, load=load_encoder, processor=load_processor)` | One run from start to end. The command line never sets `load` or `processor` |
 | `scripts/t2b2_checks.py`: `fetch`, `tokens`, `repeat`, `speed`, `cut`, `figure` | Encoder files; order of the tokens (R3); one shard twice, or against the stored one; speed; small NIH run; figure |
 
 **Values from the config, not in the code:** 518, 14, 768, batch size, shard size, limit for image problems, levels of the visible share, speed limits.
@@ -164,77 +167,84 @@ Beside each `shard_00000.npy` lie `shard_00000.json` (the note) and `shard_00000
 Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/shared/feature_files.py`. For steps 2.5 to 2.9: `tests/integration/test_t2b2_features.py`, then `scripts/t2b2_features.py`. For steps
 2.10 to 2.13: `tests/integration/test_t2b2_checks.py`, then the file named there.
 
-- [ ] **2.1 AGENT: invented C01, C05, C07 and image files** (R10 to R20; seed 6257)
+- [x] **2.1 AGENT: invented C01, C05, C07 and image files** (R10 to R20; seed 6257)
   - Files: `tests/unit/test_feature_files.py`, then `tests/synthetic_features.py`, `configs/shared/features_synthetic.yaml`
   - Tests: `test_world_tables_pass_their_contracts`, `test_world_every_reason_is_planted`, `test_world_config_loads`
   - Command: `PYTEST tests/unit/test_feature_files.py -k world`. About 20 s, 400 MB.
-- [ ] **2.2 AGENT: C07 in parts** (R10; seed 6257)
+- [x] **2.2 AGENT: C07 in parts** (R10; seed 6257)
   - Tests: `test_c07_same_rows_as_read_zones`, `test_c07_test_film_stops`, `test_c07_film_in_two_parts`, `test_c07_every_part_is_read`, `test_c07_ids_out_of_order`, `test_c07_eight_zones`, `test_c07_film_not_in_c01`,
-    `test_c07_other_split`, `test_c07_bad_part_is_validated`
+    `test_c07_other_split`, `test_c07_bad_part_is_validated`; added: `test_c07_zones_come_in_their_fixed_order`
   - Command: `PYTEST tests/unit/test_feature_files.py -k c07`. About 30 s, 300 MB.
-- [ ] **2.3 AGENT: order and waiting batches** (R14; seed 6263)
+- [x] **2.3 AGENT: order and waiting batches** (R14; seed 6263)
   - Tests: `test_order_slow_first_film` (1, 2 and 3 workers, the first films take longest), `test_order_never_more_than_three_batches`, `test_order_error_in_a_worker_stops_the_run`,
-    `test_order_one_thread_per_worker` (a worker reports the threads of numpy and torch)
+    `test_order_one_thread_per_worker` (a worker reports the threads of numpy and torch); added: `test_order_later_films_are_done_already`
   - Command: `PYTEST tests/unit/test_feature_files.py -k order`. About 40 s, 500 MB. The case with 3 workers uses threads, so that no more than 2 processes run on the PC.
-- [ ] **2.4 AGENT: fixed fields, hashes, side table** (R12, R16, section 3; seed 6258)
+- [x] **2.4 AGENT: fixed fields, hashes, side table** (R12, R16, section 3; seed 6258)
   - Tests: `test_fixed_each_field_stops`, `test_fixed_recorded_fields_may_change`, `test_code_version_line_endings`, `test_code_version_other_functions_of_zones`, `test_hash_changes`, `test_hash_stays`,
-    `test_side_counts_by_zone_name`, `test_boundary_src_imports_no_scripts_or_tests`
+    `test_side_counts_by_zone_name`, `test_boundary_src_imports_no_scripts_or_tests`; added: `test_hash_of_the_inputs_of_a_shard`
   - Command: `PYTEST tests/unit/test_feature_files.py -k "fixed or code or hash or side or boundary"`. About 30 s, 300 MB.
-- [ ] **2.5 AGENT: the script, refusals, limit, run record** (R10, R11, R20, guardrails; seeds 6265, 6266)
+- [x] **2.5 AGENT: the script, refusals, limit, run record** (R10, R11, R20, guardrails; seeds 6265, 6266)
   - Tests: `test_refusals_open_prefix`, `test_refusals_synthetic_into_processed`, `test_refusals_stand_in_in_an_open_run`, `test_refusals_real_run_from_a_changed_commit`, `test_refusals_real_run_without_a_commit`,
     `test_refusals_output_is_an_input`, `test_refusals_changed_processor_file_before_a_worker_starts` (one extra entry in `preprocessor_config.json`),
     `test_limit_just_below_and_above`, `test_limit_during_the_run`, `test_limit_wrong_folder_before_the_model`, `test_record_registry_unchanged`, `test_record_has_the_hash`, `test_record_of_a_failed_run`,
-    `test_no_id_in_output_log_or_record`
+    `test_no_id_in_output_log_or_record`; added: `test_refusals_real_and_open_runs_write_to_ignored_folders_only`,
+    `test_refusals_open_and_real_run_without_transformers` (after STOP 3, seed 6297)
   - Command: `PYTEST tests/integration/test_t2b2_features.py -k "refusals or limit or record or no_id"`. About 90 s, 900 MB.
-- [ ] **2.6 AGENT: C08 from start to end** (R11 to R14; seeds 6258, 6262)
+- [x] **2.6 AGENT: C08 from start to end** (R11 to R14; seeds 6258, 6262)
   - Tests: `test_c08_feature_store_returns_every_row`, `test_c08_no_row_without_a_feature`, `test_c08_low_quality_zones_have_features`, `test_c08_planted_counts`, `test_c08_header_fields`,
     `test_c08_shard_alone_has_the_same_bytes`, `test_c08_side_table_is_complete_and_ignored`
   - Command: `PYTEST tests/integration/test_t2b2_features.py -k c08`. About 60 s, 900 MB.
-- [ ] **2.7 AGENT: resume and late images** (R15, P2, P3; seeds 6259, 6267)
+- [x] **2.7 AGENT: resume and late images** (R15, P2, P3; seeds 6259, 6267)
   - Tests: `test_resume_after_one_shard`, `test_resume_stop_between_shard_and_note`, `test_resume_deleted_shard`, `test_resume_cut_off_shard`, `test_resume_other_bytes_stop`, `test_resume_one_and_two_workers`, `test_resume_no_header_before_the_end`,
-    `test_late_image_before_the_end`, `test_late_image_after_the_end`, `test_late_image_right_size`, `test_late_image_counts_changed_rows`
+    `test_late_image_before_the_end`, `test_late_image_after_the_end`, `test_late_image_right_size`, `test_late_image_counts_changed_rows`; added: `test_resume_stops_at_the_limit_again`,
+    `test_resume_changed_inputs_stop`, `test_late_image_in_a_damaged_shard`, `test_late_image_stop_in_between`
   - Command: `PYTEST tests/integration/test_t2b2_features.py -k "resume or late"`. About 100 s, 900 MB.
-- [ ] **2.8 AGENT: test films at G-P4** (R17, P4; seeds 6260, 6266)
+- [x] **2.8 AGENT: test films at G-P4** (R17, P4; seeds 6260, 6266)
   - Tests: `test_gp4_other_shards_keep_their_bytes`, `test_gp4_changed_zone_stops`, `test_gp4_new_rca_limit_passes`, `test_gp4_without_the_lock_stops`, `test_gp4_limit_counts_test_films_only`,
-    `test_gp4_other_images_may_be_gone`, `test_gp4_late_image_only_in_test_shards`, `test_gp4_hash_of_the_other_shards_stays`
+    `test_gp4_other_images_may_be_gone`, `test_gp4_late_image_only_in_test_shards`, `test_gp4_hash_of_the_other_shards_stays`; added: `test_gp4_missing_shard_stops`,
+    `test_gp4_needs_a_finished_run_without_test_films`, `test_gp4_shards_need_the_flag_later_too`
   - Command: `PYTEST tests/integration/test_t2b2_features.py -k gp4`. About 90 s, 900 MB.
-- [ ] **2.9 AGENT: real and NIH config** (all; nothing random)
+- [x] **2.9 AGENT: real and NIH config** (all; nothing random)
   - Files: also `configs/shared/features.yaml`, `configs/devrun/nih_features.yaml`
   - Revision and SHA-256 of the three encoder files: execution plan, section 7.
   - Tests: `test_configs_load`, `test_configs_outputs_are_ignored_by_git`, `test_configs_fit_t4a3`, `test_configs_same_encoder_and_settings`
   - Command: `PYTEST tests/integration/test_t2b2_features.py -k configs`. About 15 s, 300 MB.
-- [ ] **2.10 AGENT: encoder files, tokens, repeat** (R1, R3, R18; seed 6264)
+- [x] **2.10 AGENT: encoder files, tokens, repeat** (R1, R3, R18; seed 6264)
   - File: `scripts/t2b2_checks.py` (also in the next two steps)
   - Tests: `test_fetch_asks_for_three_names`, `test_fetch_wrong_sha_leaves_no_file`, `test_tokens_finds_an_exchange`, `test_repeat_equal`, `test_repeat_finds_one_step`, `test_repeat_against_the_stored_shard`,
     `test_repeat_prints_the_machine`
   - Command: `PYTEST tests/integration/test_t2b2_checks.py -k "fetch or tokens or repeat"`. About 60 s, 900 MB.
-- [ ] **2.11 AGENT: speed check** (R19; nothing random in the projection, films with seed 6264)
+- [x] **2.11 AGENT: speed check** (R19; nothing random in the projection, films with seed 6264)
   - Tests: `test_speed_just_below_and_above_the_limit`, `test_speed_counts_from_start_to_end`, `test_speed_making_films_is_not_counted`, `test_speed_uses_the_real_settings`, `test_speed_films_are_different`,
     `test_speed_prints_the_mean_file_size`. The tests use 6 films; 512 are made only on Kaggle
   - Command: `PYTEST tests/integration/test_t2b2_checks.py -k speed`. About 60 s, 900 MB.
-- [ ] **2.12 AGENT: small NIH run and figure** (R21; seed 6264)
-  - Tests: `test_cut_films_and_masks_alike`, `test_cut_uses_its_own_folder`, `test_figure_has_no_id`, `test_figure_stays_in_interim`
+- [x] **2.12 AGENT: small NIH run and figure** (R21; seed 6264)
+  - Tests: `test_cut_films_and_masks_alike`, `test_cut_uses_its_own_folder`, `test_figure_has_no_id`, `test_figure_stays_in_interim`; added after STOP 3:
+    `test_figure_says_how_many_zones_are_not_shown`
   - Command: `PYTEST tests/integration/test_t2b2_checks.py -k "cut or figure"`. About 45 s, 800 MB.
-- [ ] **2.13 AGENT: guide** (R17, R21; nothing random)
+- [x] **2.13 AGENT: guide** (R17, R21; nothing random)
   - File: `docs/t2b2_runs.md`, with the content of the execution plan, section 11
   - Tests: `test_guide_files_and_config_keys_exist`, `test_guide_never_installs_with_conda`, `test_guide_restores_the_two_files_before_the_zones`, `test_guide_has_no_mimic_and_no_training_list`,
-    `test_guide_last_cell_packs_everything` (the cell runs on the synthetic output), `test_guide_python_cells_have_no_syntax_error`
+    `test_guide_last_cell_packs_everything` (the cell runs on the synthetic output), `test_guide_python_cells_have_no_syntax_error`; added: `test_guide_messages_are_those_of_the_code`,
+    `test_guide_uses_the_seeds_of_the_plan`, `test_guide_opens_the_lock_only_after_the_comparison`, `test_guide_prepared_files_arrive_complete` (after STOP 3: as a tar
+    file, and unpacked in two forms), `test_guide_compares_the_shard_on_disk_after_the_run` (after STOP 3)
   - Command: `PYTEST tests/integration/test_t2b2_checks.py -k guide`. About 30 s, 400 MB.
-- [ ] **2.14 AGENT: planted errors 21 to 52 and 54** (table in section 5)
+- [x] **2.14 AGENT: planted errors 21 to 52 and 54** (table in section 5; 55 to 60 added while working, 61 to 63 after STOP 3)
   - Method and command as in 1.11. In eight parts of about 2 minutes, 900 MB each.
-- [ ] **2.15 AGENT: synthetic run** (seed of the config)
+- [x] **2.15 AGENT: synthetic run** (seed of the config)
   - Commands: `.\.venv\Scripts\python.exe -m tests.synthetic_features data/interim/t2b2_synthetic --run`. About 60 s, 900 MB.
   - Done when: the printed counts equal the planted ones.
-- [ ] **2.16 AGENT: close Unit 2** (new seeds 6275 to 6278)
+- [x] **2.16 AGENT: close Unit 2** (new seeds 6275 to 6278)
   - New variations: other shard and batch sizes, several problems in one batch, a stop at another place.
+  - Tests in `tests/integration/test_t2b2_features.py`: `test_round_4_other_sizes_and_stops`, `test_round_4_shards_without_a_feature` (no usable image in a whole shard)
   - Commands, one after the other: the five new test files; `PYTEST tests/unit/test_zones.py tests/unit/test_temporal_probe.py`; ruff. The integration tests run in the parts of steps 2.5 to 2.13. The whole suite runs on
     GitHub and on Kaggle, not on this PC.
   - The report shows the same parts as in Unit 1, and also the printed counts next to the planted ones, the header, and the figure from invented data.
 
 **STOP 3. I wait for KVS's approval of Unit 2.**
 
-- [ ] **2.17 KVS:** read the report, the figure and the guide, and approve Unit 2.
-- [ ] **2.18 AGENT: commit 3,** after the approval. No push.
+- [ ] **2.17 KVS:** read the report, the figure and the guide, review the pushed code, and approve Unit 2. On KVS's decision (2026-12-29) this comes after 2.18.
+- [x] **2.18 AGENT: commit 3,** a checkpoint, after the four points of KVS. No push.
 
 ## 5. Planted errors in Unit 2
 
@@ -265,7 +275,7 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
 | 43 | A late image counts as a failed comparison | `t2b2_features.py` | `test_late_image_before_the_end` |
 | 44 | No message that the hash changes | `t2b2_features.py` | `test_late_image_after_the_end` |
 | 45 | At G-P4 a changed non-test shard is made again | `t2b2_features.py` | `test_gp4_changed_zone_stops` |
-| 46 | At G-P4 the whole C07 file is compared, not the inputs | `feature_files.py` | `test_gp4_new_rca_limit_passes` |
+| 46 | At G-P4 the whole C07 file is compared, not the inputs | `t2b2_features.py` | `test_gp4_new_rca_limit_passes` |
 | 47 | At G-P4 the share is taken of all films | `t2b2_features.py` | `test_gp4_limit_counts_test_films_only` |
 | 48 | Repeat compares a shard with itself | `t2b2_checks.py` | `test_repeat_finds_one_step` |
 | 49 | The speed is that of the slower side, not of the whole script | `t2b2_checks.py` | `test_speed_counts_from_start_to_end` |
@@ -273,6 +283,17 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
 | 51 | The test lock is not asked for at G-P4 | `t2b2_features.py` | `test_gp4_without_the_lock_stops` |
 | 52 | A real run starts from a changed commit | `t2b2_features.py` | `test_refusals_real_run_from_a_changed_commit` |
 | 54 | The workers start before the encoder files are checked | `t2b2_features.py` | `test_refusals_changed_processor_file_before_a_worker_starts` |
+| 55 | The masks are cut one row lower than the film | `t2b2_checks.py` | `test_cut_films_and_masks_alike` |
+| 56 | A title in the figure holds an id | `t2b2_checks.py` | `test_figure_has_no_id` |
+| 57 | The old header stays while a shard changes | `t2b2_features.py` | `test_late_image_stop_in_between` |
+| 58 | The run with cut films writes into the shards of the main run | `t2b2_checks.py` | `test_cut_uses_its_own_folder` |
+| 59 | A later film is taken if it is done before the oldest one | `feature_files.py` | `test_order_later_films_are_done_already` |
+| 60 | The figure file holds an id in its metadata | `t2b2_checks.py` | `test_figure_has_no_id` |
+| 61 | The packages are checked only after the workers have started | `t2b2_features.py` | `test_refusals_open_and_real_run_without_transformers` |
+| 62 | "Empty" and "outside the crop" exchanged in the titles of the figure | `t2b2_checks.py` | `test_figure_says_how_many_zones_are_not_shown` |
+| 63 | Cell B4 does not compare unpacked files | `docs/t2b2_runs.md` | `test_guide_prepared_files_arrive_complete` |
+
+Errors 55 to 60 were added while working, 61 to 63 for the four points after STOP 3 (2026-12-29).
 
 ## 6. Seeds
 
@@ -283,7 +304,10 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
 | 3, before the code of Unit 2 | 6257 to 6260, 6262, 6264 to 6267 | fixed in the tests |
 | 4, before STOP 3 | 6275 to 6278 | as in round 2 |
 | 5, Kaggle | 6291 to 6294 | `FEATURE_TEST_SEEDS` |
-| After every fix | from 6295 | a test that shows the error first |
+| After the correction of `test_figure_has_no_id` (2026-12-29) | 6295, 6296 | `FEATURE_TEST_SEEDS` |
+| The four points after STOP 3 (2026-12-29) | 6297 | fixed in `test_refusals_open_and_real_run_without_transformers` |
+| | 6298, 6299 | `FEATURE_TEST_SEEDS` |
+| After every later fix | from 6300 | a test that shows the error first |
 
 Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the documents), 9301 (early GPU check on Kaggle), and 7411, 7412, 88031 and 70551 (KVS's own checks).
 

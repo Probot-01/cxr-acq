@@ -1,0 +1,57 @@
+# T2.B2 zone features: OPEN run on NIH ChestX-ray14 (after scripts/devrun_nih.py and T2.B1). ASCII only.
+run_type: open                                         # takes only ids that start with nih:
+seed: 0
+paper: shared
+experiment: T2.B2-devrun-nih
+id_prefix: "nih:"
+images: data/processed/devrun_nih/images.parquet       # C01, written by scripts/devrun_nih.py
+split: data/processed/devrun_nih/split.parquet         # C05, the same
+zones: data/processed/t2b1_nih/zones.parquet           # C07, from configs/devrun/nih_zones.yaml
+images_root: data/interim/nih/images                   # image file = this + column path of C01
+include_test: false
+encoder:                                               # the same part in features.yaml and nih_features.yaml
+  id: microsoft/rad-dino                               # licence MIT
+  revision: 110cbc18d5133582e320b43d53bf5c44e410c936   # full commit hash on Hugging Face
+  folder: data/raw/encoders/rad-dino                   # python scripts/t2b2_checks.py fetch
+  sha256:                                              # measured by KVS on Kaggle on 2026-12-29
+    config.json: 89daf9751d9576d586dedf9543c1083211611fa3a36908db7a799b3ce7c68ede
+    preprocessor_config.json: c537fc995c30e2353f07253899618d60e9eae3d5f82473778602c007c6523b56
+    model.safetensors: dbfb9f54459c38773505de64a6ab7807bdcb392610fe1e697166342e43fb91ae
+  processor:                                           # as in its preprocessor_config.json; compared before the run
+    do_convert_rgb: true
+    do_resize: true
+    size: {shortest_edge: 518}                         # pixels
+    resample: 3                                        # bicubic
+    do_center_crop: true
+    crop_size: {height: 518, width: 518}
+    do_rescale: true
+    rescale_factor: 0.00392156862745098                # 1 / 255
+    do_normalize: true
+    image_mean: [0.5307, 0.5307, 0.5307]
+    image_std: [0.2583, 0.2583, 0.2583]
+  backend: pil                                         # not torchvision, whose resizing gives slightly other pixels
+  input_size: 518                                      # pixels
+  patch_size: 14                                       # pixels
+  dim: 768                                             # values per token; a zone feature has twice as many
+  attention: sdpa
+  dtype: float32
+  device: cuda                                         # one GPU; there is no fallback to the CPU
+  batch_size: 64                                       # main2.pdf, "at batch 64"
+index: data/processed/t2b2_nih/features_index.parquet  # C08
+shard_dir: data/processed/t2b2_nih/shards              # .npy shards, notes and header.json
+side: data/processed/t2b2_nih/zone_visibility.parquet  # visible share and reason of every zone
+runs_dir: data/interim/t2b2/runs                       # not runs/: git tracks runs/registry.csv
+shard_size: 400                                        # films; four shards for 1,548 films
+workers: 4                                             # processes that read images; not a fixed field
+batches_waiting: 2                                     # finished batches in memory, beside the one in the model
+max_image_problems: 0.05                               # stop above this share of images that cannot be used TO VALIDATE
+visible_levels: [0.1, 0.25, 0.5, 0.75, 1.0]            # zones below each share are counted by name
+repeat_max_difference: 0.001                           # only reported by t2b2_checks.py repeat (card T2.B2: 1e-3)
+speed: null                                            # measured with configs/shared/features.yaml
+cut:                                                   # small run with films of another shape: t2b2_checks.py cut
+  films: 8                                             # half of them tall, half wide
+  shape: [3056, 2544]                                  # long and short side of a MIMIC film; only the ratio counts
+  folder: data/interim/t2b2/nih_cut                    # its own inputs and its own C08
+figure:                                                # what the encoder sees: t2b2_checks.py figure
+  films: 4                                             # from each of the two runs
+  path: data/interim/t2b2/nih_weights.png

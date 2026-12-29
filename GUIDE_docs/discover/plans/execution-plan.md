@@ -146,8 +146,13 @@ Guardrails: `tests/integration/test_t2b2_features.py`.
 | Device | `cuda`, one GPU; no fallback to the CPU | `cuda` | `cpu` |
 | `max_image_problems` | 0.05 TO VALIDATE | 0.05 | 0.50, because problems are planted |
 | `include_test` | false | false | false |
+| `visible_levels` | 0.1, 0.25, 0.5, 0.75, 1.0 | the same | the same |
+| `repeat_max_difference` (only reported, card T2.B2) | 0.001 | 0.001 | 0.001 |
+| `speed` (only for the speed check) | 512 films of 3000 x 2500 | none | 12 small films |
+| `cut` (small run with cut films) | none | 8 films, 3056:2544, in `data/interim/t2b2/nih_cut` | 4 films |
+| `figure` | none | 4 films of each run, `data/interim/t2b2/nih_weights.png` | 4 films of each run |
 
-All records of real and NIH runs go to `data/interim/t2b2/runs`. Every folder in this table is ignored by git.
+The last five rows were added while working (2026-12-29). All records of real and NIH runs go to `data/interim/t2b2/runs`. Every folder in this table is ignored by git.
 
 **Inputs of the synthetic run.** `python -m tests.synthetic_features data/interim/t2b2_synthetic` writes about 60 invented films with ids `syn:...`: small JPG and PNG files (tall, wide, square, odd
 sizes), C01, C05 and C07. Planted: every image reason, empty zones, zones outside the crop, `quality_ok` false, and test patients. With `--run` it also starts the script with the stand-in.
@@ -174,7 +179,9 @@ sizes), C01, C05 and C07. Planted: every image reason, empty zones, zones outsid
 | 3 | Unit 2, written before the code | R10 to R21 | 6257 to 6260, 6262, 6264 to 6267 |
 | 4 | Unit 2, before I stop | Other shard and batch sizes, several problems in one batch, a stop at another place | 6275 to 6278 |
 | 5 | Kaggle, through `FEATURE_TEST_SEEDS` | More random films than on the PC | 6291 to 6294 |
-| Later | After every fix | A test that shows the error first, then new seeds | from 6295 |
+| - | 2026-12-29, after the correction of one test (`test_figure_has_no_id`) | The figure with other films | 6295, 6296 |
+| - | 2026-12-29, the four points after STOP 3 | Runs without the extra; figure and guide with other films | 6297 to 6299 |
+| Later | After every fix | A test that shows the error first, then new seeds | from 6300 |
 
 Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the documents), 9301 (early GPU check on Kaggle), and 7411, 7412, 88031 and 70551 (KVS's own checks).
 
@@ -229,8 +236,8 @@ Compare-Object (Get-Content "$env:TEMP\t2b2_before.txt") (Get-Content "$env:TEMP
 | Order | Cell | What | Time |
 |---|---|---|---|
 | 1 | A1, A2 | Notebook A, no accelerator: commit, machine; install | 4 to 11 min * |
-| 2 | A3 | Tests of T2.B2 with seeds 6291 to 6294 and `FEATURE_REQUIRE_PROCESSOR=1` | 5 to 10 min |
-| 3 | A4 | Whole test suite | 15 to 25 min (14 min * without T2.B2) |
+| 2 | A3 | Tests of T2.B2 with seeds 6291 to 6294 and `FEATURE_REQUIRE_PROCESSOR=1` | 15 to 30 min (first planned: 5 to 10; changed after the times on the PC) |
+| 3 | A4 | Whole test suite. A failure does not stop the notebook; the cell shows the exit code | 20 to 40 min (14 min * without T2.B2) |
 | 4 | A5 | Cell 6 of `docs/t2b1_runs.md`: three NIH files, 4.2 GB | 5 to 15 min * |
 | 5 | A6 | Cell 7 of it (`scripts/devrun_nih.py`), **then restore the two tracked files that it overwrites:** `git checkout -- reports/figures/devrun_nih_overlay.png reports/tables/devrun_nih_counts.json` | 5 to 10 min * |
 | 6 | A7 | Cell 8 of it: C07. The run record now shows a clean commit | 5 to 10 min * |
@@ -239,15 +246,16 @@ Compare-Object (Get-Content "$env:TEMP\t2b2_before.txt") (Get-Content "$env:TEMP
 | 9 | B1 | Notebook B, with the output of notebook A as input, accelerator **GPU T4 x2** (one GPU is used; not the P100, which torch 2.16.0 does not support): commit, GPU, driver | 1 min |
 | 10 | B2 | Install from `uv.lock` with the extra | 3 to 10 min * |
 | 11 | B3 | One small calculation on the GPU. **If it fails: stop, and paste the output** | 1 min |
-| 12 | B4 | Unpack, and compare the SHA-256 values | 1 to 2 min |
+| 12 | B4 | Unpack, or copy the files if Kaggle has unpacked them, and compare the SHA-256 values | 1 to 2 min |
 | 13 | B5 | Order of the tokens (R3) and the repeat check (R18) | 2 to 5 min |
 | 14 | B6 | Speed check: make 512 films, then measure | 4 to 10 min |
-| 15 | B7 | NIH run, delete one shard, make it again | up to 20 min at the limit of 1.39 films per second |
+| 15 | B7 | NIH run, delete one shard, make it again | up to 25 min at the limit of 1.39 films per second |
 | 16 | B8 | Small run with cut films, and the figure | 2 to 5 min |
 | 17 | B9 | Pack the results with a SHA-256 for each file, and print the size of the zip | 1 min |
 
 **How the files get into the GPU session:** notebook A is run with "Save Version", "Save & Run All". Its files then stay as the output of that version. In notebook B: "Add Input", tab "Notebook Output", notebook A.
-The names of the buttons and the folder below `/kaggle/input` are NOT VERIFIED, so cell B4 searches for the file. Both notebooks are private and hold open data only.
+The names of the buttons and the folder below `/kaggle/input` are NOT VERIFIED, so cell B4 searches for the file. Both notebooks are private and hold open data only. The repository lies in `/tmp`, not in
+`/kaggle/working`, so that only the packed file becomes the output of notebook A (changed while working, 2026-12-29).
 
 **What the last cell packs:** the run records, the figure, C01, C05, C07, C08 (index, shards, `header.json`) and the side table of the NIH run, and `SHA256SUMS.txt`. The features alone have 43 MB. KVS unpacks it into
 `data/interim/t2b2/kaggle/`, which git ignores. T2.B3 can then use the open features without a GPU.
@@ -264,6 +272,7 @@ uv sync --frozen --python 3.12 --extra dev --extra encoder
   itself and git have to be on the machine. The repository is copied with its `.git` folder; otherwise git gives no commit, and the real run stops. The three encoder files are copied too; the script checks their SHA-256. The export was tried on the trial lock file; the rest is NOT VERIFIED.
 - **If `uv.lock` has changed before G-P4:** the environment is built from the `uv.lock` of the commit in the run record. `git worktree add ../cxr-t2b2 <commit>`, then `uv sync` as above in that folder. The run uses that environment
   with the current code. So the real run must start from a clean commit, without `-dirty` or `nogit` in the record; the script checks this for real runs.
+- **After the run:** the last shard is made twice and compared, then once more and compared with the file on disk (`repeat`, `repeat --stored`).
 - **Before test films are added:** one non-test shard is made again in a temporary folder on the GPU of that day and compared with the stored one (R17).
 
 ## 12. What I will not do

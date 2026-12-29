@@ -3242,3 +3242,117 @@ After commit 2, show the commit and the list of files, and ask me to close progr
 **Planted error 53** (TF32 for convolutions left on): found, "assert True is False". A first line "NOT FOUND" was not a result: the test had not run, because the memory was too low, and my script did not notice it. The script is corrected.
 **Memory:** each run started with at least 1.5 GB free. Several starts were refused between 1.31 and 1.50 GB.
 **Decision:** Commit 2 as approved by KVS, no push. Stopped; Unit 2 starts only after KVS's answer.
+
+## Stage 6 (Code and test run, T2.B2), Unit 2 started, 2026-12-29T18:48:57Z
+
+**user said** (received 2026-12-29T18:48:57.879Z): "start"
+
+**Decision:** Unit 2 may start (steps 2.1 to 2.16), up to STOP 3. No commit 3 before KVS's approval, no push.
+
+## Stage 6 (Code and test run, T2.B2), STOP 3, 2026-12-29T20:04:58Z
+
+**Done:** Unit 2: `src/cxr/shared/feature_files.py`, `scripts/t2b2_features.py`, `scripts/t2b2_checks.py`, the configs `configs/shared/features.yaml`, `configs/devrun/nih_features.yaml` and `configs/shared/features_synthetic.yaml`, the guide `docs/t2b2_runs.md`, the tests `tests/unit/test_feature_files.py`, `tests/integration/test_t2b2_features.py` and `tests/integration/test_t2b2_checks.py`, and more invented data in `tests/synthetic_features.py`. `src/cxr/shared/features.py` was not changed. The free memory was checked before each run. No run was refused; the lowest value during a run was 1.95 GB.
+**Failing run of each step, before its code, and the run after it:**
+
+| Step | Before the code | After it |
+|---|---|---|
+| 2.1 | "3 errors in 0.84s" | "12 passed in 4.78s" |
+| 2.2 | "1 error in 0.55s" | "12 passed, 3 deselected in 2.70s" |
+| 2.3 | "6 failed, 2 passed, 13 deselected in 1.24s" | "8 passed, 13 deselected in 14.17s" |
+| 2.4 | "8 failed, 2 passed, 20 deselected in 1.84s" | "10 passed, 20 deselected in 5.18s" |
+| 2.5 | "1 error in 1.31s" | "15 passed in 28.89s" |
+| 2.6 | "6 failed, 2 passed, 15 deselected in 21.55s" | "1 failed, 7 passed", then "2 passed, 21 deselected in 21.69s" for the corrected test |
+| 2.7 | "19 failed, 2 passed, 23 deselected in 67.01s" | "11 passed, 33 deselected in 40.71s" and "10 passed, 34 deselected in 38.78s" |
+| 2.8 | "12 failed, 1 passed, 44 deselected in 29.83s" | "13 passed, 44 deselected in 32.99s" |
+| 2.9 | "57 deselected, 4 errors in 1.54s" | "4 passed, 57 deselected in 2.43s" |
+| 2.10 | "1 error in 0.68s" | "7 passed in 14.43s" |
+| 2.11 | "6 failed, 7 deselected in 1.53s" | "6 passed, 7 deselected in 16.00s" |
+| 2.12 | "4 failed, 13 deselected in 1.68s" | "4 passed, 13 deselected in 14.17s" |
+| 2.13 | "9 failed, 17 deselected in 8.76s" | "10 passed, 17 deselected in 9.94s" |
+
+**Tests that passed before their code existed:** the import boundary, a shard made alone, one and two workers, no header before the end, and the test lock. The planted errors 30, 40, 24, 57 and 51 show that these tests can fail.
+**Corrected in the tests, not in the code:** 2.1, the number of planted test films (6, not 8: two lateral films belong to test patients). 2.6, the expected vector had place 0 in the batch for every film; the features were right, and the tolerance was not changed. 2.12, a guessed number of cut zones; now all 54 visible shares are compared with the second version in whole numbers. 2.13, the helper functions of the guide test looked in the wrong folder; the tenth test, about the messages, was added after the guide was written.
+**Corrected in the new code:** 2.12, C07 needs a number type for an empty RCA, so the first run of `cut` stopped ("rca_dice: expected floats").
+**Closing runs, with the new seeds 6275 to 6278 in every test that takes a seed:**
+
+| Tests | Seeds besides the fixed ones | Result |
+|---|---|---|
+| `test_feature_files.py` | 6275 to 6278 | "95 passed in 37.09s" |
+| `test_t2b2_features.py`, refusals, limit, record, no id | 6275 to 6278 | "34 passed, 183 deselected in 66.77s" |
+| the same, c08 | 6275 6276; 6277 6278 | "16 passed" in 34.98s; "16 passed" in 34.86s |
+| the same, resume | 6275 6276; 6277 6278 | "31 passed" in 95.15s; "31 passed" in 97.07s |
+| the same, late | 6275 6276; 6277 6278 | "34 passed" in 100.15s; "34 passed" in 101.64s |
+| the same, gp4 and configs | 6275 6276; 6277 6278 | "43 passed" in 89.52s; "43 passed" in 88.92s |
+| the same, round 4 | 6275 to 6278, fixed | "8 passed, 61 deselected in 30.05s" |
+| `test_t2b2_checks.py`, fetch, tokens, repeat | 6275 6276; 6277 6278 | "17 passed" in 31.58s; "17 passed" in 30.13s |
+| the same, speed | 6275 to 6278 | "26 passed, 65 deselected in 55.74s" |
+| the same, cut and figure | 6275 6276; 6277 6278 | first "1 failed, 11 passed" twice (see below); then "12 passed" in 30.72s and 30.85s |
+| the same, cut and figure | 6295 6296 | "12 passed, 47 deselected in 31.06s" |
+| the same, guide | 6275 to 6278 | "18 passed, 73 deselected in 24.84s" |
+| `test_features.py`; `test_encoder.py` with `FEATURE_REQUIRE_PROCESSOR=1` | none | "95 passed in 53.41s"; "32 passed in 58.07s" |
+| `test_zones.py` and `test_temporal_probe.py` | none | "12 passed in 8.19s" |
+| ruff on `src tests scripts` | | "All checks passed!" |
+
+**One failure with the new seeds:** `test_figure_has_no_id` failed with 6275 and 6277. The figure held no id. The test looked for three characters such as "zq4" in all bytes of the PNG file, and they occur by chance in its compressed pixels (five places, all in the part IDAT; no whole id; the only text in the file is "Matplotlib version3.11.2"). The test now looks for these three characters in every text of the figure and of the file, and for a whole id in all bytes. Planted error 60, an id in the metadata of the file, is found. New seeds after this correction: 6295 and 6296.
+
+The whole suite was not run on this PC.
+**Seeds:** 6257 to 6260, 6262, 6264 to 6267; round 4: 6275 to 6278, now fixed in `test_round_4_other_sizes_and_stops` and `test_round_4_shards_without_a_feature`. Seeds 1, 2 and 3 were tried once for the invented dataset.
+**Planted errors 21 to 52 and 54, and six more (55 to 60):** all found; the unchanged copy passes. Three were not found at first. 24: my planted version was too mild; planted again it is found, and the mild version became error 59 with its own test. 37: the named test did not trigger this message; the message is now in the test. 57: I had named the wrong test; `test_late_image_stop_in_between` finds it.
+**Synthetic run** (2 worker processes, tracked config): all planted numbers equal the printed ones: 40 films, 26 with a feature, 216 of 360 zones with a feature, 10 frontal films without rows. Its feature-cache hash is 235694cd12d1a83e73a0273caf7dbca50963697690ac9e8dd77e3c7e06765fc1.
+**Differences from the plans, entered there:** 17 tests and 6 planted errors were added. On Kaggle the repository lies in `/tmp`. The time of cell A3 is 15 to 30 minutes, not 5 to 10. The configs have the new parts `repeat_max_difference`, `cut` and `figure`.
+**Not checked here:** the real model, GPU, speed and the NIH films (Kaggle), and MIMIC (college machine).
+**Decision:** Stopped at STOP 3; awaiting KVS's approval of Unit 2 and of commit 3.
+
+## Stage 6 (Code and test run, T2.B2), answer to STOP 3, 2026-12-29T20:25:19Z
+
+**user said** (received 2026-12-29T20:21:01.012Z):
+
+````text
+The figure is right. Commit 3 is approved as a checkpoint, after the points below. Unit 2 itself is approved only after my
+review of the pushed code. Kaggle waits for that.
+
+Before the commit:
+1. GitHub runs Python 3.11 and installs only ".[dev]", so without transformers. Run the three Unit 2 test files once with
+   transformers hidden, as you did for Unit 1 (in parts, in a copy). This must also hide its version, because the fixed fields
+   record it. No test may fail. Quote the output. A real or open run without transformers must still stop.
+2. Figure: say in the title of each weights panel how many zones are not shown because they are empty or outside the crop.
+   Films 1 and 5 have no RLZ, RCP and CS, and the figure does not explain it.
+3. Guide, cell B4: Kaggle may unpack t2b2_prepared.tar by itself (NOT VERIFIED). If the tar is not found as a file, look for
+   prepared.sha256 below /kaggle/input and copy the files from there, with the same SHA-256 check. Test both ways.
+4. Guide, section 2.5: also run the repeat check with --stored. It shows that the shard on disk is the one that this GPU makes.
+
+Then run the changed tests and ruff, repeat the key check, make commit 3 with the message you named, and show the list of files.
+I push it myself. Do not start the Finish stage.
+````
+
+**Done without a test run:** the tests for the four points are written, and the changes of the code and the guide are prepared, but not applied: they wait for the failing run. A copy of the repository is ready in which all 23 packages of the extra are hidden, with their versions and also in the worker processes. GitHub has none of them, so `safetensors` is missing there too.
+**Not done yet:** every test run, because the free memory was between 0.71 and 0.94 GB (limit 1.5 GB).
+**Decision:** commit 3 is approved as a checkpoint, after the four points. Unit 2 is not approved yet: KVS reviews the pushed code first, and Kaggle waits for that. No push, no Finish stage. Stopped; awaiting KVS, who closes programs.
+
+## Stage 6 (Code and test run, T2.B2), the four points and commit 3, 2026-12-29T20:49:51Z
+
+**user said** (received 2026-12-29T20:31:24.401Z):
+
+````text
+still running: 0
+free memory: <your number> GB
+
+Start the test runs. Your fix for a run without transformers is approved: it has to stop before the workers start and before
+fixed.json is written. Show the failing runs first, then the changes.
+
+Check the free memory again before each part. If it falls below what the part needs plus 300 MB, stop and tell me.
+Then make commit 3 and show the list of files. Do not push. Leave the two old files in .git/objects/9e alone.
+````
+
+**Failing runs before the changes:** run without transformers: "2 failed, 69 deselected in 8.95s" ('not installed: transformers' not in 'import of transformers halted; None in sys.modules'). Figure and guide: "6 failed, 1 passed, 24 deselected in 11.66s" (no attribute 'panel_note'; DID NOT RAISE RuntimeError; FileNotFoundError; PermissionError; assert 8 == 9; assert [False] == [False, True]).
+**After the changes, the same tests:** "2 passed, 69 deselected in 4.75s" and "7 passed, 24 deselected in 18.39s".
+**Changes:** `check_packages` in `scripts/t2b2_features.py`: a real or open run without one of the packages stops before a worker starts and before `fixed.json` is written. `panel_note` in `scripts/t2b2_checks.py`: each weights panel says how many zones are empty and how many lie outside the crop. `docs/t2b2_runs.md`: cell B4 takes the tar file or unpacked files, with the same SHA-256 check; section 2.5 repeats the check with `--stored`; section 2.4 has the new message. The unpacked files are tested in two forms: directly below the input, and in a folder named like the tar.
+**The three Unit 2 test files without the 23 packages of the extra** (in a copy; there `transformers` and `safetensors` are "not installed", and a worker process finds no transformers): no test failed. `test_feature_files.py`: "31 passed in 20.77s". `test_t2b2_features.py`, in six parts that overlap and together hold all 71 tests: "20 passed", "12 passed", "11 passed", "12 passed", "13 passed", "8 passed". `test_t2b2_checks.py`: "13 passed" and "18 passed", all 31 tests. This was Python 3.12.16 on Windows; Python 3.11 and Linux are first tested by GitHub, after the push.
+**In the project, with seeds 6298 and 6299:** `test_t2b2_checks.py`: "15 passed", "21 passed", "33 passed". `test_t2b2_features.py`: "28 passed", "20 passed", "31 passed", "34 passed", "39 passed", "8 passed". Ruff: "All checks passed!".
+**Planted errors 61, 62 and 63:** all found.
+**Synthetic run again:** all planted numbers equal the printed ones, with the same feature-cache hash as at STOP 3 (235694cd...). In the new figure film 1 says "2 empty, 1 outside the crop" and film 5 "3 empty, 0 outside the crop".
+**Memory:** the free memory was checked before each part and was never below 2.58 GB; a part used at most 0.78 GB.
+**Not checked here:** whether Kaggle unpacks a tar file by itself, the real model, GPU, speed, the NIH films, and MIMIC.
+**Decision:** commit 3 is made as a checkpoint, as approved by KVS. Nothing is pushed. Unit 2 is not approved yet: KVS pushes and reviews the code first, and Kaggle waits for that. The Finish stage is not started. Stopped; awaiting KVS.
+
+**Correction, 2026-12-29T20:50:37Z:** "Nothing is pushed" above holds for commit 3 only. Commits 1 and 2 were pushed at 2026-12-29T20:19:43Z, not by the agent (git reflog of origin/t2-b2-features). GitHub's test run on 6c7c9e3 succeeded in 9m21s (Python 3.11, Linux, without the extra).
