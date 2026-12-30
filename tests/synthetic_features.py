@@ -19,10 +19,12 @@ from __future__ import annotations
 import io
 import json
 import os
+import socket
 import struct
 import sys
 import time
 import zlib
+from concurrent.futures import FIRST_COMPLETED, wait
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
@@ -290,6 +292,34 @@ def bad_task(number: int, bad: int, die: bool = False) -> int:
             os._exit(3)
         raise ValueError(f"planted error at {number}")
     return number
+
+
+CONNECTIONS = []                                           # of this process; they stay open until it ends
+
+
+def connect(port: int) -> socket.socket:
+    """Connects this process to a test and sends its process id. When the process ends, however it ends, the system
+    closes the connection. So the test sees the end on Windows and on Linux."""
+    CONNECTIONS.append(socket.create_connection(("127.0.0.1", port)))
+    CONNECTIONS[-1].sendall(str(os.getpid()).encode())
+    return CONNECTIONS[-1]
+
+
+def connect_and_wait(port: int) -> None:
+    """A task that is done when the test sends a byte."""
+    connect(port).recv(1)
+
+
+def main_with_two_workers(port: int) -> None:
+    """A main process for a test that kills it. When one of its two tasks is done, one worker waits for the next task,
+    and the other one is busy. Then the main process connects too, and waits."""
+    from cxr.shared.feature_files import worker_pool
+
+    with worker_pool(2) as pool:
+        tasks = [pool.submit(connect_and_wait, port) for _ in range(2)]
+        wait(tasks, return_when=FIRST_COMPLETED)
+        connect(port)
+        wait(tasks)
 
 
 def count_threads() -> dict[str, int]:

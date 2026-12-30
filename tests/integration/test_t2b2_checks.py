@@ -588,6 +588,19 @@ def test_guide_compares_the_shard_on_disk_after_the_run():
     assert all("--shard" in x and "--config $CONFIG" in x for x in lines)
 
 
+def test_guide_says_how_to_stop_a_run():
+    part = guide(2).split("### 2.4")[1].split("### 2.5")[0]
+    start, stop = cells(part)
+    lines = [line.split("  ")[0] for line in stop.splitlines()]
+    assert [line.split()[0] for line in lines] == ["pgrep", "kill", "sleep", "pgrep", "pgrep"] and lines[0] == lines[3]
+    run, workers = (re.search(r"-af '([^']+)'", lines[i]).group(1) for i in (0, 4))
+    worker = 'python -c "from multiprocessing.spawn import spawn_main; spawn_main()" --multiprocessing-fork'
+    assert re.search(run, start) and re.search(workers, worker) and not re.search(run, worker)
+    assert not any(re.search(run, x) or re.search(workers, x) for x in lines)        # they do not find themselves
+    assert "kill -9" not in part and "NOT VERIFIED" in part and "other Python programs" in part
+    assert "image folder must not change" in part
+
+
 @pytest.mark.parametrize("form", ["tar", "unpacked", "unpacked into a folder named like the tar"])
 def test_guide_prepared_files_arrive_complete(nih, tmp_path, capsys, form):
     """Cell A9 of the first notebook, then cell B4 of the second, in another folder. Kaggle may unpack the tar."""

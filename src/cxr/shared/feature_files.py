@@ -11,6 +11,7 @@ import hashlib
 import json
 import multiprocessing
 import os
+import threading
 from collections import deque
 from collections.abc import Callable, Collection, Iterable, Iterator
 from concurrent.futures import Future, ProcessPoolExecutor
@@ -140,9 +141,18 @@ def film_zones(table: ZoneTable, ids: list[str]) -> Iterator[tuple[str, tuple[Zo
 # worker processes and the order of the films (R14)
 # ---------------------------------------------------------------------------------------------
 
-def _one_thread() -> None:
-    """Runs first in every worker: one calculation thread for numpy and torch, so that the workers do not compete for
-    the cores. numpy is loaded already; torch reads the two variables when it is loaded later."""
+def _end_with_main() -> None:
+    """Waits for the end of the main process, then ends this worker at once. A main process that is killed cannot stop
+    its workers, and they would wait for their next task for good."""
+    multiprocessing.parent_process().join()
+    os._exit(1)
+
+
+def _start_worker() -> None:
+    """Runs first in every worker. It ends together with the main process, and has one calculation thread for numpy and
+    torch, so that the workers do not compete for the cores. numpy is loaded already; torch reads the two variables when
+    it is loaded later."""
+    threading.Thread(target=_end_with_main, daemon=True).start()
     from threadpoolctl import threadpool_limits
 
     os.environ["OMP_NUM_THREADS"] = os.environ["MKL_NUM_THREADS"] = "1"
@@ -152,8 +162,9 @@ def _one_thread() -> None:
 @contextmanager
 def worker_pool(workers: int) -> Iterator[ProcessPoolExecutor]:
     """Worker processes for reading images. They start as new processes on Linux too ("spawn"), so they take over
-    nothing from the main process. After an error, waiting tasks are dropped."""
-    pool = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=_one_thread)
+    nothing from the main process. After an error, waiting tasks are dropped. If the main process is killed, the workers
+    end too."""
+    pool = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=_start_worker)
     try:
         yield pool
     except BaseException:

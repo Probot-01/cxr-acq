@@ -449,12 +449,33 @@ nohup python scripts/t2b2_features.py --config $CONFIG > data/interim/t2b2/real_
 tail -f data/interim/t2b2/real_run.txt      # Ctrl+C ends only the display
 ```
 
-**After a stop, start the same command again.** It goes on with the next shard. The number of `workers` may change. Everything
-else stays as it is: the config, C01, C05, C07, the installed versions and the code.
+**To stop the run,** find its process id and end it with a plain `kill`. The workers then end by themselves.
+
+```bash
+pgrep -u "$(id -un)" -af '[p]ython.*scripts/t2b2_features.py'     # shows the process id of the run
+kill <process id>
+sleep 5
+pgrep -u "$(id -un)" -af '[p]ython.*scripts/t2b2_features.py'     # must show nothing
+pgrep -u "$(id -un)" -af '[m]ultiprocessing'                      # must show nothing of this run
+```
+
+**The last command can also show your other Python programs.** So don't end a process only because it is in this list. Run the
+command once before you start the run, too: what it shows then belongs to other programs.
+
+These commands were tried on Linux on 2026-12-30, on a copy with invented films, a stand-in encoder and 2 workers. The run and
+both workers had ended 5 seconds after `kill`, `header.json` did not exist, and the same command went on after the 5 finished
+shards and completed all 20. The option `-u` was not part of that test: **NOT VERIFIED**.
+
+**After a stop, start the same command again.** It keeps the finished shards and goes on with the next one. The number of `workers`
+may change. Everything else stays as it is: the config, C01, C05, C07, the installed versions and the code.
 
 **If images come later,** start the same command again too. Films whose image was missing or could not be used are looked at
 again, and their shards are made anew (`n_shards_late`). If C08 was complete before, its feature-cache hash changes. Tell everyone who
 uses the old one.
+
+**Apart from that, the image folder must not change during and after the run.** The script does not notice if an image file is
+replaced by another readable one of the same size after its shard is finished. The features then still belong to the old image.
+Add late images only while no run is going, and never replace an image that could be used.
 
 | Message | What to do |
 |---|---|

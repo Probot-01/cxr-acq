@@ -10,10 +10,15 @@ import ast
 import json
 import os
 import re
+import signal
+import socket
+import subprocess
+import sys
 import time
 from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
+from contextlib import suppress
 from pathlib import Path
 
 import numpy as np
@@ -154,9 +159,11 @@ def test_c07_test_film_stops(world, tmp_path):
     assert f"{S.N_TEST} test films" in refused(world, path)
     one = world.zone_rows(with_test=True)
     hidden = {f.dicom_id for f in world.films if f.split == "test"}
-    first = min(hidden)
-    path = world.write_zones(one[~one["dicom_id"].isin(hidden - {first})], path=tmp_path / "zones.parquet")
-    assert "1 test films" in refused(world, path)
+    planted = sorted(hidden & set(one["dicom_id"]))                                  # a lateral film has no rows
+    assert len(planted) == S.N_TEST
+    for name in planted:                                                             # each of them alone is found
+        path = world.write_zones(one[~one["dicom_id"].isin(hidden - {name})], path=tmp_path / "zones.parquet")
+        assert "1 test films" in refused(world, path)
 
 
 def test_c07_film_in_two_parts(world, tmp_path):
@@ -289,6 +296,53 @@ def test_order_error_in_a_worker_stops_the_run():
         handed, got = run(die, error)
         assert got == list(range(len(got))) and len(got) <= 5 and len(handed) < 12
         assert die or len(got) == 5
+
+
+def ended(connection: socket.socket, seconds: float) -> bool:
+    """Does the process at the other end of the connection end within this time?"""
+    connection.settimeout(seconds)
+    try:
+        return connection.recv(1) == b""
+    except ConnectionError:
+        return True
+    except TimeoutError:
+        return False
+
+
+@pytest.mark.parametrize("name", [s for s in ("SIGTERM", "SIGKILL") if hasattr(signal, s)])
+def test_order_no_worker_is_left_after_a_kill(name):
+    """A real main process with a waiting and a busy worker is killed. Windows has only SIGTERM, which ends a process at
+    once, as SIGKILL does on Linux."""
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(60)
+        code = f"from tests import synthetic_features as S; S.main_with_two_workers({server.getsockname()[1]})"
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+        started, open_ones = subprocess.Popen([sys.executable, "-c", code], cwd=ROOT, env=env), {}
+
+        def next_process() -> int:
+            connection = server.accept()[0]
+            connection.settimeout(60)
+            pid = int(connection.recv(20))
+            open_ones[pid] = connection
+            return pid
+        try:
+            workers = [next_process(), next_process()]
+            open_ones[workers[0]].sendall(b"x")                                      # the task of this worker is done
+            main = next_process()
+            assert len(open_ones) == 3 and not any(ended(c, 0.3) for c in open_ones.values())        # all are alive
+            os.kill(main, getattr(signal, name))
+            assert ended(open_ones.pop(main), 10)
+            for pid in workers:
+                if ended(open_ones[pid], 5):
+                    open_ones.pop(pid).close()
+            assert not open_ones, f"{len(open_ones)} of 2 workers are still there"
+        finally:
+            for pid, connection in open_ones.items():            # the test leaves nothing behind, also if it fails
+                with suppress(OSError):
+                    os.kill(pid, signal.SIGTERM)
+                connection.close()
+            started.kill()
+            started.wait()
 
 
 def test_order_one_thread_per_worker():

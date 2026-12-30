@@ -49,7 +49,7 @@ fixes I stop and look for the cause again. If a decision is missing, I stop and 
 | `check_zone_table(path, split, films, test)` | C07, split hash, C01 films, test patients | ids in order with their row groups; counts. Stops as in R10 |
 | `film_zones(table, ids)` | checked C07 file; ids of one shard | one film after the other with its zone rows; one row group in memory; every part validated |
 | `InputHash`, `input_hash(films)` | ids, sizes, zone names, areas, boxes, masks | SHA-256 of the inputs of a shard |
-| `worker_pool(workers)` | number of worker processes | pool of new processes ("spawn"), each with one calculation thread for numpy and torch |
+| `worker_pool(workers)` | number of worker processes | pool of new processes ("spawn"), each with one calculation thread for numpy and torch. If the main process is killed, they end too (fix of 2026-12-30) |
 | `in_order(tasks, submit, ahead)` | tasks; at most `ahead` open ones | results in the order of the tasks |
 | `fixed_fields(spec, deterministic, split, shard_size)`, `package_version(name)` | settings | the fixed fields of section 3 of the requirements |
 | `check_fixed(folder, fixed)` | fixed fields of section 3 | writes `fixed.json`, or compares and stops with the names of the fields |
@@ -177,7 +177,8 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
   - Command: `PYTEST tests/unit/test_feature_files.py -k c07`. About 30 s, 300 MB.
 - [x] **2.3 AGENT: order and waiting batches** (R14; seed 6263)
   - Tests: `test_order_slow_first_film` (1, 2 and 3 workers, the first films take longest), `test_order_never_more_than_three_batches`, `test_order_error_in_a_worker_stops_the_run`,
-    `test_order_one_thread_per_worker` (a worker reports the threads of numpy and torch); added: `test_order_later_films_are_done_already`
+    `test_order_one_thread_per_worker` (a worker reports the threads of numpy and torch); added: `test_order_later_films_are_done_already`,
+    `test_order_no_worker_is_left_after_a_kill` (condition of KVS for Unit 2; a real main process is killed)
   - Command: `PYTEST tests/unit/test_feature_files.py -k order`. About 40 s, 500 MB. The case with 3 workers uses threads, so that no more than 2 processes run on the PC.
 - [x] **2.4 AGENT: fixed fields, hashes, side table** (R12, R16, section 3; seed 6258)
   - Tests: `test_fixed_each_field_stops`, `test_fixed_recorded_fields_may_change`, `test_code_version_line_endings`, `test_code_version_other_functions_of_zones`, `test_hash_changes`, `test_hash_stays`,
@@ -227,7 +228,8 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
   - Tests: `test_guide_files_and_config_keys_exist`, `test_guide_never_installs_with_conda`, `test_guide_restores_the_two_files_before_the_zones`, `test_guide_has_no_mimic_and_no_training_list`,
     `test_guide_last_cell_packs_everything` (the cell runs on the synthetic output), `test_guide_python_cells_have_no_syntax_error`; added: `test_guide_messages_are_those_of_the_code`,
     `test_guide_uses_the_seeds_of_the_plan`, `test_guide_opens_the_lock_only_after_the_comparison`, `test_guide_prepared_files_arrive_complete` (after STOP 3: as a tar
-    file, and unpacked in two forms), `test_guide_compares_the_shard_on_disk_after_the_run` (after STOP 3)
+    file, and unpacked in two forms), `test_guide_compares_the_shard_on_disk_after_the_run` (after STOP 3),
+    `test_guide_says_how_to_stop_a_run` (with the approval of Unit 2)
   - Command: `PYTEST tests/integration/test_t2b2_checks.py -k guide`. About 30 s, 400 MB.
 - [x] **2.14 AGENT: planted errors 21 to 52 and 54** (table in section 5; 55 to 60 added while working, 61 to 63 after STOP 3)
   - Method and command as in 1.11. In eight parts of about 2 minutes, 900 MB each.
@@ -243,8 +245,14 @@ Files for steps 2.2 to 2.4: `tests/unit/test_feature_files.py`, then `src/cxr/sh
 
 **STOP 3. I wait for KVS's approval of Unit 2.**
 
-- [ ] **2.17 KVS:** read the report, the figure and the guide, review the pushed code, and approve Unit 2. On KVS's decision (2026-12-29) this comes after 2.18.
+- [x] **2.17 KVS:** read the report, the figure and the guide, review the pushed code, and approve Unit 2. On KVS's decision (2026-12-29) this comes after 2.18. Approved on 2026-12-29, on condition of step 2.19.
 - [x] **2.18 AGENT: commit 3,** a checkpoint, after the four points of KVS. No push.
+- [x] **2.19 AGENT: no worker stays after the main process is killed** (2026-12-30)
+  - Files: `tests/unit/test_feature_files.py`, `tests/synthetic_features.py`, then `src/cxr/shared/feature_files.py`; `tests/integration/test_t2b2_checks.py`, then `docs/t2b2_runs.md`, section 2.4
+  - Tests: `test_order_no_worker_is_left_after_a_kill`, `test_guide_says_how_to_stop_a_run`
+  - Done when: both tests fail before the change and pass after it, and the code version and the feature-cache hash stay the same.
+  - Also corrected: `test_c07_test_film_stops`. With seed 6300 it planted a lateral film without rows. Now it plants every test film with rows, one at a time.
+  - Then **commit 4**. No push.
 
 ## 5. Planted errors in Unit 2
 
@@ -307,19 +315,20 @@ Errors 55 to 60 were added while working, 61 to 63 for the four points after STO
 | After the correction of `test_figure_has_no_id` (2026-12-29) | 6295, 6296 | `FEATURE_TEST_SEEDS` |
 | The four points after STOP 3 (2026-12-29) | 6297 | fixed in `test_refusals_open_and_real_run_without_transformers` |
 | | 6298, 6299 | `FEATURE_TEST_SEEDS` |
-| After every later fix | from 6300 | a test that shows the error first |
+| The fix of step 2.19, and the correction of `test_c07_test_film_stops` (2026-12-30) | 6300 to 6302 | `FEATURE_TEST_SEEDS` |
+| After every later fix | from 6303 | a test that shows the error first |
 
 Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the documents), 9301 (early GPU check on Kaggle), and 7411, 7412, 88031 and 70551 (KVS's own checks).
 
 ## 7. After Unit 2
 
-- [ ] **3.1 KVS [LOCAL PC]:** push the branch, after commit 3.
+- [ ] **3.1 KVS [LOCAL PC]:** push the branch, after commit 4.
 - [ ] **3.2 KVS [KAGGLE]:** notebook A, notebook B, as in `docs/t2b2_runs.md`.
 - [ ] **3.3 KVS [LOCAL PC]:** unpack the results, look at the figure, paste the outputs back.
 - [ ] **3.4 AGENT:** compare the outputs with R3, R4, R6, R18, R19 and R21, and record them with the commit. If a run fails, I look for the cause before I change anything.
 - [ ] **4.1 AGENT: Finish.** `docs/datasets.md`, `docs/t2b2_runs.md` (results), `KNOWN_ISSUES.md`, the five drafts for `DECISIONS.md` after KVS's approval of the wording, audit and state. The entry about MIMIC in the
   pretraining stays open.
-- [ ] **4.2 AGENT: commit 4,** after KVS's yes.
+- [ ] **4.2 AGENT: commit 5,** after KVS's yes.
 - [ ] **4.3 KVS [LOCAL PC]:** push, open the pull request.
 - [ ] **4.4 KVS [COLLEGE MACHINE], later:** the real run. T2.B2 is not complete before it.
 

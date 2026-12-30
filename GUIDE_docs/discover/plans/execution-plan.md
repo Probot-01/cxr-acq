@@ -181,7 +181,8 @@ sizes), C01, C05 and C07. Planted: every image reason, empty zones, zones outsid
 | 5 | Kaggle, through `FEATURE_TEST_SEEDS` | More random films than on the PC | 6291 to 6294 |
 | - | 2026-12-29, after the correction of one test (`test_figure_has_no_id`) | The figure with other films | 6295, 6296 |
 | - | 2026-12-29, the four points after STOP 3 | Runs without the extra; figure and guide with other films | 6297 to 6299 |
-| Later | After every fix | A test that shows the error first, then new seeds | from 6300 |
+| - | 2026-12-30, the fix for leftover workers | `test_feature_files.py`, guide and resume tests with other films | 6300 to 6302 |
+| Later | After every fix | A test that shows the error first, then new seeds | from 6303 |
 
 Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the documents), 9301 (early GPU check on Kaggle), and 7411, 7412, 88031 and 70551 (KVS's own checks).
 
@@ -199,11 +200,12 @@ Not to be used again: 6241 to 6243 and 6281 to 6290 (measurements for the docume
 | 8 | Unit 2: tests, then code, synthetic run, planted errors | agent | [LOCAL PC], stand-in only |
 | 9 | Approve Unit 2 | **KVS** | - |
 | 10 | **Commit 3:** Unit 2 | agent, after KVS's yes | [LOCAL PC] |
+| 10a | **Commit 4:** no worker process stays after the main process is killed (condition of KVS for Unit 2, 2026-12-29) | agent | [LOCAL PC] |
 | 11 | **Push the branch.** Kaggle can only start after this | **KVS** | [LOCAL PC] |
 | 12 | Kaggle: notebook A without a GPU, then notebook B (section 11). The early GPU check passed on 2026-12-29 | **KVS** | [KAGGLE] |
 | 13 | Look at the figure, paste the results back | **KVS** | [LOCAL PC] |
 | 14 | Finish: enter the results and the documents | agent | [LOCAL PC] |
-| 15 | **Commit 4:** documents | agent, after KVS's yes | [LOCAL PC] |
+| 15 | **Commit 5:** documents | agent, after KVS's yes | [LOCAL PC] |
 | 16 | Push again, open the pull request | **KVS** | [LOCAL PC] |
 | 17 | Real run on MIMIC. T2.B2 is not complete before it | **KVS**, later | [COLLEGE MACHINE] |
 

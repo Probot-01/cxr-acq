@@ -3356,3 +3356,79 @@ Then make commit 3 and show the list of files. Do not push. Leave the two old fi
 **Decision:** commit 3 is made as a checkpoint, as approved by KVS. Nothing is pushed. Unit 2 is not approved yet: KVS pushes and reviews the code first, and Kaggle waits for that. The Finish stage is not started. Stopped; awaiting KVS.
 
 **Correction, 2026-12-29T20:50:37Z:** "Nothing is pushed" above holds for commit 3 only. Commits 1 and 2 were pushed at 2026-12-29T20:19:43Z, not by the agent (git reflog of origin/t2-b2-features). GitHub's test run on 6c7c9e3 succeeded in 9m21s (Python 3.11, Linux, without the extra).
+
+## Stage 6 (Code and test run, T2.B2), approval of Unit 2 with one fix, 2026-12-29T21:27:07Z
+
+**user said** (received 2026-12-29T21:23:51.420Z):
+
+````text
+Unit 2 is approved, on condition of this fix. GitHub's run on 4546486 passed.
+
+1. Leftover workers. After SIGTERM or SIGKILL of the main process, the worker processes of ff.worker_pool stay alive for good
+   (measured on Linux: still there after 30 s; after Ctrl+C they end). Write the failing test first: start a real process that
+   opens worker_pool with 2 workers, kill it, and check that no worker is left after a few seconds. It has to work on Windows
+   and Linux without a new package. Then fix it in src/cxr/shared/feature_files.py. This worked in a copy: in the
+   initializer of the workers, start a daemon thread that waits for multiprocessing.parent_process().join() and then calls
+   os._exit(1). Do not touch features.py. The code version and the feature-cache hash must stay the same; show that.
+2. docs/t2b2_runs.md, section 2.4: say how to stop a run started with nohup (find its process id, plain kill, check that nothing
+   is left), and that the same command then goes on.
+3. docs/t2b2_runs.md, section 2.4: say that the script does not notice if an image file is replaced by another readable one of the
+   same size after its shard is finished, so the image folder must not change during and after the run. No code change for this.
+
+Check the free memory first. Run test_feature_files.py, the guide tests and the resume tests, then ruff. Record the approval in
+the audit and the state file. Then make commit 4 and show the failing run, the passing run and the list of files.
+Do not push. Do not start the Finish stage.
+````
+
+**GitHub:** the test run on 4546486 succeeded in 9m30s (checked with `gh run list`).
+**Done without a test run:** the failing test for the leftover workers (`test_order_no_worker_is_left_after_a_kill`) and a test for section 2.4 of the guide (`test_guide_says_how_to_stop_a_run`) are written. The fix and the new text of the guide are prepared, but not applied: they wait for the failing run.
+**Not done yet:** every test run, because the free memory was 1.10 GB (limit 1.5 GB).
+**Decision:** Unit 2 is approved on condition of the fix. Commit 4 is allowed after it; no push, no Finish stage. Stopped; awaiting KVS, who closes programs.
+
+## Stage 6 (Code and test run, T2.B2), step 2.19 and commit 4, 2026-12-30T08:17:59Z
+
+**user said** (received 2026-12-30T08:08:24.912Z):
+
+````text
+Free memory: <your number> GB. Chrome and Brave are closed.
+
+Yes, start the test runs. Show the failing runs first, then apply the fix and the guide text.
+Do NOT start Ubuntu or WSL. It is not needed: the stop commands below were run on Linux on 2026-12-30, on a copy with the same
+kind of fix (invented films, stand-in encoder, 2 workers). GitHub runs the kill test on Linux after my push.
+
+Use these commands in section 2.4 of the guide, and adapt test_guide_says_how_to_stop_a_run if needed:
+
+  pgrep -u "$(id -un)" -af '[p]ython.*scripts/t2b2_features.py'     # shows the process id of the run
+  kill <process id>
+  sleep 5
+  pgrep -u "$(id -un)" -af '[p]ython.*scripts/t2b2_features.py'     # must show nothing
+  pgrep -u "$(id -un)" -af '[m]ultiprocessing'                      # must show nothing of this run
+
+Result there: the run and both workers had ended 5 seconds after kill, header.json did not exist, and the same command went on
+after the 5 finished shards and completed all 20. The option -u was not part of that run: mark only this as NOT VERIFIED.
+Say in the guide that the last command can also show my other Python programs, so nobody ends a wrong one.
+
+Check the free memory before each part. If it falls below 1.5 GB, stop and tell me.
+Then make commit 4 and show the failing run, the passing run, the code version and hash before and after, and the list of files.
+Do not push. Do not start the Finish stage.
+
+see if memory is enough if not then i will close brave
+````
+
+The free memory was then between 1.15 and 1.45 GB, so no test was started.
+
+**user said** (received 2026-12-30T08:09:27.885Z):
+
+````text
+brave is closed, continue
+````
+
+**Failing runs before the changes:** `test_order_no_worker_is_left_after_a_kill`: "1 failed, 31 deselected in 16.43s" (AssertionError: 2 of 2 workers are still there). `test_guide_says_how_to_stop_a_run`: "1 failed, 31 deselected in 3.21s" (not enough values to unpack (expected 2, got 1): section 2.4 had no commands for a stop).
+**After the changes:** "1 passed, 31 deselected in 4.85s" and "1 passed, 31 deselected in 1.07s". No process of a worker pool was left on the PC.
+**Fix:** in `src/cxr/shared/feature_files.py` the initializer of the workers starts a daemon thread. It waits for the end of the main process and then calls `os._exit(1)`. `features.py` is not touched.
+**Code version** 019c0f5bbd580935492dc1ae8c327872582b6dd70a8cb618b5464bf5bb65fdd7, the same for 4546486 and now. **Feature-cache hash** of the synthetic run 235694cd12d1a83e73a0273caf7dbca50963697690ac9e8dd77e3c7e06765fc1, the same as before. The new code went on with the shards made at STOP 3 ("n_shards_done_before: 2"), and made them anew in an empty folder with the same bytes.
+**A mistake in a test of commit 3, found with the new seed 6300:** `test_c07_test_film_stops` failed ("DID NOT RAISE ValueError"). The code was right: it refused 90 of 90 files with exactly one test film (15 seeds). The test had taken a lateral test film, which has no rows in C07, so the file held no test film. The test now plants every test film that has rows, one at a time. An error planted in a copy (a single test film is let through) is found.
+**Runs:** `test_feature_files.py` with seeds 6300, 6301 and 6302: "80 passed in 31.68s". Guide tests: "18 passed" with seed 6300 and "18 passed" with 6301. Resume tests: "21 passed" and "21 passed". Ruff: "All checks passed!". Free memory before each part at least 2.26 GB; a part used at most 0.61 GB.
+**Guide, section 2.4:** KVS's commands for a stop, and the image folder must not change during and after the run. The commands were run by KVS's side on Linux on 2026-12-30, not by the agent; the option `-u` is NOT VERIFIED. WSL was not started.
+**Not checked here:** the test with SIGTERM and SIGKILL on Linux. GitHub runs it after the push.
+**Decision:** Unit 2 is approved; its condition is met on Windows. Commit 4 is made. No push, no Finish stage. Stopped; awaiting KVS.
